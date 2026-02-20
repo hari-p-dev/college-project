@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
-import { hashPassword } from '../lib/auth';
+import bcrypt from 'bcrypt';
+const hashPassword = (p: string) => bcrypt.hash(p, 10);
 
 const prisma = new PrismaClient();
 
