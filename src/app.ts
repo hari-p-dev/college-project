@@ -1,0 +1,52 @@
+import express from 'express';
+import cors from 'cors';
+import swaggerUi from 'swagger-ui-express';
+import swaggerJsdoc from 'swagger-jsdoc';
+
+import superAdminRoutes from './modules/superadmin/superadmin.routes';
+import adminRoutes from './modules/admin/admin.routes';
+import studentRoutes from './modules/student/student.routes';
+import coursesRoutes from './modules/courses/courses.routes';
+import roasterRoutes from './modules/roaster/roaster.routes';
+import enrollmentsRoutes from './modules/enrollments/enrollments.routes';
+import paymentsRoutes from './modules/payments/payments.routes';
+import { errorHandler } from './shared/middleware/errorHandler';
+
+const app = express();
+
+// Middleware
+app.use(cors());
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
+// Swagger
+const swaggerSpec = swaggerJsdoc({
+  definition: {
+    openapi: '3.0.0',
+    info: { title: 'Learn2Drive API', version: '1.0.0' },
+    components: {
+      securitySchemes: {
+        bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+      },
+    },
+  },
+  apis: ['./src/modules/**/*.controller.ts'],
+});
+app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+
+// Health check
+app.get('/api/health', (_req, res) => res.json({ status: 'ok', timestamp: new Date().toISOString() }));
+
+// Routes
+app.use('/api/super-admin', superAdminRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/student', studentRoutes);
+app.use('/api/courses', coursesRoutes);
+app.use('/api/roaster', roasterRoutes);
+app.use('/api/enrollments', enrollmentsRoutes);
+app.use('/api/payments', paymentsRoutes);
+
+// Global error handler
+app.use(errorHandler);
+
+export default app;
