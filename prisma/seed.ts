@@ -6,7 +6,7 @@ const prisma = new PrismaClient();
 async function main() {
   console.log('🌱 Seeding database...');
 
-  const email = process.env.SEED_SUPER_ADMIN_EMAIL || 'superadmin@learn2drive.com';
+  const email = process.env.SEED_SUPER_ADMIN_EMAIL;
   const password = process.env.SEED_SUPER_ADMIN_PASSWORD;
   if (!password) throw new Error('SEED_SUPER_ADMIN_PASSWORD is required in .env');
 
