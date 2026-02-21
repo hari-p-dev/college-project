@@ -10,7 +10,7 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// ==================== TENANT (School/Organization) ====================
+// ==================== TENANT (Vendor/Organization) ====================
 model Tenant {
   id                String       @id @default(uuid())
   name              String
@@ -74,7 +74,7 @@ model User {
 
 enum UserRole {
   SUPER_ADMIN
-  ADMIN
+  VENDOR
   INSTRUCTOR
   STUDENT
 }

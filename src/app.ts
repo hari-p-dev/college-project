@@ -4,7 +4,7 @@ import swaggerUi from 'swagger-ui-express';
 import swaggerJsdoc from 'swagger-jsdoc';
 
 import superAdminRoutes from './modules/superadmin/superadmin.routes';
-import adminRoutes from './modules/admin/admin.routes';
+import vendorRoutes from './modules/vendor/vendor.routes';
 import studentRoutes from './modules/student/student.routes';
 import coursesRoutes from './modules/courses/courses.routes';
 import roasterRoutes from './modules/roaster/roaster.routes';
@@ -39,7 +39,7 @@ app.get('/api/health', (_req, res) => res.json({ status: 'ok', timestamp: new Da
 
 // Routes
 app.use('/api/super-admin', superAdminRoutes);
-app.use('/api/admin', adminRoutes);
+app.use('/api/vendor', vendorRoutes);
 app.use('/api/student', studentRoutes);
 app.use('/api/courses', coursesRoutes);
 app.use('/api/roaster', roasterRoutes);

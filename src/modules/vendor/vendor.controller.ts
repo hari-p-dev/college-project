@@ -1,10 +1,10 @@
 import { Request, Response } from 'express';
-import { AdminService } from './admin.service';
+import { VendorService } from './vendor.service';
 import { success, asyncHandler } from '../../shared/utils/response';
 
-const service = new AdminService();
+const service = new VendorService();
 
-export class AdminController {
+export class VendorController {
   register = asyncHandler(async (req: Request, res: Response) => {
     const result = await service.register(req.body);
     res.status(201).json(success(result, 'Vendor registered. Awaiting super admin approval.'));

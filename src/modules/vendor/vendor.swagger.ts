@@ -1,20 +1,20 @@
 /**
  * @swagger
  * tags:
- *   name: Admin
- *   description: Admin (Vendor) management
+ *   name: Vendor
+ *   description: Vendor management
  *
- * /api/admin/register:
+ * /api/vendor/register:
  *   post:
- *     summary: Register a new vendor with admin
- *     tags: [Admin]
+ *     summary: Register a new vendor
+ *     tags: [Vendor]
  *     requestBody:
  *       required: true
  *       content:
  *         application/json:
  *           schema:
  *             type: object
- *             required: [vendorName, vendorEmail, vendorPhone, vendorAddress, adminName, adminEmail, password]
+ *             required: [vendorName, vendorEmail, vendorPhone, vendorAddress, vendorUserName, vendorUserEmail, password]
  *             properties:
  *               vendorName:
  *                 type: string
@@ -24,9 +24,9 @@
  *                 type: string
  *               vendorAddress:
  *                 type: string
- *               adminName:
+ *               vendorUserName:
  *                 type: string
- *               adminEmail:
+ *               vendorUserEmail:
  *                 type: string
  *               password:
  *                 type: string
@@ -34,10 +34,10 @@
  *       201:
  *         description: Vendor registered, pending approval
  *
- * /api/admin/login:
+ * /api/vendor/login:
  *   post:
- *     summary: Admin login
- *     tags: [Admin]
+ *     summary: Vendor login
+ *     tags: [Vendor]
  *     requestBody:
  *       required: true
  *       content:
@@ -54,14 +54,14 @@
  *       200:
  *         description: Login successful
  *
- * /api/admin/profile:
+ * /api/vendor/profile:
  *   get:
- *     summary: Get admin profile
- *     tags: [Admin]
+ *     summary: Get vendor profile
+ *     tags: [Vendor]
  *     security:
  *       - bearerAuth: []
  *     responses:
  *       200:
- *         description: Admin profile
+ *         description: Vendor profile
  */
 export {};
