@@ -1,0 +1,34 @@
+import { Request, Response } from 'express';
+import { SuperAdminService } from './superadmin.service';
+import { success, asyncHandler } from '../../shared/utils/response';
+
+const service = new SuperAdminService();
+
+export class SuperAdminController {
+  login = asyncHandler(async (req: Request, res: Response) => {
+    const { email, password } = req.body;
+    const data = await service.login(email, password);
+    res.json(success(data, 'Login successful'));
+  });
+
+  getVendors = asyncHandler(async (req: Request, res: Response) => {
+    const status = typeof req.query.status === 'string' ? req.query.status : undefined;
+    const vendors = await service.getVendors(status);
+    res.json(success(vendors));
+  });
+
+  getStats = asyncHandler(async (_req: Request, res: Response) => {
+    const stats = await service.getStats();
+    res.json(success(stats));
+  });
+
+  approveVendor = asyncHandler(async (req: Request, res: Response) => {
+    const vendor = await service.approveVendor(String(req.params.id), req.body.subscriptionFee);
+    res.json(success(vendor, 'Vendor approved successfully'));
+  });
+
+  rejectVendor = asyncHandler(async (req: Request, res: Response) => {
+    const vendor = await service.rejectVendor(String(req.params.id), req.body.rejectionRemarks);
+    res.json(success(vendor, 'Vendor rejected'));
+  });
+}

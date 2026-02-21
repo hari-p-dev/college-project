@@ -1,20 +1,21 @@
 import { PrismaClient } from '@prisma/client';
-import { hashPassword } from '../lib/auth';
+import { hashPassword } from '../src/shared/utils/crypto';
 
 const prisma = new PrismaClient();
 
 async function main() {
   console.log('🌱 Seeding database...');
 
-  // Create Super Admin
-  const hashedPassword = await hashPassword('admin123');
-  
+  const email = process.env.SEED_SUPER_ADMIN_EMAIL;
+  const password = process.env.SEED_SUPER_ADMIN_PASSWORD;
+  if (!password) throw new Error('SEED_SUPER_ADMIN_PASSWORD is required in .env');
+
   const superAdmin = await prisma.user.upsert({
-    where: { email: 'superadmin@learn2drive.com' },
+    where: { email },
     update: {},
     create: {
-      email: 'superadmin@learn2drive.com',
-      password: hashedPassword,
+      email,
+      password: await hashPassword(password),
       role: 'SUPER_ADMIN',
       firstName: 'Super',
       lastName: 'Admin',
@@ -23,15 +24,8 @@ async function main() {
   });
 
   console.log('✅ Super Admin created:', superAdmin.email);
-  console.log('   Email: superadmin@learn2drive.com');
-  console.log('   Password: admin123');
 }
 
 main()
-  .catch((e) => {
-    console.error('❌ Seed error:', e);
-    process.exit(1);
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
+  .catch((e) => { console.error('❌ Seed error:', e); process.exit(1); })
+  .finally(() => prisma.$disconnect());

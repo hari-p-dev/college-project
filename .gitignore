@@ -1,24 +1,4 @@
-# Dependencies
 node_modules/
-bun.lock
-
-# Environment variables
-.env
-
-# Build output
 dist/
-build/
-
-# Logs
+.env
 *.log
-npm-debug.log*
-
-# OS files
-.DS_Store
-Thumbs.db
-
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo

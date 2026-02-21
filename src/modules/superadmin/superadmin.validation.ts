@@ -1,0 +1,14 @@
+import { z as ValidateSchema } from 'zod';
+
+export const superAdminLoginSchema = ValidateSchema.object({
+  email: ValidateSchema.string().email().toLowerCase().trim(),
+  password: ValidateSchema.string().min(1),
+});
+
+export const approveVendorSchema = ValidateSchema.object({
+  subscriptionFee: ValidateSchema.number().positive(),
+});
+
+export const rejectVendorSchema = ValidateSchema.object({
+  rejectionRemarks: ValidateSchema.string().min(1).optional(),
+});

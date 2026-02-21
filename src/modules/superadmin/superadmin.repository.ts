@@ -1,0 +1,24 @@
+import prisma from '../../db/prisma';
+
+export class SuperAdminRepository {
+  findUserByEmail(email: string) {
+    return prisma.user.findUnique({ where: { email } });
+  }
+
+  findAllVendors(status?: string) {
+    const where = status ? { status: status as any } : {};
+    return prisma.tenant.findMany({ where, orderBy: { registeredAt: 'desc' } });
+  }
+
+  countVendors(status: string) {
+    return prisma.tenant.count({ where: { status: status as any } });
+  }
+
+  getActiveVendorFees() {
+    return prisma.tenant.findMany({ where: { status: 'ACTIVE' }, select: { subscriptionFee: true } });
+  }
+
+  updateVendor(id: string, data: object) {
+    return prisma.tenant.update({ where: { id }, data: data as any });
+  }
+}

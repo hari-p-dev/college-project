@@ -1,0 +1,51 @@
+import { hashPassword, comparePassword, signToken } from '../../shared/utils/crypto';
+import { ROLES, VENDOR_STATUS, VENDOR_STATUS_ERRORS, ERROR_MESSAGES } from '../../shared/constants';
+import { VendorRepository } from './vendor.repository';
+
+const repo = new VendorRepository();
+
+export class VendorService {
+  async register(body: {
+    vendorName: string; vendorEmail: string; vendorPhone: string; vendorAddress: string;
+    vendorUserName: string; vendorUserEmail: string; vendorUserPhone?: string; password: string;
+  }) {
+    const { vendorName, vendorEmail, vendorPhone, vendorAddress, vendorUserName, vendorUserEmail, vendorUserPhone, password } = body;
+
+    if (await repo.findVendorByEmail(vendorEmail)) throw Object.assign(new Error(ERROR_MESSAGES.VENDOR_EMAIL_EXISTS), { status: 409 });
+    if (await repo.findUserByEmail(vendorUserEmail)) throw Object.assign(new Error(ERROR_MESSAGES.VENDOR_USER_EMAIL_EXISTS), { status: 409 });
+
+    const [firstName, ...rest] = vendorUserName.trim().split(' ');
+    const lastName = rest.join(' ') || firstName;
+    const hashedPassword = await hashPassword(password);
+
+    return repo.createVendor(
+      { name: vendorName, email: vendorEmail, phone: vendorPhone, street: vendorAddress, city: '', state: '', zip: '', employees: '1', status: VENDOR_STATUS.PENDING },
+      { firstName, lastName, email: vendorUserEmail, phone: vendorUserPhone, password: hashedPassword, role: ROLES.VENDOR }
+    );
+  }
+
+  async login(email: string, password: string) {
+    const user = await repo.findUserByEmail(email);
+    if (!user || user.role !== ROLES.VENDOR) throw Object.assign(new Error(ERROR_MESSAGES.INVALID_CREDENTIALS), { status: 401 });
+
+    const valid = await comparePassword(password, user.password);
+    if (!valid) throw Object.assign(new Error(ERROR_MESSAGES.INVALID_CREDENTIALS), { status: 401 });
+
+    const vendorStatus = user.tenant?.status;
+    if (vendorStatus && VENDOR_STATUS_ERRORS[vendorStatus]) throw Object.assign(new Error(VENDOR_STATUS_ERRORS[vendorStatus]), { status: 403 });
+
+    const token = signToken({ userId: user.id, email: user.email, role: user.role, tenantId: user.tenantId });
+
+    return {
+      token,
+      user: { id: user.id, name: `${user.firstName} ${user.lastName}`, email: user.email, role: user.role, tenantId: user.tenantId },
+      vendor: user.tenant,
+    };
+  }
+
+  async getProfile(userId: string) {
+    const user = await repo.findUserById(userId);
+    if (!user) throw Object.assign(new Error(ERROR_MESSAGES.VENDOR_USER_NOT_FOUND), { status: 404 });
+    return user;
+  }
+}
