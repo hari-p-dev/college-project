@@ -1,14 +1,14 @@
-import { z } from 'zod';
+import { z as ValidateSchema } from 'zod';
 
-export const superAdminLoginSchema = z.object({
-  email: z.string().email().toLowerCase().trim(),
-  password: z.string().min(1),
+export const superAdminLoginSchema = ValidateSchema.object({
+  email: ValidateSchema.string().email().toLowerCase().trim(),
+  password: ValidateSchema.string().min(1),
 });
 
-export const approveVendorSchema = z.object({
-  subscriptionFee: z.number().positive(),
+export const approveVendorSchema = ValidateSchema.object({
+  subscriptionFee: ValidateSchema.number().positive(),
 });
 
-export const rejectVendorSchema = z.object({
-  rejectionRemarks: z.string().min(1).optional(),
+export const rejectVendorSchema = ValidateSchema.object({
+  rejectionRemarks: ValidateSchema.string().min(1).optional(),
 });

@@ -1,20 +1,20 @@
-import { z } from 'zod';
+import { z as ValidateSchema } from 'zod';
 
-const email = z.string().email().toLowerCase().trim();
-const password = z.string().min(8).regex(/[A-Z]/).regex(/[a-z]/).regex(/[0-9]/);
+const email = ValidateSchema.string().email().toLowerCase().trim();
+const password = ValidateSchema.string().min(8).regex(/[A-Z]/).regex(/[a-z]/).regex(/[0-9]/);
 
-export const adminRegisterSchema = z.object({
-  vendorName: z.string().min(2).trim(),
+export const adminRegisterSchema = ValidateSchema.object({
+  vendorName: ValidateSchema.string().min(2).trim(),
   vendorEmail: email,
-  vendorPhone: z.string().regex(/^\d{10}$/),
-  vendorAddress: z.string().min(5).trim(),
-  adminName: z.string().min(2).trim(),
+  vendorPhone: ValidateSchema.string().regex(/^\d{10}$/),
+  vendorAddress: ValidateSchema.string().min(5).trim(),
+  adminName: ValidateSchema.string().min(2).trim(),
   adminEmail: email,
-  adminPhone: z.string().regex(/^\d{10}$/).optional(),
+  adminPhone: ValidateSchema.string().regex(/^\d{10}$/).optional(),
   password,
 });
 
-export const adminLoginSchema = z.object({
+export const adminLoginSchema = ValidateSchema.object({
   email,
-  password: z.string().min(1),
+  password: ValidateSchema.string().min(1),
 });

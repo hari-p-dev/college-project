@@ -6,12 +6,16 @@ const prisma = new PrismaClient();
 async function main() {
   console.log('🌱 Seeding database...');
 
+  const email = process.env.SEED_SUPER_ADMIN_EMAIL || 'superadmin@learn2drive.com';
+  const password = process.env.SEED_SUPER_ADMIN_PASSWORD;
+  if (!password) throw new Error('SEED_SUPER_ADMIN_PASSWORD is required in .env');
+
   const superAdmin = await prisma.user.upsert({
-    where: { email: 'superadmin@learn2drive.com' },
+    where: { email },
     update: {},
     create: {
-      email: 'superadmin@learn2drive.com',
-      password: await hashPassword('admin123'),
+      email,
+      password: await hashPassword(password),
       role: 'SUPER_ADMIN',
       firstName: 'Super',
       lastName: 'Admin',
@@ -20,7 +24,6 @@ async function main() {
   });
 
   console.log('✅ Super Admin created:', superAdmin.email);
-  console.log('   Password: admin123');
 }
 
 main()
