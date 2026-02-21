@@ -30,7 +30,7 @@ const swaggerSpec = swaggerJsdoc({
       },
     },
   },
-  apis: ['./src/modules/**/*.controller.ts'],
+  apis: ['./src/modules/**/*.swagger.ts'],
 });
 app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 

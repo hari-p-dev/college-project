@@ -1,14 +1,17 @@
 import { Router } from 'express';
 import { SuperAdminController } from './superadmin.controller';
 import { authJwt, requireRole } from '../../shared/middleware/authJwt';
+import { validate } from '../../shared/middleware/validate';
+import { superAdminLoginSchema, approveVendorSchema, rejectVendorSchema } from './superadmin.validation';
+import { ROLES } from '../../shared/constants';
 
 const router = Router();
 const ctrl = new SuperAdminController();
 
-router.post('/login', ctrl.login);
-router.get('/schools', authJwt, requireRole('SUPER_ADMIN'), ctrl.getSchools);
-router.get('/stats', authJwt, requireRole('SUPER_ADMIN'), ctrl.getStats);
-router.post('/schools/:id/approve', authJwt, requireRole('SUPER_ADMIN'), ctrl.approveSchool);
-router.post('/schools/:id/reject', authJwt, requireRole('SUPER_ADMIN'), ctrl.rejectSchool);
+router.post('/login', validate(superAdminLoginSchema), ctrl.login);
+router.get('/vendors', authJwt, requireRole(ROLES.SUPER_ADMIN), ctrl.getVendors);
+router.get('/stats', authJwt, requireRole(ROLES.SUPER_ADMIN), ctrl.getStats);
+router.post('/vendors/:id/approve', authJwt, requireRole(ROLES.SUPER_ADMIN), validate(approveVendorSchema), ctrl.approveVendor);
+router.post('/vendors/:id/reject', authJwt, requireRole(ROLES.SUPER_ADMIN), validate(rejectVendorSchema), ctrl.rejectVendor);
 
 export default router;

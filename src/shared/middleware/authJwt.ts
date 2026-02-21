@@ -2,12 +2,13 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env';
 import { TokenPayload } from '../types/request';
+import { ERROR_MESSAGES } from '../constants';
 
 export function authJwt(req: Request, res: Response, next: NextFunction) {
   const token = req.headers.authorization?.split(' ')[1];
 
   if (!token) {
-    res.status(401).json({ success: false, message: 'Access token required' });
+    res.status(401).json({ success: false, message: ERROR_MESSAGES.ACCESS_TOKEN_REQUIRED });
     return;
   }
 
@@ -15,18 +16,18 @@ export function authJwt(req: Request, res: Response, next: NextFunction) {
     req.user = jwt.verify(token, env.JWT_SECRET) as TokenPayload;
     next();
   } catch {
-    res.status(403).json({ success: false, message: 'Invalid or expired token' });
+    res.status(403).json({ success: false, message: ERROR_MESSAGES.INVALID_TOKEN });
   }
 }
 
 export function requireRole(...roles: string[]) {
   return (req: Request, res: Response, next: NextFunction) => {
     if (!req.user) {
-      res.status(401).json({ success: false, message: 'Authentication required' });
+      res.status(401).json({ success: false, message: ERROR_MESSAGES.AUTH_REQUIRED });
       return;
     }
     if (!roles.includes(req.user.role)) {
-      res.status(403).json({ success: false, message: 'Insufficient permissions' });
+      res.status(403).json({ success: false, message: ERROR_MESSAGES.INSUFFICIENT_PERMISSIONS });
       return;
     }
     next();

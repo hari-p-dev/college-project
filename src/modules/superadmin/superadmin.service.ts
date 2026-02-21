@@ -1,6 +1,5 @@
-import bcrypt from 'bcrypt';
-import jwt from 'jsonwebtoken';
-import { env } from '../../shared/config/env';
+import { hashPassword, comparePassword, signToken } from '../../shared/utils/crypto';
+import { ROLES, VENDOR_STATUS, ERROR_MESSAGES } from '../../shared/constants';
 import { SuperAdminRepository } from './superadmin.repository';
 
 const repo = new SuperAdminRepository();
@@ -8,39 +7,35 @@ const repo = new SuperAdminRepository();
 export class SuperAdminService {
   async login(email: string, password: string) {
     const user = await repo.findUserByEmail(email);
-    if (!user || user.role !== 'SUPER_ADMIN') throw Object.assign(new Error('Invalid credentials'), { status: 401 });
+    if (!user || user.role !== ROLES.SUPER_ADMIN) throw Object.assign(new Error(ERROR_MESSAGES.INVALID_CREDENTIALS), { status: 401 });
 
-    const valid = await bcrypt.compare(password, user.password);
-    if (!valid) throw Object.assign(new Error('Invalid credentials'), { status: 401 });
+    const valid = await comparePassword(password, user.password);
+    if (!valid) throw Object.assign(new Error(ERROR_MESSAGES.INVALID_CREDENTIALS), { status: 401 });
 
-    const token = jwt.sign(
-      { userId: user.id, email: user.email, role: user.role },
-      env.JWT_SECRET,
-      { expiresIn: env.JWT_EXPIRES_IN } as any
-    );
+    const token = signToken({ userId: user.id, email: user.email, role: user.role });
 
     return { token, user: { id: user.id, email: user.email, role: user.role, name: `${user.firstName} ${user.lastName}` } };
   }
 
-  async getSchools(status?: string) {
-    return repo.findAllSchools(status);
+  async getVendors(status?: string) {
+    return repo.findAllVendors(status);
   }
 
   async getStats() {
-    const [totalLicensedSchools, pendingApprovals, fees] = await Promise.all([
-      repo.countSchools('ACTIVE'),
-      repo.countSchools('PENDING'),
-      repo.getActiveSchoolFees(),
+    const [totalLicensedVendors, pendingApprovals, fees] = await Promise.all([
+      repo.countVendors(VENDOR_STATUS.ACTIVE),
+      repo.countVendors(VENDOR_STATUS.PENDING),
+      repo.getActiveVendorFees(),
     ]);
-    const totalMRR = fees.reduce((sum, s) => sum + (s.subscriptionFee || 0), 0);
-    return { totalLicensedSchools, pendingApprovals, totalMRR };
+    const totalMRR = fees.reduce((sum, v) => sum + (v.subscriptionFee || 0), 0);
+    return { totalLicensedVendors, pendingApprovals, totalMRR };
   }
 
-  async approveSchool(id: string, subscriptionFee: number) {
-    return repo.updateSchool(id, { status: 'ACTIVE', subscriptionFee, approvedAt: new Date() });
+  async approveVendor(id: string, subscriptionFee: number) {
+    return repo.updateVendor(id, { status: VENDOR_STATUS.ACTIVE, subscriptionFee, approvedAt: new Date() });
   }
 
-  async rejectSchool(id: string, rejectionRemarks: string) {
-    return repo.updateSchool(id, { status: 'INACTIVE', rejectionRemarks });
+  async rejectVendor(id: string, rejectionRemarks?: string) {
+    return repo.updateVendor(id, { status: VENDOR_STATUS.INACTIVE, rejectionRemarks });
   }
 }

@@ -1,7 +1,7 @@
 import prisma from '../../db/prisma';
 
 export class AdminRepository {
-  findTenantByEmail(email: string) {
+  findVendorByEmail(email: string) {
     return prisma.tenant.findUnique({ where: { email } });
   }
 
@@ -20,11 +20,11 @@ export class AdminRepository {
     });
   }
 
-  createTenantAndAdmin(tenantData: any, adminData: any) {
+  createVendorAndAdmin(vendorData: object, adminData: object) {
     return prisma.$transaction(async (tx) => {
-      const tenant = await tx.tenant.create({ data: tenantData });
-      const admin = await tx.user.create({ data: { ...adminData, tenantId: tenant.id } });
-      return { tenant, admin };
+      const vendor = await tx.tenant.create({ data: vendorData as any });
+      const admin = await tx.user.create({ data: { ...(adminData as any), tenantId: vendor.id } });
+      return { vendor, admin };
     });
   }
 }

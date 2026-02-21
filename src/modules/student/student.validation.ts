@@ -8,7 +8,7 @@ export const studentRegisterSchema = z.object({
   email,
   phone: z.string().regex(/^\d{10}$/),
   password,
-  tenantId: z.string().uuid(),
+  vendorId: z.string().uuid(),
   dateOfBirth: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   address: z.string().min(5).trim().optional(),
 });

@@ -1,7 +1,7 @@
 import prisma from '../../db/prisma';
 
 export class StudentRepository {
-  findTenantById(id: string) {
+  findVendorById(id: string) {
     return prisma.tenant.findUnique({ where: { id } });
   }
 
@@ -26,10 +26,10 @@ export class StudentRepository {
     });
   }
 
-  createUserAndStudent(userData: any, studentData: any) {
+  createUserAndStudent(userData: object, studentData: object) {
     return prisma.$transaction(async (tx) => {
-      const user = await tx.user.create({ data: userData });
-      const student = await tx.student.create({ data: { ...studentData, userId: user.id } });
+      const user = await tx.user.create({ data: userData as any });
+      const student = await tx.student.create({ data: { ...(studentData as any), userId: user.id } });
       return { user, student };
     });
   }
