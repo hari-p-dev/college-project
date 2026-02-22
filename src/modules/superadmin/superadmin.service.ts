@@ -1,4 +1,4 @@
-import { hashPassword, comparePassword, signToken } from '../../shared/utils/crypto';
+import { comparePassword, signToken } from '../../shared/utils/crypto';
 import { ROLES, VENDOR_STATUS, ERROR_MESSAGES } from '../../shared/constants';
 import { SuperAdminRepository } from './superadmin.repository';
 

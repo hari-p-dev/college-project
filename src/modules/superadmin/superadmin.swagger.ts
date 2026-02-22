@@ -23,6 +23,20 @@
  *     responses:
  *       200:
  *         description: Login successful
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 message:
+ *                   type: string
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     token:
+ *                       type: string
  *       401:
  *         description: Invalid credentials
  *
@@ -41,6 +55,19 @@
  *     responses:
  *       200:
  *         description: List of vendors
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 message:
+ *                   type: string
+ *                 data:
+ *                   type: array
+ *                   items:
+ *                     type: object
  *
  * /api/super-admin/stats:
  *   get:
@@ -51,6 +78,24 @@
  *     responses:
  *       200:
  *         description: Platform statistics
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 message:
+ *                   type: string
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     totalLicensedVendors:
+ *                       type: number
+ *                     pendingApprovals:
+ *                       type: number
+ *                     totalMRR:
+ *                       type: number
  *
  * /api/super-admin/vendors/{id}/approve:
  *   post:
@@ -77,6 +122,17 @@
  *     responses:
  *       200:
  *         description: Vendor approved
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 message:
+ *                   type: string
+ *                 data:
+ *                   type: object
  *
  * /api/super-admin/vendors/{id}/reject:
  *   post:
@@ -101,5 +157,16 @@
  *     responses:
  *       200:
  *         description: Vendor rejected
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 message:
+ *                   type: string
+ *                 data:
+ *                   type: object
  */
 export {};

@@ -33,6 +33,7 @@ const swaggerSpec = swaggerJsdoc({
   apis: ['./src/modules/**/*.swagger.ts'],
 });
 app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+export { swaggerSpec };
 
 // Health check
 app.get('/api/health', (_req, res) => res.json({ status: 'ok', timestamp: new Date().toISOString() }));

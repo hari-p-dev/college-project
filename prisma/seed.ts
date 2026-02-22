@@ -8,6 +8,7 @@ async function main() {
 
   const email = process.env.SEED_SUPER_ADMIN_EMAIL;
   const password = process.env.SEED_SUPER_ADMIN_PASSWORD;
+  if (!email) throw new Error('SEED_SUPER_ADMIN_EMAIL is required in .env');
   if (!password) throw new Error('SEED_SUPER_ADMIN_PASSWORD is required in .env');
 
   const superAdmin = await prisma.user.upsert({
