@@ -7,9 +7,17 @@ const repo = new VendorRepository();
 export class VendorService {
   async register(body: {
     vendorName: string; vendorEmail: string; vendorPhone: string; vendorAddress: string;
+    description?: string; operatingHours?: string;
     vendorUserName: string; vendorUserEmail: string; vendorUserPhone?: string; password: string;
+    websiteUrl?: string; facebookUrl?: string; instagramUrl?: string; whatsappNumber?: string;
+    branches?: { branchName: string; managerName?: string; address: string }[];
   }) {
-    const { vendorName, vendorEmail, vendorPhone, vendorAddress, vendorUserName, vendorUserEmail, vendorUserPhone, password } = body;
+    const {
+      vendorName, vendorEmail, vendorPhone, vendorAddress,
+      description, operatingHours,
+      vendorUserName, vendorUserEmail, vendorUserPhone, password,
+      websiteUrl, facebookUrl, instagramUrl, whatsappNumber, branches
+    } = body;
 
     if (await repo.findVendorByEmail(vendorEmail)) throw Object.assign(new Error(ERROR_MESSAGES.VENDOR_EMAIL_EXISTS), { status: 409 });
     if (await repo.findUserByEmail(vendorUserEmail)) throw Object.assign(new Error(ERROR_MESSAGES.VENDOR_USER_EMAIL_EXISTS), { status: 409 });
@@ -18,8 +26,20 @@ export class VendorService {
     const lastName = rest.join(' ') || firstName;
     const hashedPassword = await hashPassword(password);
 
+    const vendorData: any = {
+      name: vendorName, email: vendorEmail, phone: vendorPhone, street: vendorAddress,
+      city: '', state: '', zip: '', employees: '1', status: VENDOR_STATUS.PENDING,
+      description, operatingHours, websiteUrl, facebookUrl, instagramUrl, whatsappNumber
+    };
+
+    if (branches && branches.length > 0) {
+      vendorData.branches = {
+        create: branches,
+      };
+    }
+
     return repo.createVendor(
-      { name: vendorName, email: vendorEmail, phone: vendorPhone, street: vendorAddress, city: '', state: '', zip: '', employees: '1', status: VENDOR_STATUS.PENDING },
+      vendorData,
       { firstName, lastName, email: vendorUserEmail, phone: vendorUserPhone, password: hashedPassword, role: ROLES.VENDOR }
     );
   }

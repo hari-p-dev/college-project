@@ -6,11 +6,13 @@ const password = ValidateSchema.string().min(8).regex(/[A-Z]/).regex(/[a-z]/).re
 export const studentRegisterSchema = ValidateSchema.object({
   name: ValidateSchema.string().min(2).trim(),
   email,
-  phone: ValidateSchema.string().regex(/^\d{10}$/),
+  phone: ValidateSchema.string().min(7), // Relaxed for general numbers, + symbols etc
   password,
-  vendorId: ValidateSchema.string().uuid(),
+  vendorId: ValidateSchema.string().uuid().optional(),
+  courseId: ValidateSchema.string().uuid().optional(),
+  isPayLater: ValidateSchema.boolean().optional(),
   dateOfBirth: ValidateSchema.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  address: ValidateSchema.string().min(5).trim().optional(),
+  address: ValidateSchema.string().min(1).trim().optional(),
 });
 
 export const studentLoginSchema = ValidateSchema.object({

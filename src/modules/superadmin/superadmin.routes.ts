@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { SuperAdminController } from './superadmin.controller';
 import { authJwt, requireRole } from '../../shared/middleware/authJwt';
 import { validate } from '../../shared/middleware/validate';
-import { superAdminLoginSchema, approveVendorSchema, rejectVendorSchema } from './superadmin.validation';
+import { superAdminLoginSchema, approveVendorSchema, rejectVendorSchema, updateVendorStatusSchema } from './superadmin.validation';
 import { ROLES } from '../../shared/constants';
 
 const router = Router();
@@ -13,5 +13,7 @@ router.get('/vendors', authJwt, requireRole(ROLES.SUPER_ADMIN), ctrl.getVendors)
 router.get('/stats', authJwt, requireRole(ROLES.SUPER_ADMIN), ctrl.getStats);
 router.post('/vendors/:id/approve', authJwt, requireRole(ROLES.SUPER_ADMIN), validate(approveVendorSchema), ctrl.approveVendor);
 router.post('/vendors/:id/reject', authJwt, requireRole(ROLES.SUPER_ADMIN), validate(rejectVendorSchema), ctrl.rejectVendor);
+router.get('/vendors/:id', authJwt, requireRole(ROLES.SUPER_ADMIN), ctrl.getVendorById);
+router.patch('/vendors/:id/status', authJwt, requireRole(ROLES.SUPER_ADMIN), validate(updateVendorStatusSchema), ctrl.updateVendorStatus);
 
 export default router;

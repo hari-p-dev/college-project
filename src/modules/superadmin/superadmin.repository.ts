@@ -18,6 +18,10 @@ export class SuperAdminRepository {
     return prisma.tenant.findMany({ where: { status: 'ACTIVE' }, select: { subscriptionFee: true } });
   }
 
+  findVendorById(id: string) {
+    return prisma.tenant.findUnique({ where: { id } });
+  }
+
   updateVendor(id: string, data: object) {
     return prisma.tenant.update({ where: { id }, data: data as any });
   }
