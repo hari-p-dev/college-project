@@ -5,6 +5,7 @@ export const ROLES = {
   VENDOR: 'VENDOR',
   INSTRUCTOR: 'INSTRUCTOR',
   STUDENT: 'STUDENT',
+  GUEST_STUDENT: 'GUEST_STUDENT',
 } as const;
 
 export const VENDOR_STATUS = {

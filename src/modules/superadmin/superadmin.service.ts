@@ -38,4 +38,18 @@ export class SuperAdminService {
   async rejectVendor(id: string, rejectionRemarks?: string) {
     return repo.updateVendor(id, { status: VENDOR_STATUS.INACTIVE, rejectionRemarks });
   }
+
+  async getVendorById(id: string) {
+    const vendor = await repo.findVendorById(id);
+    if (!vendor) throw Object.assign(new Error(ERROR_MESSAGES.VENDOR_NOT_FOUND), { status: 404 });
+    return vendor;
+  }
+
+  async updateVendorStatus(id: string, status: string) {
+    // Validate status is one of the allowed values
+    if (!Object.values(VENDOR_STATUS).includes(status as any)) {
+      throw Object.assign(new Error('Invalid vendor status'), { status: 400 });
+    }
+    return repo.updateVendor(id, { status });
+  }
 }

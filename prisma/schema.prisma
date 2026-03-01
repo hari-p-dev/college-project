@@ -24,6 +24,12 @@ model Tenant {
   status            TenantStatus @default(PENDING)
   subscriptionFee   Float?
   rejectionRemarks  String?
+  description       String?      @db.Text
+  operatingHours    String?
+  websiteUrl        String?
+  facebookUrl       String?
+  instagramUrl      String?
+  whatsappNumber    String?
   registeredAt      DateTime     @default(now())
   approvedAt        DateTime?
   
@@ -33,10 +39,27 @@ model Tenant {
   students          Student[]
   enrollments       Enrollment[]
   payments          Payment[]
+  branches          Branch[]
   
   @@index([status])
   @@index([email])
   @@map("tenants")
+}
+
+model Branch {
+  id                String   @id @default(uuid())
+  tenantId          String
+  tenant            Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  branchName        String
+  managerName       String?
+  address           String
+  
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([tenantId])
+  @@map("branches")
 }
 
 enum TenantStatus {
@@ -77,6 +100,7 @@ enum UserRole {
   VENDOR
   INSTRUCTOR
   STUDENT
+  GUEST_STUDENT
 }
 
 // ==================== STUDENTS ====================
@@ -85,9 +109,9 @@ model Student {
   userId            String   @unique
   user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   
-  // Multi-tenant
-  tenantId          String
-  tenant            Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  // Multi-tenant (Optional for Guest Students)
+  tenantId          String?
+  tenant            Tenant?   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   
   // Personal info
   middleName        String?
@@ -127,13 +151,14 @@ model Course {
   name            String
   content         String         @db.Text
   fee             Float
-  category        CourseCategory
+  category        String
   categoryGroup   String
   categoryLabel   String
   thumbnail       String?
   isActive        Boolean        @default(true)
   
   // Relations
+  chapters        Chapter[]
   enrollments     Enrollment[]
   
   createdAt       DateTime       @default(now())
@@ -144,16 +169,74 @@ model Course {
   @@map("courses")
 }
 
-enum CourseCategory {
-  TEEN_FULL_PACKAGE
-  TEEN_CLASSROOM_ONLY
-  TEEN_BEHIND_THE_WHEEL
-  TEEN_DRIVING_LESSONS
-  ADULT_CLASSROOM_ONLY
-  ADULT_DRIVING_LESSONS
-  ROAD_TEST_COMPLETE_DEAL
-  ROAD_TEST_PRACTICE
-  ROAD_TEST_DPS_AUTHORIZED
+model Chapter {
+  id          String    @id @default(uuid())
+  courseId    String
+  course      Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  title       String
+  order       Int
+  lessons     Lesson[]
+  
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([courseId])
+  @@map("chapters")
+}
+
+model Lesson {
+  id          String      @id @default(uuid())
+  chapterId   String
+  chapter     Chapter     @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  title       String
+  content     String?     @db.Text
+  type        LessonType
+  contentUrl  String?     // Video URL or PPT link
+  order       Int
+  
+  // Quiz relation
+  quiz        Quiz?
+
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([chapterId])
+  @@map("lessons")
+}
+
+enum LessonType {
+  VIDEO
+  PPT
+  QUIZ
+  TEXT
+}
+
+model Quiz {
+  id          String         @id @default(uuid())
+  lessonId    String         @unique
+  lesson      Lesson         @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  title       String
+  questions   QuizQuestion[]
+  
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@map("quizzes")
+}
+
+model QuizQuestion {
+  id            String   @id @default(uuid())
+  quizId        String
+  quiz          Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  question      String
+  options       String[] // Array of 4 options
+  correctAnswer Int      // Index 0-3
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([quizId])
+  @@map("quiz_questions")
 }
 
 // ==================== ENROLLMENTS ====================

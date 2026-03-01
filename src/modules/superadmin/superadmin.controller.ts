@@ -31,4 +31,15 @@ export class SuperAdminController {
     const vendor = await service.rejectVendor(String(req.params.id), req.body.rejectionRemarks);
     res.json(success(vendor, 'Vendor rejected'));
   });
+
+  getVendorById = asyncHandler(async (req: Request, res: Response) => {
+    const vendor = await service.getVendorById(String(req.params.id));
+    res.json(success(vendor));
+  });
+
+  updateVendorStatus = asyncHandler(async (req: Request, res: Response) => {
+    const { status } = req.body;
+    const vendor = await service.updateVendorStatus(String(req.params.id), status);
+    res.json(success(vendor, `Vendor status updated to ${status}`));
+  });
 }

@@ -20,4 +20,9 @@ export class StudentController {
     const data = await service.getProfile(req.user!.userId);
     res.json(success(data));
   });
+
+  getDashboard = asyncHandler(async (req: Request, res: Response) => {
+    const data = await service.getDashboard(req.user!.userId);
+    res.json(success(data));
+  });
 }

@@ -12,3 +12,7 @@ export const approveVendorSchema = ValidateSchema.object({
 export const rejectVendorSchema = ValidateSchema.object({
   rejectionRemarks: ValidateSchema.string().min(1).optional(),
 });
+
+export const updateVendorStatusSchema = ValidateSchema.object({
+  status: ValidateSchema.string().min(1),
+});
