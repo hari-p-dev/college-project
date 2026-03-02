@@ -36,7 +36,7 @@ export class SuperAdminService {
   }
 
   async rejectVendor(id: string, rejectionRemarks?: string) {
-    return repo.updateVendor(id, { status: VENDOR_STATUS.INACTIVE, rejectionRemarks });
+    return repo.updateVendor(id, { status: VENDOR_STATUS.REJECTED, rejectionRemarks });
   }
 
   async getVendorById(id: string) {

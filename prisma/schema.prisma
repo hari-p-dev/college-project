@@ -66,6 +66,7 @@ enum TenantStatus {
   PENDING
   ACTIVE
   INACTIVE
+  REJECTED
   SUSPENDED
 }
 
