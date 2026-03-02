@@ -39,7 +39,7 @@ export class StudentService {
     const lastName = rest.join(' ') || firstName;
     const hashedPassword = await hashPassword(password);
 
-    const userRole = (targetVendorId && targetCourse) ? ROLES.STUDENT : 'GUEST_STUDENT' as any;
+    const userRole = (targetVendorId && targetCourse) ? ROLES.STUDENT : ROLES.GUEST_STUDENT as any;
 
     let enrollmentData;
     let paymentData;
@@ -73,12 +73,12 @@ export class StudentService {
 
   async login(email: string, password: string) {
     const user = await repo.findUserByEmail(email);
-    if (!user || (user.role as string !== ROLES.STUDENT && user.role as string !== 'GUEST_STUDENT')) throw Object.assign(new Error(ERROR_MESSAGES.INVALID_CREDENTIALS), { status: 401 });
+    if (!user || (user.role as string !== ROLES.STUDENT && user.role as string !== ROLES.GUEST_STUDENT)) throw Object.assign(new Error(ERROR_MESSAGES.INVALID_CREDENTIALS), { status: 401 });
 
     const valid = await comparePassword(password, user.password);
     if (!valid) throw Object.assign(new Error(ERROR_MESSAGES.INVALID_CREDENTIALS), { status: 401 });
 
-    if (user.role as string !== 'GUEST_STUDENT') {
+    if (user.role as string !== ROLES.GUEST_STUDENT) {
       if (user.tenant?.status !== VENDOR_STATUS.ACTIVE) throw Object.assign(new Error(ERROR_MESSAGES.VENDOR_UNAVAILABLE), { status: 403 });
     }
     if (!user.studentProfile) throw Object.assign(new Error(ERROR_MESSAGES.STUDENT_PROFILE_NOT_FOUND), { status: 403 });

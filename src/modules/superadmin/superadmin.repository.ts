@@ -1,4 +1,5 @@
 import prisma from '../../db/prisma';
+import { ROLES } from '../../shared/constants';
 
 export class SuperAdminRepository {
   findUserByEmail(email: string) {
@@ -10,7 +11,7 @@ export class SuperAdminRepository {
     return prisma.tenant.findMany({
       where,
       orderBy: { registeredAt: 'desc' },
-      include: { branches: true, users: { where: { role: 'VENDOR' } } }
+      include: { branches: true, users: { where: { role: ROLES.VENDOR as any } } }
     });
   }
 
@@ -25,7 +26,7 @@ export class SuperAdminRepository {
   findVendorById(id: string) {
     return prisma.tenant.findUnique({
       where: { id },
-      include: { branches: true, users: { where: { role: 'VENDOR' } } }
+      include: { branches: true, users: { where: { role: ROLES.VENDOR as any } } }
     });
   }
 
