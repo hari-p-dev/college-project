@@ -12,6 +12,9 @@ export class PaymentsController {
 
     getPaymentDetails = asyncHandler(async (req: Request, res: Response) => {
         const data = await service.getPaymentDetails(req.params.id as string);
+        if (!data) {
+            return res.status(404).json({ message: 'Payment not found' });
+        }
         res.json(success(data));
     });
 }

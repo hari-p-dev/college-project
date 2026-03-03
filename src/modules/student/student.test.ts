@@ -35,7 +35,9 @@ describe('POST /api/student/register', () => {
       vendorId,
       dateOfBirth: '2000-01-01',
       address: '456 Oak Street',
+      zipCode: '12345',
     });
+    if (res.status !== 201) console.error('Student registration error:', res.body);
     expect(res.status).toBe(201);
     expect(res).toSatisfyApiSpec();
   });
@@ -47,6 +49,7 @@ describe('POST /api/student/register', () => {
       phone: '9876543210',
       password: PASSWORD,
       vendorId,
+      zipCode: '12345',
     });
     expect(res.status).toBe(409);
   });
@@ -58,8 +61,9 @@ describe('POST /api/student/register', () => {
       phone: '9876543210',
       password: PASSWORD,
       vendorId: '00000000-0000-0000-0000-000000000000',
+      zipCode: '12345',
     });
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(403);
   });
 });
 

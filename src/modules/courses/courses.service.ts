@@ -16,6 +16,18 @@ export class CoursesService {
         return repo.findById(id);
     }
 
+    async update(id: string, data: Partial<CreateCourseData>) {
+        return repo.update(id, data);
+    }
+
+    async delete(id: string) {
+        return repo.delete(id);
+    }
+
+    async hardDelete(id: string) {
+        return repo.hardDelete(id);
+    }
+
     // Helper to generate group and label from category if needed
     static getCategoryMetadata(category: string) {
         // e.g. "Teen Driver ED" -> group: "Teen", label: "Driver Education"

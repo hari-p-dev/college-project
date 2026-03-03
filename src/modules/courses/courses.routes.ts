@@ -11,5 +11,7 @@ router.get('/:id', controller.getCourseById);
 
 // Protected routes (Vendor/Admin/SuperAdmin)
 router.post('/', authJwt, controller.createCourse);
+router.put('/:id', authJwt, controller.updateCourse);
+router.delete('/:id', authJwt, controller.deleteCourse);
 
 export default router;

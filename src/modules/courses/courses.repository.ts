@@ -129,4 +129,72 @@ export class CoursesRepository {
             },
         });
     }
+
+    async update(id: string, data: Partial<CreateCourseData>) {
+        await prisma.$transaction(async (tx) => {
+            const { chapters, ...basicInfo } = data;
+
+            await tx.course.update({
+                where: { id },
+                data: {
+                    ...basicInfo,
+                    fee: basicInfo.fee !== undefined ? basicInfo.fee : undefined,
+                } as any
+            });
+
+            if (chapters) {
+                // Delete old chapters (cascading deletes lessons/quizzes/questions if configured, 
+                // but let's be explicit if not sure).
+                await tx.chapter.deleteMany({ where: { courseId: id } });
+
+                await tx.course.update({
+                    where: { id },
+                    data: {
+                        chapters: {
+                            create: chapters.map((chapter) => ({
+                                title: chapter.title,
+                                order: chapter.order,
+                                lessons: {
+                                    create: chapter.lessons.map((lesson) => ({
+                                        title: lesson.title,
+                                        content: lesson.content,
+                                        type: lesson.type,
+                                        contentUrl: lesson.contentUrl,
+                                        order: lesson.order,
+                                        quiz: lesson.quiz ? {
+                                            create: {
+                                                title: lesson.quiz.title,
+                                                questions: {
+                                                    create: lesson.quiz.questions.map((q) => ({
+                                                        question: q.question,
+                                                        options: q.options,
+                                                        correctAnswer: q.correctAnswer,
+                                                    })),
+                                                },
+                                            }
+                                        } : undefined,
+                                    })),
+                                },
+                            })),
+                        },
+                    }
+                });
+            }
+        });
+
+        return this.findById(id);
+    }
+
+    async delete(id: string) {
+        return prisma.course.update({
+            where: { id },
+            data: { isActive: false }
+        });
+    }
+
+    async hardDelete(id: string) {
+        return prisma.course.delete({
+            where: { id }
+        });
+    }
 }

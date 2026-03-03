@@ -8,10 +8,8 @@ const router = Router();
 const ctrl = new EnrollmentsController();
 
 const enrollSchema = z.object({
-    body: z.object({
-        courseId: z.string().uuid(),
-        isPayLater: z.boolean().optional(),
-    })
+    courseId: z.string().uuid(),
+    isPayLater: z.boolean().optional(),
 });
 
 router.post('/', authJwt, validate(enrollSchema), ctrl.enroll);
