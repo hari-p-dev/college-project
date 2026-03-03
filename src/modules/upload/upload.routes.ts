@@ -3,6 +3,7 @@ import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
 import { UploadController } from './upload.controller';
+import { authJwt } from '../../shared/middleware/authJwt';
 
 const router = Router();
 const ctrl = new UploadController();
@@ -28,6 +29,6 @@ const upload = multer({
     limits: { fileSize: 100 * 1024 * 1024 }
 });
 
-router.post('/', upload.single('file'), ctrl.uploadFile);
+router.post('/', authJwt, upload.single('file'), ctrl.uploadFile);
 
 export default router;
