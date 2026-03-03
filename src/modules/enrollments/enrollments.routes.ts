@@ -1,6 +1,9 @@
 import { Router } from 'express';
+import { EnrollmentsController } from './enrollments.controller';
 
-// TODO: Implement enrollments module
 const router = Router();
+const ctrl = new EnrollmentsController();
+
+// TODO: Implement enrollments routes
 
 export default router;

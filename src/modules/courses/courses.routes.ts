@@ -1,6 +1,9 @@
 import { Router } from 'express';
+import { CoursesController } from './courses.controller';
 
-// TODO: Implement courses module
 const router = Router();
+const ctrl = new CoursesController();
+
+// TODO: Implement courses routes
 
 export default router;
