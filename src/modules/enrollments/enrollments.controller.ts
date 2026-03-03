@@ -1,9 +1,27 @@
 import { Request, Response } from 'express';
 import { EnrollmentsService } from './enrollments.service';
-import { asyncHandler } from '../../shared/utils/response';
+import { success, asyncHandler } from '../../shared/utils/response';
+import prisma from '../../db/prisma';
 
 const service = new EnrollmentsService();
 
 export class EnrollmentsController {
-    // Enrollment handlers
+    enroll = asyncHandler(async (req: Request, res: Response) => {
+        const { courseId, isPayLater } = req.body;
+        const result = await service.enroll(req.user!.userId, courseId, isPayLater);
+        res.status(201).json(success(result, 'Enrollment successful'));
+    });
+
+    getMyEnrollments = asyncHandler(async (req: Request, res: Response) => {
+        const student = await prisma.student.findUnique({
+            where: { userId: req.user!.userId }
+        });
+
+        if (!student) {
+            throw Object.assign(new Error('Student record not found'), { status: 404 });
+        }
+
+        const data = await service.getMyEnrollments(student.id);
+        res.json(success(data));
+    });
 }

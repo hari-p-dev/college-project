@@ -1,5 +1,51 @@
 import prisma from '../../db/prisma';
 
 export class EnrollmentsRepository {
-    // Enrollment database access
+    async create(data: {
+        tenantId: string;
+        studentId: string;
+        courseId: string;
+        expirationDate: Date;
+    }) {
+        return prisma.enrollment.create({
+            data: {
+                ...data,
+                status: 'ACTIVE',
+                progress: 0,
+            }
+        });
+    }
+
+    async findByStudentAndCourse(studentId: string, courseId: string) {
+        return prisma.enrollment.findFirst({
+            where: {
+                studentId,
+                courseId,
+            }
+        });
+    }
+
+    async findManyByStudent(studentId: string) {
+        return prisma.enrollment.findMany({
+            where: { studentId },
+            include: {
+                course: {
+                    select: {
+                        id: true,
+                        name: true,
+                        thumbnail: true,
+                        categoryGroup: true,
+                        tenant: {
+                            select: { name: true }
+                        },
+                        chapters: {
+                            select: {
+                                _count: { select: { lessons: true } }
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
 }

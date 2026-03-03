@@ -1,15 +1,16 @@
 import { Router } from 'express';
 import { StudentController } from './student.controller';
-import { authJwt } from '../../shared/middleware/authJwt';
+import { authJwt, requireRole } from '../../shared/middleware/authJwt';
 import { validate } from '../../shared/middleware/validate';
 import { studentRegisterSchema, studentLoginSchema } from './student.validation';
+import { ROLES } from '../../shared/constants';
 
 const router = Router();
 const ctrl = new StudentController();
 
 router.post('/register', validate(studentRegisterSchema), ctrl.register);
 router.post('/login', validate(studentLoginSchema), ctrl.login);
-router.get('/profile', authJwt, ctrl.getProfile);
-router.get('/dashboard', authJwt, ctrl.getDashboard);
+router.get('/profile', authJwt, requireRole(ROLES.STUDENT, ROLES.GUEST_STUDENT), ctrl.getProfile);
+router.get('/dashboard', authJwt, requireRole(ROLES.STUDENT, ROLES.GUEST_STUDENT), ctrl.getDashboard);
 
 export default router;

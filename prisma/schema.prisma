@@ -152,7 +152,9 @@ model Course {
   name            String
   content         String         @db.Text
   fee             Float
+  duration        String
   category        String
+  subcategory     String
   categoryGroup   String
   categoryLabel   String
   thumbnail       String?

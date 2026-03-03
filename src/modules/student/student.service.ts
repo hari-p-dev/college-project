@@ -8,9 +8,16 @@ export class StudentService {
   async register(body: {
     name: string; email: string; phone: string; password: string;
     vendorId?: string; courseId?: string; isPayLater?: boolean;
-    dateOfBirth?: string; address?: string;
+    middleName?: string; dateOfBirth?: string; gender?: string;
+    address?: string; city?: string; state?: string; zipCode?: string;
+    emergencyPhone?: string; medicalConditions?: string;
+    howHeardAboutUs?: string; studentNotes?: string;
   }) {
-    const { name, email, phone, password, vendorId, courseId, isPayLater, dateOfBirth, address } = body;
+    const {
+      name, email, phone, password, vendorId, courseId, isPayLater,
+      middleName, dateOfBirth, gender, address, city, state, zipCode,
+      emergencyPhone, medicalConditions, howHeardAboutUs, studentNotes
+    } = body;
 
     let targetVendorId: string | undefined = undefined;
     let targetCourse: any = null;
@@ -65,7 +72,20 @@ export class StudentService {
 
     return repo.createUserAndStudent(
       { firstName, lastName, email, phone, password: hashedPassword, role: userRole, tenantId: targetVendorId || null },
-      { tenantId: targetVendorId || null, dateOfBirth: dateOfBirth ? new Date(dateOfBirth) : new Date(), address: address || '', city: '', state: '', zipCode: '', gender: '', emergencyPhone: phone, howHeardAboutUs: 'Online' },
+      {
+        tenantId: targetVendorId || null,
+        middleName,
+        dateOfBirth: dateOfBirth ? new Date(dateOfBirth) : new Date(),
+        gender: gender || '',
+        address: address || '',
+        city: city || '',
+        state: state || '',
+        zipCode: zipCode || '',
+        emergencyPhone: emergencyPhone || phone,
+        medicalConditions,
+        howHeardAboutUs: howHeardAboutUs || 'Online',
+        studentNotes
+      },
       enrollmentData,
       paymentData
     );

@@ -1,9 +1,17 @@
 import { Request, Response } from 'express';
 import { PaymentsService } from './payments.service';
-import { asyncHandler } from '../../shared/utils/response';
+import { success, asyncHandler } from '../../shared/utils/response';
 
 const service = new PaymentsService();
 
 export class PaymentsController {
-    // Payment handlers
+    getStudentPayments = asyncHandler(async (req: Request, res: Response) => {
+        const data = await service.getStudentPayments(req.user!.userId);
+        res.json(success(data));
+    });
+
+    getPaymentDetails = asyncHandler(async (req: Request, res: Response) => {
+        const data = await service.getPaymentDetails(req.params.id as string);
+        res.json(success(data));
+    });
 }
