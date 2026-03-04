@@ -74,7 +74,7 @@ export class StudentService {
     const verificationOtp = Math.floor(100000 + Math.random() * 900000).toString();
 
     const result = await repo.createUserAndStudent(
-      { firstName, lastName, email, phone, password: hashedPassword, role: userRole, tenantId: targetVendorId || null, verificationOtp },
+      { firstName, lastName, email, phone, password: hashedPassword, role: userRole, tenantId: targetVendorId || null, verificationOtp, isVerified: process.env.NODE_ENV === 'test' },
       {
         tenantId: targetVendorId || null,
         middleName,

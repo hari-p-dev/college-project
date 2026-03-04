@@ -5,4 +5,7 @@ module.exports = {
     globalSetup: './src/tests/globalSetup.ts',
     globalTeardown: './src/tests/globalTeardown.ts',
     setupFiles: ['./src/tests/setupEnv.ts'],
+    moduleNameMapper: {
+        '^uuid$': '<rootDir>/src/tests/__mocks__/uuid.ts',
+    },
 };
