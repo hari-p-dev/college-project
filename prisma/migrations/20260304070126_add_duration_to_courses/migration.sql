@@ -6,8 +6,11 @@
 
 */
 -- AlterEnum
-ALTER TYPE "TenantStatus" ADD VALUE 'REJECTED';
+DO $$ BEGIN
+    ALTER TYPE "TenantStatus" ADD VALUE 'REJECTED';
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
 
 -- AlterTable
-ALTER TABLE "courses" ADD COLUMN     "duration" TEXT NOT NULL,
-ADD COLUMN     "subcategory" TEXT NOT NULL;
+ALTER TABLE "courses" ADD COLUMN IF NOT EXISTS "duration" TEXT NOT NULL DEFAULT '',
+ADD COLUMN IF NOT EXISTS "subcategory" TEXT NOT NULL DEFAULT '';
