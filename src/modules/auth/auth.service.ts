@@ -23,6 +23,14 @@ export class AuthService {
         return { message: 'If an account exists with this email, you will receive an OTP shortly.' };
     }
 
+    async verifyOtp(email: string, otp: string) {
+        const user = await repo.findUserByEmail(email);
+        if (!user || user.verificationOtp !== otp) {
+            throw Object.assign(new Error('Invalid or expired OTP'), { status: 400 });
+        }
+        return { message: 'OTP verified' };
+    }
+
     async resetPassword(email: string, otp: string, newPassword: any) {
         const user = await repo.findUserByEmail(email);
         if (!user || user.verificationOtp !== otp) {

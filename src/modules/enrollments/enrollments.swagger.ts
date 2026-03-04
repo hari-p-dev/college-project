@@ -58,5 +58,34 @@
  *                   type: array
  *                   items:
  *                     type: object
+ *
+ * /api/enrollments/{courseId}/progress:
+ *   patch:
+ *     summary: Update lesson progress for an enrolled course
+ *     tags: [Enrollments]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: courseId
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [progress]
+ *             properties:
+ *               progress:
+ *                 type: integer
+ *                 minimum: 0
+ *                 maximum: 100
+ *     responses:
+ *       200:
+ *         description: Progress updated successfully
  */
 export { };

@@ -11,6 +11,12 @@ export class AuthController {
         res.status(200).json({ success: true, ...result });
     });
 
+    verifyOtp = asyncHandler(async (req: Request, res: Response) => {
+        const { email, otp } = req.body;
+        const result = await service.verifyOtp(email, otp);
+        res.status(200).json({ success: true, ...result });
+    });
+
     resetPassword = asyncHandler(async (req: Request, res: Response) => {
         const { email, otp, newPassword } = req.body;
         const result = await service.resetPassword(email, otp, newPassword);
