@@ -24,4 +24,14 @@ export class EnrollmentsController {
         const data = await service.getMyEnrollments(student.id);
         res.json(success(data));
     });
+
+    updateProgress = asyncHandler(async (req: Request, res: Response) => {
+        const user = (req as any).user;
+        const courseId = req.params.courseId as string;
+        const { progress } = req.body;
+        const student = await prisma.student.findUnique({ where: { userId: user.userId } });
+        if (!student) throw Object.assign(new Error('Student not found'), { status: 404 });
+        await service.updateProgress(student.id, courseId, progress);
+        res.json(success(null, 'Progress updated'));
+    });
 }

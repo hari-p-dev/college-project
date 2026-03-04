@@ -17,7 +17,7 @@ export class CoursesService {
     }
 
     async update(id: string, data: Partial<CreateCourseData>) {
-        return repo.update(id, data);
+        return repo.update(id, data as Omit<CreateCourseData, 'tenantId'>);
     }
 
     async delete(id: string) {

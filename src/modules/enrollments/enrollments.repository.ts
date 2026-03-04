@@ -48,4 +48,11 @@ export class EnrollmentsRepository {
             }
         });
     }
+
+    async updateProgress(studentId: string, courseId: string, progress: number) {
+        return prisma.enrollment.updateMany({
+            where: { studentId, courseId },
+            data: { progress: Math.min(100, Math.max(0, progress)) },
+        });
+    }
 }

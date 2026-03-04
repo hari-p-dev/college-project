@@ -1,5 +1,5 @@
 import { EnrollmentsRepository } from './enrollments.repository';
-import { ROLES, ERROR_MESSAGES } from '../../shared/constants';
+import { ERROR_MESSAGES } from '../../shared/constants';
 import prisma from '../../db/prisma';
 
 const repo = new EnrollmentsRepository();
@@ -64,5 +64,9 @@ export class EnrollmentsService {
 
     async getMyEnrollments(studentId: string) {
         return repo.findManyByStudent(studentId);
+    }
+
+    async updateProgress(studentId: string, courseId: string, progress: number) {
+        return repo.updateProgress(studentId, courseId, progress);
     }
 }
