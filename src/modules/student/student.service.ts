@@ -1,6 +1,7 @@
 import { hashPassword, comparePassword, signToken } from '../../shared/utils/crypto';
 import { ROLES, VENDOR_STATUS, ERROR_MESSAGES } from '../../shared/constants';
 import { StudentRepository } from './student.repository';
+import { sendOtpEmail, sendAdminNotification } from '../../shared/utils/mailer';
 
 const repo = new StudentRepository();
 
@@ -70,8 +71,10 @@ export class StudentService {
       };
     }
 
-    return repo.createUserAndStudent(
-      { firstName, lastName, email, phone, password: hashedPassword, role: userRole, tenantId: targetVendorId || null },
+    const verificationOtp = Math.floor(100000 + Math.random() * 900000).toString();
+
+    const result = await repo.createUserAndStudent(
+      { firstName, lastName, email, phone, password: hashedPassword, role: userRole, tenantId: targetVendorId || null, verificationOtp },
       {
         tenantId: targetVendorId || null,
         middleName,
@@ -89,6 +92,40 @@ export class StudentService {
       enrollmentData,
       paymentData
     );
+
+    // Send emails asynchronously
+    sendOtpEmail(email, verificationOtp, name).catch(err => console.error('Failed to send OTP email:', err));
+    sendAdminNotification({
+      type: userRole === ROLES.STUDENT ? 'Student' : 'Guest Student',
+      name,
+      email,
+      phone,
+      vendorName: targetVendorId ? (await repo.findVendorById(targetVendorId))?.name : undefined
+    }).catch(err => console.error('Failed to send admin notification:', err));
+
+    return result;
+  }
+
+  async verifyOtp(email: string, otp: string) {
+    const user = await repo.findUserByEmail(email) as any;
+    if (!user) throw Object.assign(new Error(ERROR_MESSAGES.STUDENT_NOT_FOUND), { status: 404 });
+    if (user.isVerified) return { message: 'Email already verified' };
+    if (user.verificationOtp !== otp) throw Object.assign(new Error('Invalid OTP'), { status: 400 });
+
+    await repo.updateUser(user.id, { isVerified: true, verificationOtp: null });
+    return { message: 'Email verified successfully' };
+  }
+
+  async resendOtp(email: string) {
+    const user = await repo.findUserByEmail(email) as any;
+    if (!user) throw Object.assign(new Error(ERROR_MESSAGES.STUDENT_NOT_FOUND), { status: 404 });
+    if (user.isVerified) return { message: 'Email already verified' };
+
+    const newOtp = Math.floor(100000 + Math.random() * 900000).toString();
+    await repo.updateUser(user.id, { verificationOtp: newOtp });
+
+    sendOtpEmail(email, newOtp, `${user.firstName} ${user.lastName}`).catch(err => console.error('Failed to resend OTP email:', err));
+    return { message: 'New OTP sent successfully' };
   }
 
   async login(email: string, password: string) {
@@ -97,6 +134,10 @@ export class StudentService {
 
     const valid = await comparePassword(password, user.password);
     if (!valid) throw Object.assign(new Error(ERROR_MESSAGES.INVALID_CREDENTIALS), { status: 401 });
+
+    if (!user.isVerified) {
+      throw Object.assign(new Error('Email not verified. Please verify your account first.'), { status: 403 });
+    }
 
     if (user.role as string !== ROLES.GUEST_STUDENT) {
       if (user.tenant?.status !== VENDOR_STATUS.ACTIVE) throw Object.assign(new Error(ERROR_MESSAGES.VENDOR_UNAVAILABLE), { status: 403 });

@@ -79,6 +79,8 @@ model User {
   firstName     String
   lastName      String
   phone         String?
+  verificationOtp String?
+  isVerified    Boolean  @default(false)
   
   // Multi-tenant link (null for SUPER_ADMIN)
   tenantId      String?

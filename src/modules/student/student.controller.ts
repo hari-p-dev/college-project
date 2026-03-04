@@ -16,6 +16,18 @@ export class StudentController {
     res.json(success(data, 'Login successful'));
   });
 
+  verifyOtp = asyncHandler(async (req: Request, res: Response) => {
+    const { email, otp } = req.body;
+    const data = await service.verifyOtp(email, otp);
+    res.json(success(data, 'Email verified successfully'));
+  });
+
+  resendOtp = asyncHandler(async (req: Request, res: Response) => {
+    const { email } = req.body;
+    const data = await service.resendOtp(email);
+    res.json(success(data, 'OTP resent successfully'));
+  });
+
   getProfile = asyncHandler(async (req: Request, res: Response) => {
     const data = await service.getProfile(req.user!.userId);
     res.json(success(data));

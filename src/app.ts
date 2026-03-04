@@ -11,6 +11,7 @@ import roasterRoutes from './modules/roaster/roaster.routes';
 import enrollmentsRoutes from './modules/enrollments/enrollments.routes';
 import paymentsRoutes from './modules/payments/payments.routes';
 import uploadRoutes from './modules/upload/upload.routes';
+import authRoutes from './modules/auth/auth.routes';
 import { errorHandler } from './shared/middleware/errorHandler';
 import path from 'path';
 
@@ -63,6 +64,7 @@ app.use('/api/roaster', roasterRoutes);
 app.use('/api/enrollments', enrollmentsRoutes);
 app.use('/api/payments', paymentsRoutes);
 app.use('/api/upload', uploadRoutes);
+app.use('/api/auth', authRoutes);
 
 // Global error handler
 app.use(errorHandler);

@@ -1,6 +1,7 @@
 import { comparePassword, signToken } from '../../shared/utils/crypto';
 import { ROLES, VENDOR_STATUS, ERROR_MESSAGES } from '../../shared/constants';
 import { SuperAdminRepository } from './superadmin.repository';
+import { sendVendorApprovalEmail, sendVendorRejectionEmail } from '../../shared/utils/mailer';
 
 const repo = new SuperAdminRepository();
 
@@ -32,11 +33,33 @@ export class SuperAdminService {
   }
 
   async approveVendor(id: string, subscriptionFee: number) {
-    return repo.updateVendor(id, { status: VENDOR_STATUS.ACTIVE, subscriptionFee, approvedAt: new Date() });
+    const vendor = await repo.findVendorById(id);
+    if (!vendor) throw Object.assign(new Error(ERROR_MESSAGES.VENDOR_NOT_FOUND), { status: 404 });
+    const vendorAdmin = vendor.users[0]; // Assuming the first vendor user is the admin
+
+    const result = await repo.updateVendor(id, { status: VENDOR_STATUS.ACTIVE, subscriptionFee, approvedAt: new Date() });
+
+    if (vendorAdmin) {
+      sendVendorApprovalEmail(vendorAdmin.email, `${vendorAdmin.firstName} ${vendorAdmin.lastName}`, vendor.name)
+        .catch(err => console.error('Failed to send vendor approval email:', err));
+    }
+
+    return result;
   }
 
   async rejectVendor(id: string, rejectionRemarks?: string) {
-    return repo.updateVendor(id, { status: VENDOR_STATUS.REJECTED, rejectionRemarks });
+    const vendor = await repo.findVendorById(id);
+    if (!vendor) throw Object.assign(new Error(ERROR_MESSAGES.VENDOR_NOT_FOUND), { status: 404 });
+    const vendorAdmin = vendor.users[0];
+
+    const result = await repo.updateVendor(id, { status: VENDOR_STATUS.REJECTED, rejectionRemarks });
+
+    if (vendorAdmin) {
+      sendVendorRejectionEmail(vendorAdmin.email, `${vendorAdmin.firstName} ${vendorAdmin.lastName}`, vendor.name, rejectionRemarks)
+        .catch(err => console.error('Failed to send vendor rejection email:', err));
+    }
+
+    return result;
   }
 
   async getVendorById(id: string) {

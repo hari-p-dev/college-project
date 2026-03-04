@@ -32,7 +32,7 @@ router.get(
   '/stream/:fileKey',
   authJwt,
   asyncHandler(async (req: Request, res: Response) => {
-    const fileKey = decodeURIComponent(req.params.fileKey);
+    const fileKey = decodeURIComponent(req.params.fileKey as string);
     const url = await getPresignedStreamUrl(fileKey);
     res.json(success({ url }, 'Stream URL generated'));
   })

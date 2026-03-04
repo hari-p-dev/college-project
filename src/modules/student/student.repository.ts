@@ -66,4 +66,8 @@ export class StudentRepository {
       }
     });
   }
+
+  updateUser(id: string, data: any) {
+    return prisma.user.update({ where: { id }, data });
+  }
 }

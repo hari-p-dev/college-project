@@ -10,6 +10,8 @@ const ctrl = new StudentController();
 
 router.post('/register', validate(studentRegisterSchema), ctrl.register);
 router.post('/login', validate(studentLoginSchema), ctrl.login);
+router.post('/verify-otp', ctrl.verifyOtp);
+router.post('/resend-otp', ctrl.resendOtp);
 router.get('/profile', authJwt, requireRole(ROLES.STUDENT, ROLES.GUEST_STUDENT), ctrl.getProfile);
 router.get('/dashboard', authJwt, requireRole(ROLES.STUDENT, ROLES.GUEST_STUDENT), ctrl.getDashboard);
 
