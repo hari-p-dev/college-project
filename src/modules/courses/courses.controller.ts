@@ -104,7 +104,7 @@ export class CoursesController {
                     lessons: materials ? materials.map((m: any, idx: number) => ({
                         title: m.name,
                         content: m.description,
-                        type: m.type.toUpperCase() as any,
+                        type: m.type === 'video' ? 'VIDEO' : 'PPT',
                         contentUrl: m.contentUrl,
                         order: idx + 1,
                     })) : []

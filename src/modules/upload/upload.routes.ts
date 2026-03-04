@@ -1,35 +1,41 @@
-import { Router } from 'express';
-import multer from 'multer';
-import path from 'path';
-import fs from 'fs';
-import { UploadController } from './upload.controller';
+import { Router, Request, Response } from 'express';
 import { authJwt, requireRole } from '../../shared/middleware/authJwt';
 import { ROLES } from '../../shared/constants';
+import { getPresignedUploadUrl, getPresignedStreamUrl } from '../../shared/utils/s3';
+import { asyncHandler, success } from '../../shared/utils/response';
+import { z } from 'zod';
+import { validate } from '../../shared/middleware/validate';
 
 const router = Router();
-const ctrl = new UploadController();
 
-// Ensure uploads directory exists for multer
-const uploadDir = path.join(process.cwd(), 'uploads');
-if (!fs.existsSync(uploadDir)) {
-    fs.mkdirSync(uploadDir, { recursive: true });
-}
-
-const storage = multer.diskStorage({
-    destination: (req, file, cb) => {
-        cb(null, uploadDir);
-    },
-    filename: (req, file, cb) => {
-        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-        cb(null, `${uniqueSuffix}-${file.originalname.replace(/\s+/g, '-')}`);
-    }
+const presignSchema = z.object({
+  filename: z.string().min(1),
+  mimetype: z.string().min(1),
+  folder: z.string().optional(),
 });
 
-const upload = multer({
-    storage,
-    limits: { fileSize: 100 * 1024 * 1024 }
-});
+// Vendor requests a pre-signed URL to upload directly to S3
+router.post(
+  '/presign',
+  authJwt,
+  requireRole(ROLES.VENDOR),
+  validate(presignSchema),
+  asyncHandler(async (req: Request, res: Response) => {
+    const { filename, mimetype, folder } = req.body;
+    const result = await getPresignedUploadUrl(filename, mimetype, folder);
+    res.json(success(result, 'Pre-signed upload URL generated'));
+  })
+);
 
-router.post('/', authJwt, requireRole(ROLES.VENDOR), upload.single('file'), ctrl.uploadFile);
+// Any authenticated user gets a signed URL to stream/download a file
+router.get(
+  '/stream/:fileKey',
+  authJwt,
+  asyncHandler(async (req: Request, res: Response) => {
+    const fileKey = decodeURIComponent(req.params.fileKey);
+    const url = await getPresignedStreamUrl(fileKey);
+    res.json(success({ url }, 'Stream URL generated'));
+  })
+);
 
 export default router;

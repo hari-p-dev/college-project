@@ -107,6 +107,52 @@ export class CoursesRepository {
         });
     }
 
+    async update(id: string, data: Omit<CreateCourseData, 'tenantId'>) {
+        return prisma.$transaction(async (tx) => {
+            // Delete existing chapters (cascades to lessons/quiz/questions)
+            await tx.chapter.deleteMany({ where: { courseId: id } });
+
+            return tx.course.update({
+                where: { id },
+                data: {
+                    name: data.name,
+                    content: data.content,
+                    fee: data.fee,
+                    duration: data.duration,
+                    category: data.category,
+                    subcategory: data.subcategory,
+                    categoryGroup: data.categoryGroup,
+                    categoryLabel: data.categoryLabel,
+                    thumbnail: data.thumbnail,
+                    chapters: {
+                        create: data.chapters.map((chapter) => ({
+                            title: chapter.title,
+                            order: chapter.order,
+                            lessons: {
+                                create: chapter.lessons.map((lesson) => ({
+                                    title: lesson.title,
+                                    content: lesson.content,
+                                    type: lesson.type,
+                                    contentUrl: lesson.contentUrl,
+                                    order: lesson.order,
+                                    ...(lesson.quiz && {
+                                        quiz: {
+                                            create: {
+                                                title: lesson.quiz.title,
+                                                questions: { create: lesson.quiz.questions },
+                                            },
+                                        },
+                                    }),
+                                })),
+                            },
+                        })),
+                    },
+                },
+                include: { chapters: { include: { lessons: { include: { quiz: { include: { questions: true } } } } } } },
+            });
+        });
+    }
+
     async findById(id: string) {
         return prisma.course.findUnique({
             where: { id },
