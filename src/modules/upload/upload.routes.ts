@@ -1,54 +1,41 @@
 import { Router, Request, Response } from 'express';
-import multer from 'multer';
-import fs from 'fs';
-import path from 'path';
-import { success } from '../../shared/utils/response';
+import { authJwt, requireRole } from '../../shared/middleware/authJwt';
+import { ROLES } from '../../shared/constants';
+import { getPresignedUploadUrl, getPresignedStreamUrl } from '../../shared/utils/s3';
+import { asyncHandler, success } from '../../shared/utils/response';
+import { z } from 'zod';
+import { validate } from '../../shared/middleware/validate';
 
 const router = Router();
 
-// Ensure uploads directory exists
-const uploadDir = path.join(process.cwd(), 'uploads');
-if (!fs.existsSync(uploadDir)) {
-    fs.mkdirSync(uploadDir, { recursive: true });
-}
-
-// Configure multer storage
-const storage = multer.diskStorage({
-    destination: (req, file, cb) => {
-        cb(null, uploadDir);
-    },
-    filename: (req, file, cb) => {
-        // Generate a unique filename: timestamp-originalName
-        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-        cb(null, `${uniqueSuffix}-${file.originalname.replace(/\s+/g, '-')}`);
-    }
+const presignSchema = z.object({
+  filename: z.string().min(1),
+  mimetype: z.string().min(1),
+  folder: z.string().optional(),
 });
 
-const upload = multer({
-    storage,
-    limits: { fileSize: 100 * 1024 * 1024 } // 100MB limit for videos and large PPTs
-});
+// Vendor requests a pre-signed URL to upload directly to S3
+router.post(
+  '/presign',
+  authJwt,
+  requireRole(ROLES.VENDOR),
+  validate(presignSchema),
+  asyncHandler(async (req: Request, res: Response) => {
+    const { filename, mimetype, folder } = req.body;
+    const result = await getPresignedUploadUrl(filename, mimetype, folder);
+    res.json(success(result, 'Pre-signed upload URL generated'));
+  })
+);
 
-router.post('/', upload.single('file'), (req: Request, res: Response) => {
-    try {
-        if (!req.file) {
-            return res.status(400).json({ success: false, message: 'No file uploaded' });
-        }
-
-        // Return the local URL path that can be used to serve/download the file
-        const fileUrl = `/uploads/${req.file.filename}`;
-
-        res.status(200).json(success({
-            url: fileUrl,
-            filename: req.file.filename,
-            originalName: req.file.originalname,
-            mimetype: req.file.mimetype,
-            size: req.file.size
-        }, 'File uploaded successfully'));
-    } catch (error) {
-        console.error('Upload Error:', error);
-        res.status(500).json({ success: false, message: 'File upload failed' });
-    }
-});
+// Any authenticated user gets a signed URL to stream/download a file
+router.get(
+  '/stream/:fileKey',
+  authJwt,
+  asyncHandler(async (req: Request, res: Response) => {
+    const fileKey = decodeURIComponent(req.params.fileKey as string);
+    const url = await getPresignedStreamUrl(fileKey);
+    res.json(success({ url }, 'Stream URL generated'));
+  })
+);
 
 export default router;

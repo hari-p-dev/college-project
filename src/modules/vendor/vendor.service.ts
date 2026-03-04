@@ -1,6 +1,7 @@
 import { hashPassword, comparePassword, signToken } from '../../shared/utils/crypto';
 import { ROLES, VENDOR_STATUS, VENDOR_STATUS_ERRORS, ERROR_MESSAGES } from '../../shared/constants';
 import { VendorRepository } from './vendor.repository';
+import { sendAdminNotification, sendVendorWelcomeEmail } from '../../shared/utils/mailer';
 
 const repo = new VendorRepository();
 
@@ -38,10 +39,24 @@ export class VendorService {
       };
     }
 
-    return repo.createVendor(
+    const result = await repo.createVendor(
       vendorData,
-      { firstName, lastName, email: vendorUserEmail, phone: vendorUserPhone, password: hashedPassword, role: ROLES.VENDOR }
+      { firstName, lastName, email: vendorUserEmail, phone: vendorUserPhone, password: hashedPassword, role: ROLES.VENDOR, isVerified: true }
     );
+
+    // Notify Super Admin
+    sendAdminNotification({
+      type: 'Vendor',
+      name: vendorUserName,
+      email: vendorUserEmail,
+      phone: vendorUserPhone,
+      vendorName: vendorName
+    }).catch(err => console.error('Failed to send admin notification for vendor:', err));
+
+    // Notify Vendor Admin
+    sendVendorWelcomeEmail(vendorUserEmail, vendorUserName, vendorName).catch(err => console.error('Failed to send vendor welcome email:', err));
+
+    return result;
   }
 
   async login(email: string, password: string) {

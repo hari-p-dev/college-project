@@ -11,13 +11,25 @@ import roasterRoutes from './modules/roaster/roaster.routes';
 import enrollmentsRoutes from './modules/enrollments/enrollments.routes';
 import paymentsRoutes from './modules/payments/payments.routes';
 import uploadRoutes from './modules/upload/upload.routes';
+import authRoutes from './modules/auth/auth.routes';
 import { errorHandler } from './shared/middleware/errorHandler';
 import path from 'path';
 
 const app = express();
 
 // Middleware
-app.use(cors());
+const corsOptions = {
+  origin: (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
+    const whitelist = ['http://localhost:5173', 'http://localhost:3000', 'https://learn2drive.vercel.app'];
+    if (!origin || whitelist.indexOf(origin) !== -1) {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
+  credentials: true,
+};
+app.use(cors(corsOptions));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -52,6 +64,7 @@ app.use('/api/roaster', roasterRoutes);
 app.use('/api/enrollments', enrollmentsRoutes);
 app.use('/api/payments', paymentsRoutes);
 app.use('/api/upload', uploadRoutes);
+app.use('/api/auth', authRoutes);
 
 // Global error handler
 app.use(errorHandler);

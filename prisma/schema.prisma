@@ -66,6 +66,7 @@ enum TenantStatus {
   PENDING
   ACTIVE
   INACTIVE
+  REJECTED
   SUSPENDED
 }
 
@@ -78,6 +79,8 @@ model User {
   firstName     String
   lastName      String
   phone         String?
+  verificationOtp String?
+  isVerified    Boolean  @default(false)
   
   // Multi-tenant link (null for SUPER_ADMIN)
   tenantId      String?
@@ -151,7 +154,9 @@ model Course {
   name            String
   content         String         @db.Text
   fee             Float
+  duration        String
   category        String
+  subcategory     String
   categoryGroup   String
   categoryLabel   String
   thumbnail       String?

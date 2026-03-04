@@ -1,7 +1,12 @@
 import { Router } from 'express';
+import { AuthController } from './auth.controller';
 
-// Auth module - placeholder for future shared auth endpoints
-// (login/register are handled per-role in their respective modules)
 const router = Router();
+const ctrl = new AuthController();
+
+// Shared auth routes
+router.post('/forgot-password', ctrl.forgotPassword);
+router.post('/verify-otp', ctrl.verifyOtp);
+router.post('/reset-password', ctrl.resetPassword);
 
 export default router;

@@ -1,4 +1,5 @@
 import prisma from '../../db/prisma';
+import { ROLES } from '../../shared/constants';
 
 export class SuperAdminRepository {
   findUserByEmail(email: string) {
@@ -7,7 +8,11 @@ export class SuperAdminRepository {
 
   findAllVendors(status?: string) {
     const where = status ? { status: status as any } : {};
-    return prisma.tenant.findMany({ where, orderBy: { registeredAt: 'desc' } });
+    return prisma.tenant.findMany({
+      where,
+      orderBy: { registeredAt: 'desc' },
+      include: { branches: true, users: { where: { role: ROLES.VENDOR as any } } }
+    });
   }
 
   countVendors(status: string) {
@@ -19,7 +24,10 @@ export class SuperAdminRepository {
   }
 
   findVendorById(id: string) {
-    return prisma.tenant.findUnique({ where: { id } });
+    return prisma.tenant.findUnique({
+      where: { id },
+      include: { branches: true, users: { where: { role: ROLES.VENDOR as any } } }
+    });
   }
 
   updateVendor(id: string, data: object) {
