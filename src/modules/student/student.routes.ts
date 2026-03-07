@@ -8,6 +8,7 @@ import { ROLES } from '../../shared/constants';
 const router = Router();
 const ctrl = new StudentController();
 
+router.get('/check-email', ctrl.checkEmail);
 router.post('/register', validate(studentRegisterSchema), ctrl.register);
 router.post('/login', validate(studentLoginSchema), ctrl.login);
 router.post('/verify-otp', ctrl.verifyOtp);
