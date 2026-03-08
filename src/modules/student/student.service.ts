@@ -211,4 +211,12 @@ export class StudentService {
       }
     };
   }
+
+  async checkEmailAvailability(email: string) {
+    const user = await repo.findUserByEmail(email);
+    if (user) {
+      throw Object.assign(new Error(ERROR_MESSAGES.EMAIL_EXISTS), { status: 409 });
+    }
+    return { available: true };
+  }
 }

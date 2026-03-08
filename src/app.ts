@@ -12,6 +12,7 @@ import enrollmentsRoutes from './modules/enrollments/enrollments.routes';
 import paymentsRoutes from './modules/payments/payments.routes';
 import uploadRoutes from './modules/upload/upload.routes';
 import authRoutes from './modules/auth/auth.routes';
+import noteRoutes from './modules/notes/note.routes';
 import { errorHandler } from './shared/middleware/errorHandler';
 import path from 'path';
 
@@ -69,6 +70,7 @@ app.use('/api/enrollments', enrollmentsRoutes);
 app.use('/api/payments', paymentsRoutes);
 app.use('/api/upload', uploadRoutes);
 app.use('/api/auth', authRoutes);
+app.use('/api/notes', noteRoutes);
 
 // Global error handler
 app.use(errorHandler);

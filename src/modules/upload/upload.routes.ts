@@ -27,10 +27,9 @@ router.post(
   })
 );
 
-// Any authenticated user gets a signed URL to stream/download a file
+// Any user gets a signed URL to stream/download a file (publicly available files like thumbnails)
 router.get(
   '/stream/:fileKey',
-  authJwt,
   asyncHandler(async (req: Request, res: Response) => {
     const fileKey = decodeURIComponent(req.params.fileKey as string);
     const url = await getPresignedStreamUrl(fileKey);

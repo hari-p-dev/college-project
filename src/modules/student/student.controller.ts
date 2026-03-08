@@ -37,4 +37,11 @@ export class StudentController {
     const data = await service.getDashboard(req.user!.userId);
     res.json(success(data));
   });
+
+  checkEmail = asyncHandler(async (req: Request, res: Response) => {
+    const { email } = req.query;
+    if (!email) throw Object.assign(new Error('Email is required'), { status: 400 });
+    const data = await service.checkEmailAvailability(email as string);
+    res.json(success(data, 'Email is available'));
+  });
 }

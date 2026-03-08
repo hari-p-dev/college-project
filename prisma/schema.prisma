@@ -134,6 +134,7 @@ model Student {
   // Relations
   enrollments       Enrollment[]
   payments          Payment[]
+  notes             Note[]
   
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
@@ -160,6 +161,7 @@ model Course {
   categoryGroup   String
   categoryLabel   String
   thumbnail       String?
+  schedule        String?
   isActive        Boolean        @default(true)
   
   // Relations
@@ -201,12 +203,27 @@ model Lesson {
   
   // Quiz relation
   quiz        Quiz?
+  notes       Note[]
 
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt
 
   @@index([chapterId])
   @@map("lessons")
+}
+
+model Note {
+  id        String   @id @default(uuid())
+  studentId String
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  lessonId  String
+  lesson    Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  content   String   @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([studentId, lessonId])
+  @@map("notes")
 }
 
 enum LessonType {
