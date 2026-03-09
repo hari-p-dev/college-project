@@ -59,8 +59,8 @@ export async function convertPptxToSlides(fileKey: string): Promise<string[]> {
     execSync(`libreoffice --headless --convert-to pdf --outdir "${outDir}" "${pptxPath}"`, { timeout: 60000 });
     const pdfPath = path.join(outDir, 'input.pdf');
 
-    // Step 2: PDF → PNG per page via ImageMagick
-    execSync(`convert -density 150 "${pdfPath}" "${path.join(outDir, 'slide.png')}"`, { timeout: 120000 });
+    // Step 2: PDF → PNG per page via pdftoppm
+    execSync(`pdftoppm -r 150 -png "${pdfPath}" "${path.join(outDir, 'slide')}"`, { timeout: 120000 });
 
     // Upload each PNG to S3
     const pngs = fs.readdirSync(outDir)
