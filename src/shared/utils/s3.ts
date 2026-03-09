@@ -56,7 +56,8 @@ export async function convertPptxToSlides(fileKey: string): Promise<string[]> {
     fs.writeFileSync(pptxPath, Buffer.concat(chunks as Buffer[]));
 
     // Step 1: PPTX → PDF
-    execSync(`libreoffice --headless --convert-to pdf --outdir "${outDir}" "${pptxPath}"`, { timeout: 60000 });
+    const libreoffice = process.env.LIBREOFFICE_PATH || 'libreoffice';
+    execSync(`"${libreoffice}" --headless --convert-to pdf --outdir "${outDir}" "${pptxPath}"`, { timeout: 60000 });
     const pdfPath = path.join(outDir, 'input.pdf');
 
     // Step 2: PDF → PNG per page via pdftoppm
