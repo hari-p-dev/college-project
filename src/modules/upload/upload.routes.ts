@@ -42,7 +42,7 @@ router.get(
 
 // Convert PPTX to PNG slides at upload time, return S3 keys (not URLs)
 router.post(
-  '/process-ppt',
+  '/ppt-convert',
   authJwt,
   requireRole(ROLES.VENDOR),
   asyncHandler(async (req: Request, res: Response) => {
