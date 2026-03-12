@@ -26,4 +26,23 @@ export class PaymentsRepository {
             where: { id }
         });
     }
+
+    async updateStatus(id: string, status: string, paidAt: Date | null) {
+        return prisma.payment.update({
+            where: { id },
+            data: { status: status as any, paidAt }
+        });
+    }
+
+    async findPendingForCourse(studentId: string, tenantId: string, amount: number) {
+        return prisma.payment.findFirst({
+            where: {
+                studentId,
+                tenantId,
+                amount,
+                status: 'PENDING'
+            },
+            orderBy: { createdAt: 'desc' }
+        });
+    }
 }

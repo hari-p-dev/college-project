@@ -1,0 +1,26 @@
+import { Request, Response } from 'express';
+import { SalesService } from './sales.service';
+
+const service = new SalesService();
+
+export class SalesController {
+    async getSales(req: Request, res: Response) {
+        try {
+            const tenantId = (req as any).user.tenantId;
+            const data = await service.getSalesData(tenantId);
+            res.json({ success: true, data });
+        } catch (err: any) {
+            res.status(err.status || 500).json({ success: false, error: err.message });
+        }
+    }
+
+    async sendReminder(req: Request, res: Response) {
+        try {
+            const { enrollmentId } = req.body;
+            const result = await service.sendPaymentReminder(enrollmentId);
+            res.json(result);
+        } catch (err: any) {
+            res.status(err.status || 500).json({ success: false, error: err.message });
+        }
+    }
+}

@@ -59,7 +59,16 @@ export async function convertPptxToSlides(fileKey: string): Promise<string[]> {
     console.log(`[PPT] downloaded — size: ${fs.statSync(pptxPath).size} bytes`);
 
     // Step 1: PPTX → PDF
-    const libreoffice = process.env.LIBREOFFICE_PATH || 'libreoffice';
+    // Auto-detect LibreOffice path (Windows default installs vs Linux/Mac)
+    let libreoffice = process.env.LIBREOFFICE_PATH || '';
+    if (!libreoffice) {
+      const winPaths = [
+        'C:\\Program Files\\LibreOffice\\program\\soffice.exe',
+        'C:\\Program Files (x86)\\LibreOffice\\program\\soffice.exe',
+      ];
+      const found = winPaths.find(p => fs.existsSync(p));
+      libreoffice = found || 'soffice'; // soffice works on Linux/Mac
+    }
     console.log(`[PPT] converting PPTX→PDF via: ${libreoffice}`);
     execSync(`"${libreoffice}" --headless --convert-to pdf --outdir "${outDir}" "${pptxPath}"`, { timeout: 60000 });
     const pdfPath = path.join(outDir, 'input.pdf');

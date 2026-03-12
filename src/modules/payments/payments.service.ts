@@ -15,4 +15,21 @@ export class PaymentsService {
     async getPaymentDetails(paymentId: string) {
         return repo.findById(paymentId);
     }
+
+    async completeCoursePayment(userId: string, courseId: string) {
+        const student = await prisma.student.findUnique({
+            where: { userId }
+        });
+        if (!student) throw Object.assign(new Error('Student profile not found'), { status: 404 });
+
+        const course = await prisma.course.findUnique({
+            where: { id: courseId }
+        });
+        if (!course) throw Object.assign(new Error('Course not found'), { status: 404 });
+
+        const payment = await repo.findPendingForCourse(student.id, course.tenantId, course.fee);
+        if (!payment) throw Object.assign(new Error('No pending payment found for this course'), { status: 404 });
+
+        return repo.updateStatus(payment.id, 'COMPLETED', new Date());
+    }
 }

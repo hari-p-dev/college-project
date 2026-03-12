@@ -83,4 +83,12 @@ export class VendorService {
     if (!user) throw Object.assign(new Error(ERROR_MESSAGES.VENDOR_USER_NOT_FOUND), { status: 404 });
     return user;
   }
+
+  async getDashboard(tenantId: string) {
+    return repo.getDashboardData(tenantId);
+  }
+
+  async getInstructors(tenantId: string) {
+    return repo.findInstructorsByTenant(tenantId);
+  }
 }

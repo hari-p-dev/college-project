@@ -17,4 +17,10 @@ export class PaymentsController {
         }
         res.json(success(data));
     });
+
+    completePayment = asyncHandler(async (req: Request, res: Response) => {
+        const { courseId } = req.body;
+        const data = await service.completeCoursePayment(req.user!.userId, courseId);
+        res.json(success(data));
+    });
 }

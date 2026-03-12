@@ -191,3 +191,47 @@ export async function sendForgotPasswordOtp(toEmail: string, otp: string, name: 
   };
   await transporter.sendMail(mailOptions);
 }
+
+/**
+ * Sends a payment reminder email to a student
+ */
+export async function sendPaymentReminderEmail(details: {
+  toEmail: string;
+  studentName: string;
+  courseName: string;
+  amount: number;
+  loginUrl: string;
+}) {
+  const mailOptions = {
+    from: `"Learn2Drive Academy" <${env.SMTP_USER}>`,
+    to: details.toEmail,
+    subject: `Action Required: Payment for ${details.courseName}`,
+    html: `
+      <div style="font-family: Arial, sans-serif; color: #333; max-width: 600px; margin: 0 auto; border: 1px solid #eee; border-radius: 12px; overflow: hidden;">
+        <div style="background: #1e3a5f; padding: 30px; text-align: center;">
+          <h1 style="color: #fff; margin: 0;">Learn2Drive Academy</h1>
+        </div>
+        <div style="padding: 40px;">
+          <h2 style="color: #1e3a5f;">Complete Your Enrollment</h2>
+          <p>Hi <strong>${details.studentName}</strong>,</p>
+          <p>You recently enrolled in <strong>${details.courseName}</strong> using the "Pay Later" option.</p>
+          <p>To access the course content and start your lessons, please complete the payment of <strong>$${details.amount}</strong> within the next 2 days.</p>
+          
+          <div style="text-align: center; margin: 30px 0;">
+            <a href="${details.loginUrl}" style="background: #c83d18; color: #fff; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">
+              Login & Pay Now
+            </a>
+          </div>
+          
+          <p style="color: #666; font-size: 14px;">If you've already made the payment, please disregard this email or contact support if your access is still restricted.</p>
+          <p>Best regards,<br/>The Learn2Drive Team</p>
+        </div>
+        <div style="background: #f9f9f9; padding: 20px; text-align: center; font-size: 12px; color: #999;">
+          &copy; ${new Date().getFullYear()} Learn2Drive Academy. All rights reserved.
+        </div>
+      </div>
+    `,
+  };
+
+  await transporter.sendMail(mailOptions);
+}

@@ -10,5 +10,7 @@ const ctrl = new VendorController();
 router.post('/register', validate(vendorRegisterSchema), ctrl.register);
 router.post('/login', validate(vendorLoginSchema), ctrl.login);
 router.get('/profile', authJwt, ctrl.getProfile);
+router.get('/dashboard', authJwt, ctrl.getDashboard);
+router.get('/instructors', authJwt, ctrl.getInstructors);
 
 export default router;

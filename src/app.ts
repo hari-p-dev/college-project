@@ -7,12 +7,13 @@ import superAdminRoutes from './modules/superadmin/superadmin.routes';
 import vendorRoutes from './modules/vendor/vendor.routes';
 import studentRoutes from './modules/student/student.routes';
 import coursesRoutes from './modules/courses/courses.routes';
-import roasterRoutes from './modules/roaster/roaster.routes';
+import rosterRoutes from './modules/roster/roster.routes';
 import enrollmentsRoutes from './modules/enrollments/enrollments.routes';
 import paymentsRoutes from './modules/payments/payments.routes';
 import uploadRoutes from './modules/upload/upload.routes';
 import authRoutes from './modules/auth/auth.routes';
 import noteRoutes from './modules/notes/note.routes';
+import salesRoutes from './modules/sales/sales.routes';
 import { errorHandler } from './shared/middleware/errorHandler';
 import path from 'path';
 
@@ -63,12 +64,13 @@ app.use('/api/super-admin', superAdminRoutes);
 app.use('/api/vendor', vendorRoutes);
 app.use('/api/student', studentRoutes);
 app.use('/api/courses', coursesRoutes);
-app.use('/api/roaster', roasterRoutes);
+app.use('/api/roster', rosterRoutes);
 app.use('/api/enrollments', enrollmentsRoutes);
 app.use('/api/payments', paymentsRoutes);
 app.use('/api/upload', uploadRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/notes', noteRoutes);
+app.use('/api/sales', salesRoutes);
 
 // Global error handler
 app.use(errorHandler);

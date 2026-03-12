@@ -45,10 +45,32 @@ export class StudentRepository {
   }
 
   getStudentDashboardData(userId: string) {
-    return prisma.student.findUnique({
+    return (prisma as any).student.findUnique({
       where: { userId },
       include: {
-        user: { select: { id: true, firstName: true, lastName: true, email: true } },
+        user: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            tenant: {
+              include: {
+                rosters: {
+                  where: { status: 'COMPLETED' },
+                  include: {
+                    course: { select: { name: true } },
+                    sections: {
+                      include: {
+                        instructor: { select: { firstName: true, lastName: true } }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         enrollments: {
           include: {
             course: {
@@ -63,6 +85,30 @@ export class StudentRepository {
             }
           }
         }
+      }
+    });
+  }
+
+  completeLesson(studentId: string, lessonId: string) {
+    return (prisma as any).lessonCompletion.upsert({
+      where: {
+        studentId_lessonId: { studentId, lessonId }
+      },
+      create: { studentId, lessonId },
+      update: {} // No change needed if already exists
+    });
+  }
+
+  getCompletions(studentId: string, courseId: string) {
+    return (prisma as any).lessonCompletion.findMany({
+      where: {
+        studentId,
+        lesson: {
+          chapter: { courseId }
+        }
+      },
+      include: {
+        lesson: true
       }
     });
   }

@@ -20,4 +20,18 @@ export class VendorController {
     const data = await service.getProfile(req.user!.userId);
     res.json(success(data));
   });
+
+  getDashboard = asyncHandler(async (req: Request, res: Response) => {
+    const { tenantId } = req.user!;
+    if (!tenantId) throw Object.assign(new Error('Tenant access required'), { status: 403 });
+    const data = await service.getDashboard(tenantId);
+    res.json(success(data));
+  });
+
+  getInstructors = asyncHandler(async (req: Request, res: Response) => {
+    const { tenantId } = req.user!;
+    if (!tenantId) throw Object.assign(new Error('Tenant access required'), { status: 403 });
+    const data = await service.getInstructors(tenantId);
+    res.json(success(data));
+  });
 }

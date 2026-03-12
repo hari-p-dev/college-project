@@ -27,4 +27,51 @@ export class VendorRepository {
       return { vendor, user };
     });
   }
+
+  async getDashboardData(tenantId: string) {
+    const [studentsCount, coursesCount, rostersCount, totalRevenue] = await Promise.all([
+      prisma.student.count({ where: { tenantId } }),
+      prisma.course.count({ where: { tenantId } }),
+      (prisma as any).roster.count({ where: { tenantId } }),
+      prisma.payment.aggregate({
+        where: { student: { tenantId } },
+        _sum: { amount: true }
+      })
+    ]);
+
+    const recentRosters = await (prisma as any).roster.findMany({
+      where: { tenantId },
+      take: 5,
+      orderBy: { createdAt: 'desc' },
+      include: {
+        course: { select: { name: true } },
+        sections: { include: { instructor: { select: { firstName: true, lastName: true } } } }
+      }
+    });
+
+    return {
+      stats: {
+        totalStudents: studentsCount,
+        activeCourses: coursesCount,
+        totalRosters: rostersCount,
+        totalRevenue: totalRevenue._sum.amount || 0
+      },
+      recentRosters
+    };
+  }
+
+  async findInstructorsByTenant(tenantId: string) {
+    return prisma.user.findMany({
+      where: {
+        tenantId,
+        role: 'INSTRUCTOR'
+      },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        email: true
+      }
+    });
+  }
 }

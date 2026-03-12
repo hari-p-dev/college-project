@@ -7,5 +7,6 @@ const ctrl = new PaymentsController();
 
 router.get('/my', authJwt, ctrl.getStudentPayments);
 router.get('/:id', authJwt, ctrl.getPaymentDetails);
+router.post('/complete-course-payment', authJwt, ctrl.completePayment);
 
 export default router;

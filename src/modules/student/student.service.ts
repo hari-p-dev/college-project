@@ -2,6 +2,7 @@ import { hashPassword, comparePassword, signToken } from '../../shared/utils/cry
 import { ROLES, VENDOR_STATUS, ERROR_MESSAGES } from '../../shared/constants';
 import { StudentRepository } from './student.repository';
 import { sendOtpEmail, sendAdminNotification } from '../../shared/utils/mailer';
+import prisma from '../../db/prisma';
 
 const repo = new StudentRepository();
 
@@ -161,30 +162,45 @@ export class StudentService {
   }
 
   async getDashboard(userId: string) {
-    const studentData = await repo.getStudentDashboardData(userId);
+    const studentData = await repo.getStudentDashboardData(userId) as any;
     if (!studentData) {
       throw Object.assign(new Error(ERROR_MESSAGES.STUDENT_PROFILE_NOT_FOUND), { status: 404 });
     }
 
     const initials = `${studentData.user.firstName[0]}${studentData.user.lastName[0]}`.toUpperCase();
 
-    const formattedCourses = studentData.enrollments.map(enrollment => {
+    const formattedCourses = await Promise.all(studentData.enrollments.map(async (enrollment: any) => {
       const course = enrollment.course;
+      const courseCompletions = await repo.getCompletions(studentData.id, course.id);
+
       const totalLessons = course.chapters.reduce((acc: number, cap: any) => acc + cap._count.lessons, 0);
+      const completedCount = courseCompletions.length;
+      const realProgress = totalLessons > 0 ? Math.round((completedCount / totalLessons) * 100) : 0;
+
+      // Find the payment status for this course
+      const payment = await prisma.payment.findFirst({
+        where: {
+          studentId: studentData.id,
+          tenantId: enrollment.tenantId,
+          amount: course.fee,
+        },
+        orderBy: { createdAt: 'desc' }
+      });
 
       return {
         id: course.id,
         name: course.name,
         thumbnail: course.thumbnail || `https://ui-avatars.com/api/?name=${encodeURIComponent(course.name)}&background=random`,
-        progress: enrollment.progress,
+        progress: realProgress,
         totalLessons,
-        completedLessons: Math.floor((enrollment.progress / 100) * totalLessons), // Approximated for now unless detailed tracking is active
-        lastAccessed: enrollment.enrolledAt.toISOString(), // Ideally track this per session, falling back to enrolled date
-        instructor: course.tenant.name, // The tenant is the school/instructor
-        duration: 'Self-paced', // Make dynamic if added to schema
-        categoryGroup: course.categoryGroup
+        completedLessons: completedCount,
+        lastAccessed: enrollment.enrolledAt.toISOString(),
+        instructor: course.tenant.name,
+        duration: course.duration || 'Self-paced',
+        categoryGroup: course.categoryGroup,
+        isPaid: payment?.status === 'COMPLETED'
       };
-    });
+    }));
 
     const activeCourses = formattedCourses.filter(c => c.progress < 100);
     const completedCourses = formattedCourses.filter(c => c.progress === 100);
@@ -193,6 +209,18 @@ export class StudentService {
     const inProgress = activeCourses.length > 0
       ? activeCourses.sort((a, b) => b.progress - a.progress)[0]
       : null;
+
+    const rosters = (studentData.user as any).tenant?.rosters?.map((roster: any) => ({
+      id: roster.id,
+      name: roster.name,
+      courseName: roster.course.name,
+      days: roster.days,
+      time: `${roster.startTime} - ${roster.endTime}`,
+      sections: roster.sections.map((s: any) => ({
+        name: s.sectionName,
+        instructor: s.instructor ? `${s.instructor.firstName} ${s.instructor.lastName}` : 'TBA'
+      }))
+    })) || [];
 
     return {
       student: {
@@ -203,6 +231,7 @@ export class StudentService {
       },
       inProgress,
       courses: formattedCourses,
+      rosters,
       stats: {
         totalCourses: formattedCourses.length,
         completedCourses: completedCourses.length,
@@ -210,6 +239,47 @@ export class StudentService {
         upcomingLessons: activeCourses.reduce((acc, c) => acc + (c.totalLessons - c.completedLessons), 0)
       }
     };
+  }
+
+  async completeLesson(userId: string, lessonId: string) {
+    const user = await repo.findUserById(userId);
+    if (!user || !user.studentProfile) {
+      throw Object.assign(new Error(ERROR_MESSAGES.STUDENT_PROFILE_NOT_FOUND), { status: 404 });
+    }
+
+    const studentId = user.studentProfile.id;
+
+    // 1. Find the course associated with this lesson
+    const lesson = await prisma.lesson.findUnique({
+      where: { id: lessonId },
+      include: {
+        chapter: {
+          include: {
+            course: true
+          }
+        }
+      }
+    });
+
+    if (!lesson) throw Object.assign(new Error('Lesson not found'), { status: 404 });
+    const course = lesson.chapter.course;
+
+    // 2. Verify payment status
+    const payment = await prisma.payment.findFirst({
+      where: {
+        studentId,
+        tenantId: course.tenantId,
+        amount: course.fee,
+        status: 'COMPLETED'
+      },
+      orderBy: { createdAt: 'desc' }
+    });
+
+    if (!payment) {
+      throw Object.assign(new Error('Payment required to access and complete this lesson'), { status: 403 });
+    }
+
+    return repo.completeLesson(studentId, lessonId);
   }
 
   async checkEmailAvailability(email: string) {

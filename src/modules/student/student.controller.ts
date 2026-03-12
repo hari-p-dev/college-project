@@ -1,8 +1,10 @@
 import { Request, Response } from 'express';
 import { StudentService } from './student.service';
 import { success, asyncHandler } from '../../shared/utils/response';
+import { RosterService } from '../roster/roster.service';
 
 const service = new StudentService();
+const rosterService = new RosterService();
 
 export class StudentController {
   register = asyncHandler(async (req: Request, res: Response) => {
@@ -43,5 +45,19 @@ export class StudentController {
     if (!email) throw Object.assign(new Error('Email is required'), { status: 400 });
     const data = await service.checkEmailAvailability(email as string);
     res.json(success(data, 'Email is available'));
+  });
+
+  getRoster = asyncHandler(async (req: Request, res: Response) => {
+    const { tenantId, userId } = req.user!;
+    const { startDate, endDate } = req.query;
+    const data = await rosterService.getStudentRoster(tenantId, userId, startDate as string, endDate as string);
+    res.json(success(data));
+  });
+
+  completeLesson = asyncHandler(async (req: Request, res: Response) => {
+    const { userId } = req.user!;
+    const { lessonId } = req.params;
+    const completion = await service.completeLesson(userId, lessonId as string);
+    res.json(success(completion, 'Lesson marked as completed'));
   });
 }
