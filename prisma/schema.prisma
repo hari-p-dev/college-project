@@ -1,6 +1,3 @@
-// Multi-tenant SaaS Database Schema
-// Using tenantId for generic multi-tenancy
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -10,92 +7,330 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// ==================== TENANT (Vendor/Organization) ====================
 model Tenant {
-  id                String       @id @default(uuid())
-  name              String
-  email             String       @unique
-  phone             String
-  employees         String
-  state             String
-  street            String
-  city              String
-  zip               String
-  status            TenantStatus @default(PENDING)
-  subscriptionFee   Float?
-  rejectionRemarks  String?
-  description       String?      @db.Text
-  operatingHours    String?
-  websiteUrl        String?
-  facebookUrl       String?
-  instagramUrl      String?
-  whatsappNumber    String?
-  registeredAt      DateTime     @default(now())
-  approvedAt        DateTime?
-  
-  // Relations
-  users             User[]
-  courses           Course[]
-  students          Student[]
-  enrollments       Enrollment[]
-  payments          Payment[]
-  branches          Branch[]
-  
+  id               String       @id @default(uuid())
+  name             String
+  email            String       @unique
+  phone            String
+  employees        String
+  state            String
+  street           String
+  city             String
+  zip              String
+  status           TenantStatus @default(PENDING)
+  subscriptionFee  Float?
+  rejectionRemarks String?
+  registeredAt     DateTime     @default(now())
+  approvedAt       DateTime?
+  description      String?
+  facebookUrl      String?
+  instagramUrl     String?
+  operatingHours   String?
+  websiteUrl       String?
+  whatsappNumber   String?
+  branches         Branch[]
+  courses          Course[]
+  enrollments      Enrollment[]
+  payments         Payment[]
+  students         Student[]
+  users            User[]
+  rosters          Roster[]
+
   @@index([status])
   @@index([email])
   @@map("tenants")
 }
 
 model Branch {
-  id                String   @id @default(uuid())
-  tenantId          String
-  tenant            Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
-  branchName        String
-  managerName       String?
-  address           String
-  
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  id          String   @id @default(uuid())
+  tenantId    String
+  branchName  String
+  managerName String?
+  address     String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([tenantId])
   @@map("branches")
+}
+
+model User {
+  id              String    @id @default(uuid())
+  email           String    @unique
+  password        String
+  role            UserRole
+  firstName       String
+  lastName        String
+  phone           String?
+  tenantId        String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  isVerified      Boolean   @default(false)
+  verificationOtp String?
+  sessions        Session[]
+  studentProfile  Student?
+  tenant          Tenant?   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  rosterSections  RosterSection[]
+
+  @@index([email])
+  @@index([tenantId, role])
+  @@map("users")
+}
+
+model Student {
+  id                String       @id @default(uuid())
+  userId            String       @unique
+  tenantId          String?
+  middleName        String?
+  dateOfBirth       DateTime
+  gender            String
+  address           String
+  city              String
+  state             String
+  zipCode           String
+  emergencyPhone    String
+  medicalConditions String?
+  howHeardAboutUs   String
+  studentNotes      String?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+  enrollments       Enrollment[]
+  notes             Note[]
+  payments          Payment[]
+  lessonCompletions LessonCompletion[]
+  tenant            Tenant?      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user              User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([userId])
+  @@map("students")
+}
+
+model Course {
+  id            String       @id @default(uuid())
+  tenantId      String
+  name          String
+  content       String
+  fee           Float
+  categoryGroup String
+  categoryLabel String
+  thumbnail     String?
+  isActive      Boolean      @default(true)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  category      String
+  duration      String
+  subcategory   String
+  schedule      String?
+  chapters      Chapter[]
+  tenant        Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  enrollments   Enrollment[]
+  rosters       Roster[]
+
+  @@index([tenantId, isActive])
+  @@index([category])
+  @@map("courses")
+}
+
+model Chapter {
+  id        String   @id @default(uuid())
+  courseId  String
+  title     String
+  order     Int
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessons   Lesson[]
+
+  @@index([courseId])
+  @@map("chapters")
+}
+
+model Lesson {
+  id         String     @id @default(uuid())
+  chapterId  String
+  title      String
+  content    String?
+  type       LessonType
+  contentUrl String?
+  order      Int
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+  chapter    Chapter    @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  notes      Note[]
+  quiz       Quiz?
+  completions LessonCompletion[]
+
+  @@index([chapterId])
+  @@map("lessons")
+}
+
+model LessonCompletion {
+  id        String   @id @default(uuid())
+  studentId String
+  lessonId  String
+  createdAt DateTime @default(now())
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  lesson    Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, lessonId])
+  @@map("lesson_completions")
+}
+
+model Note {
+  id        String   @id @default(uuid())
+  studentId String
+  lessonId  String
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  lesson    Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, lessonId])
+  @@map("notes")
+}
+
+model Quiz {
+  id        String         @id @default(uuid())
+  lessonId  String         @unique
+  title     String
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  questions QuizQuestion[]
+  lesson    Lesson         @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@map("quizzes")
+}
+
+model QuizQuestion {
+  id            String   @id @default(uuid())
+  quizId        String
+  question      String
+  options       String[]
+  correctAnswer Int
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  quiz          Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@index([quizId])
+  @@map("quiz_questions")
+}
+
+model Enrollment {
+  id               String           @id @default(uuid())
+  tenantId         String
+  studentId        String
+  courseId         String
+  status           EnrollmentStatus @default(ACTIVE)
+  progress         Int              @default(0)
+  quizAverageScore Int?
+  expirationDate   DateTime
+  enrolledAt       DateTime         @default(now())
+  completedAt      DateTime?
+  course           Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  student          Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  tenant           Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, studentId])
+  @@index([courseId])
+  @@index([status])
+  @@map("enrollments")
+}
+
+model Payment {
+  id            String        @id @default(uuid())
+  tenantId      String
+  studentId     String
+  amount        Float
+  status        PaymentStatus @default(PENDING)
+  paymentMethod String
+  cardLast4     String?
+  cardBrand     String?
+  transactionId String?       @unique
+  paidAt        DateTime?
+  createdAt     DateTime      @default(now())
+  student       Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  tenant        Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, studentId])
+  @@index([status])
+  @@map("payments")
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([token])
+  @@map("sessions")
+}
+
+// ==================== ROSTERS ====================
+model Roster {
+  id              String         @id @default(uuid())
+  tenantId        String
+  tenant          Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  
+  courseId        String
+  course          Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  
+  name            String
+  branchName      String?
+  days            String[]       // e.g., ["Mon", "Wed"]
+  startTime       String         // e.g., "09:00"
+  endTime         String         // e.g., "12:00"
+  status          RosterStatus   @default(ACTIVE)
+  
+  startDate       DateTime?
+  endDate         DateTime?
+  
+  sections        RosterSection[]
+  
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@index([tenantId])
+  @@index([courseId])
+  @@map("rosters")
+}
+
+model RosterSection {
+  id              String   @id @default(uuid())
+  rosterId        String
+  roster          Roster   @relation(fields: [rosterId], references: [id], onDelete: Cascade)
+  
+  instructorId    String?
+  instructor      User?    @relation(fields: [instructorId], references: [id])
+  
+  instructorName String?  // For custom instructor names
+  sectionName    String   // e.g., "Classroom A"
+  
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([rosterId])
+  @@index([instructorId])
+  @@map("roster_sections")
+}
+
+enum RosterStatus {
+  ACTIVE
+  COMPLETED
 }
 
 enum TenantStatus {
   PENDING
   ACTIVE
   INACTIVE
-  REJECTED
   SUSPENDED
-}
-
-// ==================== USERS & AUTHENTICATION ====================
-model User {
-  id            String   @id @default(uuid())
-  email         String   @unique
-  password      String   // bcrypt hashed
-  role          UserRole
-  firstName     String
-  lastName      String
-  phone         String?
-  verificationOtp String?
-  isVerified    Boolean  @default(false)
-  
-  // Multi-tenant link (null for SUPER_ADMIN)
-  tenantId      String?
-  tenant        Tenant?  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
-  // Relations
-  studentProfile Student?
-  sessions       Session[]
-  
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  
-  @@index([email])
-  @@index([tenantId, role])
-  @@map("users")
+  REJECTED
 }
 
 enum UserRole {
@@ -106,187 +341,11 @@ enum UserRole {
   GUEST_STUDENT
 }
 
-// ==================== STUDENTS ====================
-model Student {
-  id                String   @id @default(uuid())
-  userId            String   @unique
-  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  
-  // Multi-tenant (Optional for Guest Students)
-  tenantId          String?
-  tenant            Tenant?   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
-  // Personal info
-  middleName        String?
-  dateOfBirth       DateTime
-  gender            String
-  address           String
-  city              String
-  state             String
-  zipCode           String
-  
-  // Emergency & context
-  emergencyPhone    String
-  medicalConditions String?
-  howHeardAboutUs   String
-  studentNotes      String?
-  
-  // Relations
-  enrollments       Enrollment[]
-  payments          Payment[]
-  notes             Note[]
-  
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
-  
-  @@index([tenantId])
-  @@index([userId])
-  @@map("students")
-}
-
-// ==================== COURSES ====================
-model Course {
-  id              String         @id @default(uuid())
-  
-  // Multi-tenant
-  tenantId        String
-  tenant          Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
-  name            String
-  content         String         @db.Text
-  fee             Float
-  duration        String
-  category        String
-  subcategory     String
-  categoryGroup   String
-  categoryLabel   String
-  thumbnail       String?
-  schedule        String?
-  isActive        Boolean        @default(true)
-  
-  // Relations
-  chapters        Chapter[]
-  enrollments     Enrollment[]
-  
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
-  
-  @@index([tenantId, isActive])
-  @@index([category])
-  @@map("courses")
-}
-
-model Chapter {
-  id          String    @id @default(uuid())
-  courseId    String
-  course      Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  title       String
-  order       Int
-  lessons     Lesson[]
-  
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
-
-  @@index([courseId])
-  @@map("chapters")
-}
-
-model Lesson {
-  id          String      @id @default(uuid())
-  chapterId   String
-  chapter     Chapter     @relation(fields: [chapterId], references: [id], onDelete: Cascade)
-  title       String
-  content     String?     @db.Text
-  type        LessonType
-  contentUrl  String?     // Video URL or PPT link
-  order       Int
-  
-  // Quiz relation
-  quiz        Quiz?
-  notes       Note[]
-
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
-
-  @@index([chapterId])
-  @@map("lessons")
-}
-
-model Note {
-  id        String   @id @default(uuid())
-  studentId String
-  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  lessonId  String
-  lesson    Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
-  content   String   @db.Text
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@unique([studentId, lessonId])
-  @@map("notes")
-}
-
 enum LessonType {
   VIDEO
   PPT
   QUIZ
   TEXT
-}
-
-model Quiz {
-  id          String         @id @default(uuid())
-  lessonId    String         @unique
-  lesson      Lesson         @relation(fields: [lessonId], references: [id], onDelete: Cascade)
-  title       String
-  questions   QuizQuestion[]
-  
-  createdAt   DateTime       @default(now())
-  updatedAt   DateTime       @updatedAt
-
-  @@map("quizzes")
-}
-
-model QuizQuestion {
-  id            String   @id @default(uuid())
-  quizId        String
-  quiz          Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
-  question      String
-  options       String[] // Array of 4 options
-  correctAnswer Int      // Index 0-3
-  
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-
-  @@index([quizId])
-  @@map("quiz_questions")
-}
-
-// ==================== ENROLLMENTS ====================
-model Enrollment {
-  id                String           @id @default(uuid())
-  
-  // Multi-tenant
-  tenantId          String
-  tenant            Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
-  studentId         String
-  student           Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  
-  courseId          String
-  course            Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  
-  status            EnrollmentStatus @default(ACTIVE)
-  progress          Int              @default(0) // 0-100
-  quizAverageScore  Int?             // 0-100
-  expirationDate    DateTime
-  
-  enrolledAt        DateTime         @default(now())
-  completedAt       DateTime?
-  
-  @@index([tenantId, studentId])
-  @@index([courseId])
-  @@index([status])
-  @@map("enrollments")
 }
 
 enum EnrollmentStatus {
@@ -296,52 +355,9 @@ enum EnrollmentStatus {
   CANCELLED
 }
 
-// ==================== PAYMENTS ====================
-model Payment {
-  id              String        @id @default(uuid())
-  
-  // Multi-tenant
-  tenantId        String
-  tenant          Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
-  studentId       String
-  student         Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  
-  amount          Float
-  status          PaymentStatus @default(PENDING)
-  paymentMethod   String        // card, bank_transfer, etc.
-  
-  // Card details (tokenized in production - use Stripe)
-  cardLast4       String?
-  cardBrand       String?
-  
-  transactionId   String?       @unique
-  
-  paidAt          DateTime?
-  createdAt       DateTime      @default(now())
-  
-  @@index([tenantId, studentId])
-  @@index([status])
-  @@map("payments")
-}
-
 enum PaymentStatus {
   PENDING
   COMPLETED
   FAILED
   REFUNDED
-}
-
-// ==================== SESSIONS ====================
-model Session {
-  id           String   @id @default(uuid())
-  userId       String
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  token        String   @unique
-  expiresAt    DateTime
-  createdAt    DateTime @default(now())
-  
-  @@index([userId])
-  @@index([token])
-  @@map("sessions")
 }

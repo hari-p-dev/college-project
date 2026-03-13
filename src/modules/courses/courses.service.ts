@@ -1,4 +1,5 @@
 import { CoursesRepository, CreateCourseData } from './courses.repository';
+import prisma from '../../db/prisma';
 
 const repo = new CoursesRepository();
 
@@ -10,6 +11,10 @@ export class CoursesService {
 
     async getAll(filters: { tenantId?: string; isActive?: boolean } = {}) {
         return repo.findAll(filters);
+    }
+
+    async getVendorCourses(tenantId: string) {
+        return repo.findAll({ tenantId, isActive: true });
     }
 
     async getById(id: string) {
@@ -26,6 +31,26 @@ export class CoursesService {
 
     async hardDelete(id: string) {
         return repo.hardDelete(id);
+    }
+
+    async isQuizLocked(courseId: string, studentId: string) {
+        const course = await repo.findById(courseId) as any;
+        if (!course) return true;
+
+        const requiredLessons = course.chapters.flatMap((c: any) =>
+            c.lessons.filter((l: any) => l.type === 'VIDEO' || l.type === 'PPT')
+        );
+
+        if (requiredLessons.length === 0) return false;
+
+        const completions = await (prisma as any).lessonCompletion.findMany({
+            where: {
+                studentId,
+                lessonId: { in: requiredLessons.map((l: any) => l.id) }
+            }
+        });
+
+        return completions.length < requiredLessons.length;
     }
 
     // Helper to generate group and label from category if needed

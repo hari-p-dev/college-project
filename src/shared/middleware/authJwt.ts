@@ -5,6 +5,7 @@ import { TokenPayload } from '../types/request';
 import { ERROR_MESSAGES } from '../constants';
 
 export function authJwt(req: Request, res: Response, next: NextFunction) {
+  console.log('[AUTH_JWT] called for:', req.method, req.path);
   const token = req.headers.authorization?.split(' ')[1];
 
   if (!token) {

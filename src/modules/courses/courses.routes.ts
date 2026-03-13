@@ -7,10 +7,13 @@ const controller = new CoursesController();
 
 // Public routes
 router.get('/', controller.getAllCourses);
-router.get('/:id', controller.getCourseById);
 
-// Protected routes (Vendor/Admin/SuperAdmin)
+// Protected routes (Vendor/Admin/SuperAdmin) — specific routes before dynamic /:id
+router.get('/my-courses', authJwt, controller.getMyCourses);
 router.post('/', authJwt, controller.createCourse);
+
+// Dynamic param routes
+router.get('/:id', controller.getCourseById);
 router.put('/:id', authJwt, controller.updateCourse);
 router.delete('/:id', authJwt, controller.deleteCourse);
 
