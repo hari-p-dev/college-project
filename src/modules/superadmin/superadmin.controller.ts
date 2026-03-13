@@ -42,4 +42,14 @@ export class SuperAdminController {
     const vendor = await service.updateVendorStatus(String(req.params.id), status);
     res.json(success(vendor, `Vendor status updated to ${status}`));
   });
+
+  getProfile = asyncHandler(async (req: Request, res: Response) => {
+    const data = await service.getProfile(req.user!.userId);
+    res.json(success(data));
+  });
+
+  updateProfile = asyncHandler(async (req: Request, res: Response) => {
+    const data = await service.updateProfile(req.user!.userId, req.body);
+    res.json(success(data, 'Profile updated successfully'));
+  });
 }

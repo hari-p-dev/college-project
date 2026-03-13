@@ -15,5 +15,7 @@ router.post('/vendors/:id/approve', authJwt, requireRole(ROLES.SUPER_ADMIN), val
 router.post('/vendors/:id/reject', authJwt, requireRole(ROLES.SUPER_ADMIN), validate(rejectVendorSchema), ctrl.rejectVendor);
 router.get('/vendors/:id', authJwt, requireRole(ROLES.SUPER_ADMIN), ctrl.getVendorById);
 router.patch('/vendors/:id/status', authJwt, requireRole(ROLES.SUPER_ADMIN), validate(updateVendorStatusSchema), ctrl.updateVendorStatus);
+router.get('/profile', authJwt, requireRole(ROLES.SUPER_ADMIN), ctrl.getProfile);
+router.patch('/profile', authJwt, requireRole(ROLES.SUPER_ADMIN), ctrl.updateProfile);
 
 export default router;

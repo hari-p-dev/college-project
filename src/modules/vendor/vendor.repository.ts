@@ -15,7 +15,15 @@ export class VendorRepository {
       select: {
         id: true, firstName: true, lastName: true, email: true,
         phone: true, role: true, tenantId: true, createdAt: true,
-        tenant: { select: { id: true, name: true, email: true, phone: true, street: true, city: true, state: true, zip: true, status: true } },
+        tenant: { 
+          select: { 
+            id: true, name: true, email: true, phone: true, street: true, city: true, 
+            state: true, zip: true, status: true, employees: true,
+            description: true, operatingHours: true, websiteUrl: true,
+            facebookUrl: true, instagramUrl: true, whatsappNumber: true,
+            branches: true
+          } 
+        },
       },
     });
   }
@@ -72,6 +80,20 @@ export class VendorRepository {
         lastName: true,
         email: true
       }
+    });
+  }
+
+  updateUser(id: string, data: any) {
+    return prisma.user.update({
+      where: { id },
+      data,
+    });
+  }
+
+  updateTenant(id: string, data: any) {
+    return prisma.tenant.update({
+      where: { id },
+      data,
     });
   }
 }
