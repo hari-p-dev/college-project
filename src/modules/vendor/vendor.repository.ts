@@ -97,9 +97,30 @@ export class VendorRepository {
   }
 
   updateTenant(id: string, data: any) {
+    const {
+      name, phone, employees, state, street, city, zip,
+      description, facebookUrl, instagramUrl, operatingHours,
+      websiteUrl, whatsappNumber
+    } = data;
+
+    const updateData: any = {};
+    if (name !== undefined) updateData.name = name;
+    if (phone !== undefined) updateData.phone = phone;
+    if (employees !== undefined) updateData.employees = employees;
+    if (state !== undefined) updateData.state = state;
+    if (street !== undefined) updateData.street = street;
+    if (city !== undefined) updateData.city = city;
+    if (zip !== undefined) updateData.zip = zip;
+    if (description !== undefined) updateData.description = description;
+    if (facebookUrl !== undefined) updateData.facebookUrl = facebookUrl;
+    if (instagramUrl !== undefined) updateData.instagramUrl = instagramUrl;
+    if (operatingHours !== undefined) updateData.operatingHours = operatingHours;
+    if (websiteUrl !== undefined) updateData.websiteUrl = websiteUrl;
+    if (whatsappNumber !== undefined) updateData.whatsappNumber = whatsappNumber;
+
     return prisma.tenant.update({
       where: { id },
-      data,
+      data: updateData,
     });
   }
 }
