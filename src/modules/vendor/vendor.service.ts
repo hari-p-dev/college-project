@@ -113,12 +113,22 @@ export class VendorService {
           data: {
             ...tenantData,
             branches: branches ? {
-              deleteMany: {},
-              create: branches.map((b: any) => ({
+              deleteMany: {
+                id: { notIn: branches.filter((b: any) => b.id).map((b: any) => b.id) }
+              },
+              update: branches.filter((b: any) => b.id).map((b: any) => ({
+                where: { id: b.id },
+                data: {
+                  branchName: b.branchName,
+                  managerName: b.managerName,
+                  address: b.address,
+                }
+              })),
+              create: branches.filter((b: any) => !b.id).map((b: any) => ({
                 branchName: b.branchName,
                 managerName: b.managerName,
                 address: b.address,
-              })),
+              }))
             } : undefined,
           },
         });

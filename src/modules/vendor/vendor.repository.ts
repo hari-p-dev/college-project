@@ -84,9 +84,15 @@ export class VendorRepository {
   }
 
   updateUser(id: string, data: any) {
+    const { firstName, lastName, phone } = data;
+    const updateData: any = {};
+    if (firstName !== undefined) updateData.firstName = firstName;
+    if (lastName !== undefined) updateData.lastName = lastName;
+    if (phone !== undefined) updateData.phone = phone;
+
     return prisma.user.update({
       where: { id },
-      data,
+      data: updateData,
     });
   }
 

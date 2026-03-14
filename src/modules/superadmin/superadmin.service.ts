@@ -83,6 +83,12 @@ export class SuperAdminService {
   }
 
   async updateProfile(userId: string, data: any) {
-    return repo.updateUser(userId, data);
+    const { firstName, lastName, phone } = data;
+    const updateData: any = {};
+    if (firstName !== undefined) updateData.firstName = firstName;
+    if (lastName !== undefined) updateData.lastName = lastName;
+    if (phone !== undefined) updateData.phone = phone;
+    
+    return repo.updateUser(userId, updateData);
   }
 }
