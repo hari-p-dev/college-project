@@ -19,10 +19,18 @@ export class StudentRepository {
       select: {
         id: true, firstName: true, lastName: true, email: true,
         phone: true, role: true, tenantId: true, createdAt: true,
-        tenant: { select: { id: true, name: true, email: true, phone: true, street: true, city: true, state: true } },
+        tenant: { 
+          select: { 
+            id: true, name: true, email: true, phone: true, street: true, city: true, 
+            state: true, zip: true, status: true, employees: true,
+            description: true, operatingHours: true, websiteUrl: true,
+            facebookUrl: true, instagramUrl: true, whatsappNumber: true
+          } 
+        },
         studentProfile: {
           select: {
-            id: true, dateOfBirth: true, address: true, city: true, state: true, zipCode: true,
+            id: true, middleName: true, dateOfBirth: true, gender: true, address: true, city: true, state: true, zipCode: true,
+            emergencyPhone: true, medicalConditions: true, howHeardAboutUs: true, studentNotes: true,
             enrollments: { select: { id: true, status: true, enrolledAt: true, course: { select: { id: true, name: true, fee: true } } } },
           },
         },
@@ -115,5 +123,28 @@ export class StudentRepository {
 
   updateUser(id: string, data: any) {
     return prisma.user.update({ where: { id }, data });
+  }
+
+  updateStudentProfile(userId: string, data: any) {
+    const { firstName, middleName, lastName, phone, studentProfile } = data;
+    return prisma.$transaction(async (tx) => {
+      const updatedUser = await tx.user.update({
+        where: { id: userId },
+        data: { firstName, lastName, phone },
+      });
+
+      let updatedProfile = null;
+      if (studentProfile) {
+        updatedProfile = await tx.student.update({
+          where: { userId },
+          data: {
+            ...studentProfile,
+            middleName
+          },
+        });
+      }
+
+      return { user: updatedUser, studentProfile: updatedProfile };
+    });
   }
 }

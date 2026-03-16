@@ -16,6 +16,7 @@ router.post('/resend-otp', ctrl.resendOtp);
 router.get('/profile', authJwt, requireRole(ROLES.STUDENT, ROLES.GUEST_STUDENT), ctrl.getProfile);
 router.get('/dashboard', authJwt, requireRole(ROLES.STUDENT, ROLES.GUEST_STUDENT), ctrl.getDashboard);
 router.get('/roster', authJwt, requireRole(ROLES.STUDENT, ROLES.GUEST_STUDENT), ctrl.getRoster);
+router.patch('/profile', authJwt, requireRole(ROLES.STUDENT, ROLES.GUEST_STUDENT), ctrl.updateProfile);
 router.post('/lessons/:lessonId/complete', authJwt, requireRole(ROLES.STUDENT), ctrl.completeLesson);
 
 export default router;

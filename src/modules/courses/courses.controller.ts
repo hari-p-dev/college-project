@@ -33,11 +33,11 @@ export class CoursesController {
                 order: 2,
                 lessons: mcqs && mcqs.length > 0 ? [
                     {
-                        title: 'Final Quiz',
-                        type: 'QUIZ' as any,
+                        title: 'Final MCQ',
+                        type: 'MCQ' as any,
                         order: 1,
-                        quiz: {
-                            title: `${name} Quiz`,
+                        mcq: {
+                            title: `${name} MCQ`,
                             questions: mcqs.map((q: any) => ({
                                 question: q.question,
                                 options: q.options,
@@ -92,15 +92,15 @@ export class CoursesController {
         if (user && user.role === 'STUDENT') {
             const student = await prisma.student.findUnique({ where: { userId: user.id } });
             if (student) {
-                const isLocked = await service.isQuizLocked(id, student.id);
+                const isLocked = await service.isMcqLocked(id, student.id);
                 if (isLocked) {
-                    // Lock the quiz by removing questions
+                    // Lock the MCQ by removing questions
                     course.chapters.forEach((chapter: any) => {
                         chapter.lessons.forEach((lesson: any) => {
-                            if (lesson.type === 'QUIZ' && lesson.quiz) {
-                                lesson.quiz.questions = [];
-                                lesson.quiz.isLocked = true;
-                                lesson.quiz.lockMessage = 'Finish all videos and PPTs to unlock this quiz.';
+                            if (lesson.type === 'MCQ' && lesson.mcq) {
+                                lesson.mcq.questions = [];
+                                lesson.mcq.isLocked = true;
+                                lesson.mcq.lockMessage = 'Finish all videos and PPTs to unlock this MCQ.';
                             }
                         });
                     });
@@ -108,8 +108,8 @@ export class CoursesController {
                     // Mark as unlocked
                     course.chapters.forEach((chapter: any) => {
                         chapter.lessons.forEach((lesson: any) => {
-                            if (lesson.type === 'QUIZ' && lesson.quiz) {
-                                lesson.quiz.isLocked = false;
+                            if (lesson.type === 'MCQ' && lesson.mcq) {
+                                lesson.mcq.isLocked = false;
                             }
                         });
                     });
@@ -159,11 +159,11 @@ export class CoursesController {
                     order: 2,
                     lessons: mcqs && mcqs.length > 0 ? [
                         {
-                            title: 'Final Quiz',
-                            type: 'QUIZ' as any,
+                            title: 'Final MCQ',
+                            type: 'MCQ' as any,
                             order: 1,
-                            quiz: {
-                                title: `${name || 'Course'} Quiz`,
+                            mcq: {
+                                title: `${name || 'Course'} MCQ`,
                                 questions: mcqs.map((q: any) => ({
                                     question: q.question,
                                     options: q.options,

@@ -33,4 +33,18 @@ export class SuperAdminRepository {
   updateVendor(id: string, data: object) {
     return prisma.tenant.update({ where: { id }, data: data as any });
   }
+
+  findUserById(id: string) {
+    return prisma.user.findUnique({
+      where: { id },
+      select: { id: true, firstName: true, lastName: true, email: true, phone: true, role: true, createdAt: true }
+    });
+  }
+
+  updateUser(id: string, data: any) {
+    return prisma.user.update({
+      where: { id },
+      data
+    });
+  }
 }

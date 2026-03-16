@@ -34,4 +34,9 @@ export class VendorController {
     const data = await service.getInstructors(tenantId);
     res.json(success(data));
   });
+
+  updateProfile = asyncHandler(async (req: Request, res: Response) => {
+    const data = await service.updateProfile(req.user!.userId, req.body);
+    res.json(success(data, 'Profile updated successfully'));
+  });
 }

@@ -2,6 +2,7 @@ import { hashPassword, comparePassword, signToken } from '../../shared/utils/cry
 import { ROLES, VENDOR_STATUS, VENDOR_STATUS_ERRORS, ERROR_MESSAGES } from '../../shared/constants';
 import { VendorRepository } from './vendor.repository';
 import { sendAdminNotification, sendVendorWelcomeEmail } from '../../shared/utils/mailer';
+import prisma from '../../db/prisma';
 
 const repo = new VendorRepository();
 
@@ -90,5 +91,50 @@ export class VendorService {
 
   async getInstructors(tenantId: string) {
     return repo.findInstructorsByTenant(tenantId);
+  }
+
+  async updateProfile(userId: string, data: any) {
+    const user = await repo.findUserById(userId);
+    if (!user) throw Object.assign(new Error(ERROR_MESSAGES.VENDOR_USER_NOT_FOUND), { status: 404 });
+
+    const { firstName, lastName, phone, tenant } = data;
+
+    return prisma.$transaction(async (tx) => {
+      const updatedUser = await tx.user.update({
+        where: { id: userId },
+        data: { firstName, lastName, phone },
+      });
+
+      let updatedTenant = null;
+      if (tenant && user.tenantId) {
+        const { branches, ...tenantData } = tenant;
+        updatedTenant = await tx.tenant.update({
+          where: { id: user.tenantId },
+          data: {
+            ...tenantData,
+            branches: branches ? {
+              deleteMany: {
+                id: { notIn: branches.filter((b: any) => b.id).map((b: any) => b.id) }
+              },
+              update: branches.filter((b: any) => b.id).map((b: any) => ({
+                where: { id: b.id },
+                data: {
+                  branchName: b.branchName,
+                  managerName: b.managerName,
+                  address: b.address,
+                }
+              })),
+              create: branches.filter((b: any) => !b.id).map((b: any) => ({
+                branchName: b.branchName,
+                managerName: b.managerName,
+                address: b.address,
+              }))
+            } : undefined,
+          },
+        });
+      }
+
+      return { user: updatedUser, tenant: updatedTenant };
+    });
   }
 }

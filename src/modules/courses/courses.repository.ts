@@ -1,3 +1,4 @@
+import { LessonType } from '@prisma/client';
 import prisma from '../../db/prisma';
 
 export interface CreateCourseData {
@@ -17,10 +18,10 @@ export interface CreateCourseData {
         lessons: {
             title: string;
             content?: string;
-            type: 'VIDEO' | 'PPT' | 'QUIZ' | 'TEXT';
+            type: LessonType;
             contentUrl?: string;
             order: number;
-            quiz?: {
+            mcq?: {
                 title: string;
                 questions: {
                     question: string;
@@ -58,11 +59,11 @@ export class CoursesRepository {
                                     type: lesson.type,
                                     contentUrl: lesson.contentUrl,
                                     order: lesson.order,
-                                    quiz: lesson.quiz ? {
+                                    mcq: lesson.mcq ? {
                                         create: {
-                                            title: lesson.quiz.title,
+                                            title: lesson.mcq.title,
                                             questions: {
-                                                create: lesson.quiz.questions.map((q) => ({
+                                                create: lesson.mcq.questions.map((q) => ({
                                                     question: q.question,
                                                     options: q.options,
                                                     correctAnswer: q.correctAnswer,
@@ -80,7 +81,7 @@ export class CoursesRepository {
                         include: {
                             lessons: {
                                 include: {
-                                    quiz: {
+                                    mcq: {
                                         include: {
                                             questions: true
                                         }
@@ -134,11 +135,11 @@ export class CoursesRepository {
                                         type: lesson.type,
                                         contentUrl: lesson.contentUrl,
                                         order: lesson.order,
-                                        ...(lesson.quiz && {
-                                            quiz: {
+                                        ...(lesson.mcq && {
+                                            mcq: {
                                                 create: {
-                                                    title: lesson.quiz.title,
-                                                    questions: { create: lesson.quiz.questions },
+                                                    title: lesson.mcq.title,
+                                                    questions: { create: lesson.mcq.questions },
                                                 },
                                             },
                                         }),
@@ -148,7 +149,7 @@ export class CoursesRepository {
                         },
                     }),
                 },
-                include: { chapters: { include: { lessons: { include: { quiz: { include: { questions: true } } } } } } },
+                include: { chapters: { include: { lessons: { include: { mcq: { include: { questions: true } } } } } } },
             });
         });
     }
@@ -163,7 +164,7 @@ export class CoursesRepository {
                         lessons: {
                             orderBy: { order: 'asc' },
                             include: {
-                                quiz: { include: { questions: true } },
+                                mcq: { include: { questions: true } },
                             },
                         },
                     },

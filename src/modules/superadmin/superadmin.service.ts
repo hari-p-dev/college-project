@@ -75,4 +75,20 @@ export class SuperAdminService {
     }
     return repo.updateVendor(id, { status });
   }
+
+  async getProfile(userId: string) {
+    const user = await repo.findUserById(userId);
+    if (!user) throw Object.assign(new Error('Super admin user not found'), { status: 404 });
+    return user;
+  }
+
+  async updateProfile(userId: string, data: any) {
+    const { firstName, lastName, phone } = data;
+    const updateData: any = {};
+    if (firstName !== undefined) updateData.firstName = firstName;
+    if (lastName !== undefined) updateData.lastName = lastName;
+    if (phone !== undefined) updateData.phone = phone;
+    
+    return repo.updateUser(userId, updateData);
+  }
 }

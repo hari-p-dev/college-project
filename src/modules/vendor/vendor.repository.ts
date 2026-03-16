@@ -15,7 +15,15 @@ export class VendorRepository {
       select: {
         id: true, firstName: true, lastName: true, email: true,
         phone: true, role: true, tenantId: true, createdAt: true,
-        tenant: { select: { id: true, name: true, email: true, phone: true, street: true, city: true, state: true, zip: true, status: true } },
+        tenant: { 
+          select: { 
+            id: true, name: true, email: true, phone: true, street: true, city: true, 
+            state: true, zip: true, status: true, employees: true,
+            description: true, operatingHours: true, websiteUrl: true,
+            facebookUrl: true, instagramUrl: true, whatsappNumber: true,
+            branches: true
+          } 
+        },
       },
     });
   }
@@ -72,6 +80,47 @@ export class VendorRepository {
         lastName: true,
         email: true
       }
+    });
+  }
+
+  updateUser(id: string, data: any) {
+    const { firstName, lastName, phone } = data;
+    const updateData: any = {};
+    if (firstName !== undefined) updateData.firstName = firstName;
+    if (lastName !== undefined) updateData.lastName = lastName;
+    if (phone !== undefined) updateData.phone = phone;
+
+    return prisma.user.update({
+      where: { id },
+      data: updateData,
+    });
+  }
+
+  updateTenant(id: string, data: any) {
+    const {
+      name, phone, employees, state, street, city, zip,
+      description, facebookUrl, instagramUrl, operatingHours,
+      websiteUrl, whatsappNumber
+    } = data;
+
+    const updateData: any = {};
+    if (name !== undefined) updateData.name = name;
+    if (phone !== undefined) updateData.phone = phone;
+    if (employees !== undefined) updateData.employees = employees;
+    if (state !== undefined) updateData.state = state;
+    if (street !== undefined) updateData.street = street;
+    if (city !== undefined) updateData.city = city;
+    if (zip !== undefined) updateData.zip = zip;
+    if (description !== undefined) updateData.description = description;
+    if (facebookUrl !== undefined) updateData.facebookUrl = facebookUrl;
+    if (instagramUrl !== undefined) updateData.instagramUrl = instagramUrl;
+    if (operatingHours !== undefined) updateData.operatingHours = operatingHours;
+    if (websiteUrl !== undefined) updateData.websiteUrl = websiteUrl;
+    if (whatsappNumber !== undefined) updateData.whatsappNumber = whatsappNumber;
+
+    return prisma.tenant.update({
+      where: { id },
+      data: updateData,
     });
   }
 }

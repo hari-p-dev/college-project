@@ -60,4 +60,9 @@ export class StudentController {
     const completion = await service.completeLesson(userId, lessonId as string);
     res.json(success(completion, 'Lesson marked as completed'));
   });
+
+  updateProfile = asyncHandler(async (req: Request, res: Response) => {
+    const data = await service.updateProfile(req.user!.userId, req.body);
+    res.json(success(data, 'Profile updated successfully'));
+  });
 }

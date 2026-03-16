@@ -289,4 +289,8 @@ export class StudentService {
     }
     return { available: true };
   }
+
+  async updateProfile(userId: string, data: any) {
+    return repo.updateStudentProfile(userId, data);
+  }
 }

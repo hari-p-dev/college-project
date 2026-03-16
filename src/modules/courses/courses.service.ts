@@ -33,7 +33,7 @@ export class CoursesService {
         return repo.hardDelete(id);
     }
 
-    async isQuizLocked(courseId: string, studentId: string) {
+    async isMcqLocked(courseId: string, studentId: string) {
         const course = await repo.findById(courseId) as any;
         if (!course) return true;
 
