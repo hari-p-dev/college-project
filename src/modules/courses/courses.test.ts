@@ -49,6 +49,7 @@ beforeAll(async () => {
             where: { id: vendor!.id },
             data: { status: 'ACTIVE' }
         });
+        tenantId = vendor!.id; // Use this vendor for student registration tests
 
         const loginRes = await request(app).post('/api/vendor/login').send({
             email: VENDOR_EMAIL,

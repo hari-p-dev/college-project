@@ -98,3 +98,27 @@ describe('GET /api/student/profile', () => {
     expect(res.status).toBe(401);
   });
 });
+
+describe('PATCH /api/student/profile', () => {
+  it('updates profile successfully with string dateOfBirth', async () => {
+    const res = await request(app).patch('/api/student/profile')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        firstName: 'Jane',
+        lastName: 'Doe',
+        phone: '1234567890',
+        studentProfile: {
+          dateOfBirth: '2026-03-11',
+          address: 'A',
+          city: 'Mumbai',
+          state: 'Bihar',
+          zipCode: '811201',
+          gender: 'male'
+        }
+      });
+    
+    expect(res.status).toBe(200);
+    expect(res.body.success).toBe(true);
+    expect(res.body.data.studentProfile.dateOfBirth).toBeDefined();
+  });
+});
