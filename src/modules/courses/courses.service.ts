@@ -62,4 +62,21 @@ export class CoursesService {
             label: category
         };
     }
+
+    async isCoursePaid(studentId: string, courseId: string) {
+        const course = await repo.findById(courseId);
+        if (!course) return false;
+
+        const payment = await prisma.payment.findFirst({
+            where: {
+                studentId,
+                tenantId: course.tenantId,
+                amount: course.fee,
+                status: 'COMPLETED'
+            },
+            orderBy: { createdAt: 'desc' }
+        });
+
+        return !!payment;
+    }
 }

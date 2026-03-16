@@ -135,12 +135,14 @@ export class StudentRepository {
 
       let updatedProfile = null;
       if (studentProfile) {
+        const updateData = { ...studentProfile, middleName };
+        if (updateData.dateOfBirth && typeof updateData.dateOfBirth === 'string') {
+          updateData.dateOfBirth = new Date(updateData.dateOfBirth);
+        }
+
         updatedProfile = await tx.student.update({
           where: { userId },
-          data: {
-            ...studentProfile,
-            middleName
-          },
+          data: updateData,
         });
       }
 

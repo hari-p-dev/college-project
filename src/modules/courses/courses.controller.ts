@@ -87,12 +87,37 @@ export class CoursesController {
             return res.status(404).json({ message: 'Course not found' });
         }
 
-        // If student, check sequential access
+        // If student, check sequential access and payment status
         const user = (req as any).user;
         if (user && user.role === 'STUDENT') {
-            const student = await prisma.student.findUnique({ where: { userId: user.id } });
+            const student = await prisma.student.findUnique({ where: { userId: user.userId } });
             if (student) {
-                const isLocked = await service.isMcqLocked(id, student.id);
+                const [isLocked, isPaid] = await Promise.all([
+                    service.isMcqLocked(id, student.id),
+                    service.isCoursePaid(student.id, id)
+                ]);
+
+                (course as any).isPaid = isPaid;
+
+                if (!isPaid) {
+                    // Restrict content for unpaid students
+                    course.chapters.forEach((chapter: any) => {
+                        chapter.lessons.forEach((lesson: any) => {
+                            lesson.contentUrl = null; // Hide the content URL
+                            lesson.content = null;    // Hide the text content
+                            
+                            // Also lock MCQ if unpaid
+                            if (lesson.type === 'MCQ' && lesson.mcq) {
+                                lesson.mcq.questions = [];
+                                lesson.mcq.isLocked = true;
+                                lesson.mcq.lockMessage = 'Please complete the payment to access this assessment.';
+                            }
+                        });
+                    });
+                    (course as any).paymentRequired = true;
+                    (course as any).message = 'Please complete the payment to access all course materials.';
+                }
+
                 if (isLocked) {
                     // Lock the MCQ by removing questions
                     course.chapters.forEach((chapter: any) => {
