@@ -93,7 +93,7 @@ export class CoursesRepository {
                 }
             });
             return course;
-        });
+        }, { timeout: 30000 });
     }
 
     async findAll(filters: { tenantId?: string; isActive?: boolean } = {}) {
@@ -151,7 +151,7 @@ export class CoursesRepository {
                 },
                 include: { chapters: { include: { lessons: { include: { mcq: { include: { questions: true } } } } } } },
             });
-        });
+        }, { timeout: 30000 });
     }
 
     async findById(id: string) {
