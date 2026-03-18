@@ -87,59 +87,74 @@ export class CoursesController {
             return res.status(404).json({ message: 'Course not found' });
         }
 
-        // If student, check sequential access and payment status
+        // Security: Strip sensitive MCQ data for students/guests
         const user = (req as any).user;
-        if (user && user.role === 'STUDENT') {
+        const isStudent = user && (user.role === 'STUDENT' || user.role === 'GUEST_STUDENT');
+        const isPrivileged = user && (user.role === 'VENDOR' || user.role === 'ADMIN' || user.role === 'SUPER_ADMIN');
+
+        if (!isPrivileged) {
+            // Remove correctAnswer from all MCQs in the response
+            course.chapters?.forEach((chapter: any) => {
+                chapter.lessons?.forEach((lesson: any) => {
+                    if (lesson.type === 'MCQ' && lesson.mcq) {
+                        lesson.mcq.questions?.forEach((q: any) => {
+                            delete q.correctAnswer;
+                        });
+                    }
+                });
+            });
+        }
+
+        if (isStudent) {
             const student = await prisma.student.findUnique({ where: { userId: user.userId } });
             if (student) {
-                const [isLocked, isPaid] = await Promise.all([
-                    service.isMcqLocked(id, student.id),
-                    service.isCoursePaid(student.id, id)
-                ]);
-
-                (course as any).isPaid = isPaid;
-
+                const isPaid = await service.isCoursePaid(student.id, id);
+                
                 if (!isPaid) {
-                    // Restrict content for unpaid students
-                    course.chapters.forEach((chapter: any) => {
-                        chapter.lessons.forEach((lesson: any) => {
-                            lesson.contentUrl = null; // Hide the content URL
-                            lesson.content = null;    // Hide the text content
-                            
-                            // Also lock MCQ if unpaid
+                    // SECURE: Strip all restricted content for unpaid students
+                    course.chapters?.forEach((chapter: any) => {
+                        chapter.lessons?.forEach((lesson: any) => {
+                            lesson.contentUrl = null;
+                            lesson.content = 'Payment required to view content.';
                             if (lesson.type === 'MCQ' && lesson.mcq) {
                                 lesson.mcq.questions = [];
                                 lesson.mcq.isLocked = true;
-                                lesson.mcq.lockMessage = 'Please complete the payment to access this assessment.';
+                                lesson.mcq.lockMessage = 'Payment required to access this assessment.';
                             }
                         });
                     });
+                    // Do NOT throw 403 here, we need metadata for checkout/dashboard previews
+                    (course as any).isPaid = false;
                     (course as any).paymentRequired = true;
-                    (course as any).message = 'Please complete the payment to access all course materials.';
-                }
+                } else {
+                    (course as any).isPaid = true;
+                    // If paid, implement sequential locking logic
+                    const isLocked = await service.isMcqLocked(id, student.id);
 
-                if (isLocked) {
-                    // Lock the MCQ by removing questions
-                    course.chapters.forEach((chapter: any) => {
-                        chapter.lessons.forEach((lesson: any) => {
-                            if (lesson.type === 'MCQ' && lesson.mcq) {
-                                lesson.mcq.questions = [];
-                                lesson.mcq.isLocked = true;
-                                lesson.mcq.lockMessage = 'Finish all videos and PPTs to unlock this MCQ.';
-                            }
+                    if (isLocked) {
+                        // Lock the MCQ by removing questions
+                        course.chapters?.forEach((chapter: any) => {
+                            chapter.lessons?.forEach((lesson: any) => {
+                                if (lesson.type === 'MCQ' && lesson.mcq) {
+                                    lesson.mcq.questions = [];
+                                    lesson.mcq.isLocked = true;
+                                    lesson.mcq.lockMessage = 'Finish all previous lessons to unlock this assessment.';
+                                }
+                            });
                         });
-                    });
-                } else if (course.chapters) {
-                    // Mark as unlocked
-                    course.chapters.forEach((chapter: any) => {
-                        chapter.lessons.forEach((lesson: any) => {
-                            if (lesson.type === 'MCQ' && lesson.mcq) {
-                                lesson.mcq.isLocked = false;
-                            }
-                        });
-                    });
+                    }
                 }
             }
+        } else if (!isPrivileged) {
+            // Guest access: Strip MCQ content entirely for security
+            course.chapters?.forEach((chapter: any) => {
+                chapter.lessons?.forEach((lesson: any) => {
+                    if (lesson.type === 'MCQ' && lesson.mcq) {
+                        lesson.mcq.questions = [];
+                        lesson.mcq.isLocked = true;
+                    }
+                });
+            });
         }
 
         return res.json(success(course, 'Course retrieved successfully'));

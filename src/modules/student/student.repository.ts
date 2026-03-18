@@ -107,6 +107,19 @@ export class StudentRepository {
     });
   }
 
+  submitMcq(studentId: string, lessonId: string, score: number, total: number, passed: boolean, answers: any) {
+    return (prisma as any).mcqSubmission.create({
+      data: {
+        studentId,
+        lessonId,
+        score,
+        total,
+        passed,
+        answers
+      }
+    });
+  }
+
   getCompletions(studentId: string, courseId: string) {
     return (prisma as any).lessonCompletion.findMany({
       where: {

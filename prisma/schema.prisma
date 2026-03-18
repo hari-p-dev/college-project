@@ -99,6 +99,7 @@ model Student {
   notes             Note[]
   payments          Payment[]
   lessonCompletions LessonCompletion[]
+  mcqSubmissions    McqSubmission[]
   tenant            Tenant?      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   user              User         @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -161,6 +162,7 @@ model Lesson {
   notes      Note[]
   mcq        Mcq?
   completions LessonCompletion[]
+  mcqSubmissions McqSubmission[]
 
   @@index([chapterId])
   @@map("lessons")
@@ -190,6 +192,22 @@ model Note {
 
   @@unique([studentId, lessonId])
   @@map("notes")
+}
+
+model McqSubmission {
+  id        String   @id @default(uuid())
+  studentId String
+  lessonId  String
+  score     Int
+  total     Int
+  passed    Boolean  @default(false)
+  answers   Json
+  createdAt DateTime @default(now())
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  lesson    Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@index([studentId, lessonId])
+  @@map("mcq_submissions")
 }
 
 model Mcq {

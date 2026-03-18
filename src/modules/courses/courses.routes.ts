@@ -13,7 +13,7 @@ router.get('/my-courses', authJwt, controller.getMyCourses);
 router.post('/', authJwt, controller.createCourse);
 
 // Dynamic param routes
-router.get('/:id', controller.getCourseById);
+router.get('/:id', authJwt, controller.getCourseById);
 router.put('/:id', authJwt, controller.updateCourse);
 router.delete('/:id', authJwt, controller.deleteCourse);
 

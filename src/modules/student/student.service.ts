@@ -2,9 +2,11 @@ import { hashPassword, comparePassword, signToken } from '../../shared/utils/cry
 import { ROLES, VENDOR_STATUS, ERROR_MESSAGES } from '../../shared/constants';
 import { StudentRepository } from './student.repository';
 import { sendOtpEmail, sendAdminNotification } from '../../shared/utils/mailer';
+import { CoursesService } from '../courses/courses.service';
 import prisma from '../../db/prisma';
 
 const repo = new StudentRepository();
+const coursesService = new CoursesService();
 
 export class StudentService {
   async register(body: {
@@ -264,22 +266,77 @@ export class StudentService {
     if (!lesson) throw Object.assign(new Error('Lesson not found'), { status: 404 });
     const course = lesson.chapter.course;
 
-    // 2. Verify payment status
-    const payment = await prisma.payment.findFirst({
-      where: {
-        studentId,
-        tenantId: course.tenantId,
-        amount: course.fee,
-        status: 'COMPLETED'
-      },
-      orderBy: { createdAt: 'desc' }
-    });
+    // 2. Verify payment status using common service
+    const isPaid = await coursesService.isCoursePaid(studentId, course.id);
 
-    if (!payment) {
+    if (!isPaid) {
       throw Object.assign(new Error('Payment required to access and complete this lesson'), { status: 403 });
     }
 
     return repo.completeLesson(studentId, lessonId);
+  }
+
+  async submitMcq(userId: string, lessonId: string, data: { answers: any }) {
+    const user = await repo.findUserById(userId);
+    if (!user || !user.studentProfile) {
+      throw Object.assign(new Error(ERROR_MESSAGES.STUDENT_PROFILE_NOT_FOUND), { status: 404 });
+    }
+    const studentId = user.studentProfile.id;
+    
+    // Server-side grading logic
+    const mcq = await prisma.mcq.findUnique({
+      where: { lessonId },
+      include: { 
+        questions: true,
+        lesson: { include: { chapter: true } }
+      }
+    });
+
+    if (!mcq) {
+      throw Object.assign(new Error("No MCQ assessment found for this lesson"), { status: 404 });
+    }
+
+    const courseId = mcq.lesson.chapter.courseId;
+
+    // SECURE: Verify payment status first
+    const isPaid = await coursesService.isCoursePaid(studentId, courseId);
+    if (!isPaid) {
+      throw Object.assign(new Error("Access denied. Please complete your payment to submit assessments."), { status: 403 });
+    }
+
+    const enrollment = await prisma.enrollment.findFirst({
+      where: { 
+        studentId, 
+        courseId, 
+        status: { in: ['ACTIVE', 'COMPLETED'] as any } 
+      }
+    });
+
+    if (!enrollment) {
+      throw Object.assign(new Error("You are not actively enrolled in this course"), { status: 403 });
+    }
+
+    let score = 0;
+    const total = mcq.questions.length;
+    mcq.questions.forEach((q, idx) => {
+      // Data.answers is a dictionary { [qIdx]: optionIdx }
+      if (data.answers[idx] === q.correctAnswer) {
+        score++;
+      }
+    });
+
+    const passed = total > 0 ? (score / total) >= 0.7 : true;
+
+    // Log the submission
+    await repo.submitMcq(studentId, lessonId, score, total, passed, data.answers);
+
+    let completedLesson = false;
+    if (passed) {
+      await repo.completeLesson(studentId, lessonId);
+      completedLesson = true;
+    }
+
+    return { score, total, passed, completedLesson };
   }
 
   async checkEmailAvailability(email: string) {
