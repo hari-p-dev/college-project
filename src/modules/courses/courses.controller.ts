@@ -11,7 +11,7 @@ export class CoursesController {
         // For VENDOR/ADMIN, use their tenantId.
         const tenantId = userTenantId;
 
-        const { name, content, fee, duration, category, subcategory, materials, mcqs, thumbnailUrl, chapters: chaptersFromBody } = req.body;
+        const { name, content, fee, duration, category, subcategory, schedule, materials, mcqs, thumbnailUrl, chapters: chaptersFromBody } = req.body;
 
         const { group, label } = CoursesService.getCategoryMetadata(category);
 
@@ -57,6 +57,7 @@ export class CoursesController {
             duration,
             category,
             subcategory,
+            schedule,
             categoryGroup: group,
             categoryLabel: label,
             thumbnail: thumbnailUrl,
@@ -162,7 +163,7 @@ export class CoursesController {
 
     updateCourse = asyncHandler(async (req: Request, res: Response) => {
         const id = req.params.id as string;
-        const { name, content, fee, duration, category, subcategory, materials, mcqs, thumbnailUrl, chapters: chaptersFromBody } = req.body;
+        const { name, content, fee, duration, category, subcategory, schedule, materials, mcqs, thumbnailUrl, chapters: chaptersFromBody } = req.body;
 
         const updateData: any = {};
         if (name) updateData.name = name;
@@ -176,6 +177,7 @@ export class CoursesController {
             updateData.categoryLabel = label;
         }
         if (subcategory) updateData.subcategory = subcategory;
+        if (schedule !== undefined) updateData.schedule = schedule;
         if (thumbnailUrl) updateData.thumbnail = thumbnailUrl;
 
         // Use pre-built chapters from the frontend if provided, otherwise build from materials/mcqs

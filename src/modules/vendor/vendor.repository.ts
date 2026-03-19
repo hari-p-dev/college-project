@@ -9,23 +9,32 @@ export class VendorRepository {
     return prisma.user.findUnique({ where: { email }, include: { tenant: true } });
   }
 
-  findUserById(id: string) {
-    return prisma.user.findUnique({
-      where: { id },
-      select: {
-        id: true, firstName: true, lastName: true, email: true,
-        phone: true, role: true, tenantId: true, createdAt: true,
-        tenant: { 
-          select: { 
-            id: true, name: true, email: true, phone: true, street: true, city: true, 
-            state: true, zip: true, status: true, employees: true,
-            description: true, operatingHours: true, websiteUrl: true,
-            facebookUrl: true, instagramUrl: true, whatsappNumber: true,
-            branches: true
-          } 
+  async findUserById(id: string) {
+    try {
+      const user = await prisma.user.findUnique({
+        where: { id },
+        select: {
+          id: true, firstName: true, lastName: true, email: true,
+          phone: true, role: true, tenantId: true, createdAt: true,
+          tenant: { 
+            select: { 
+              id: true, name: true, email: true, phone: true, street: true, city: true, 
+              state: true, zip: true, status: true, employees: true,
+              description: true, operatingHours: true, websiteUrl: true,
+              facebookUrl: true, instagramUrl: true, whatsappNumber: true,
+              branches: true
+            } 
+          },
         },
-      },
-    });
+      });
+      if (!user) {
+        throw Object.assign(new Error('User not found'), { status: 404 });
+      }
+      return user;
+    } catch (error: any) {
+      if (error.status) throw error;
+      throw Object.assign(new Error('Failed to fetch user profile'), { status: 500 });
+    }
   }
 
   createVendor(vendorData: object, userData: object) {
@@ -40,14 +49,14 @@ export class VendorRepository {
     const [studentsCount, coursesCount, rostersCount, totalRevenue] = await Promise.all([
       prisma.student.count({ where: { tenantId } }),
       prisma.course.count({ where: { tenantId } }),
-      (prisma as any).roster.count({ where: { tenantId } }),
+      prisma.roster.count({ where: { tenantId } }),
       prisma.payment.aggregate({
         where: { student: { tenantId } },
         _sum: { amount: true }
       })
     ]);
 
-    const recentRosters = await (prisma as any).roster.findMany({
+    const recentRosters = await prisma.roster.findMany({
       where: { tenantId },
       take: 5,
       orderBy: { createdAt: 'desc' },
@@ -96,31 +105,35 @@ export class VendorRepository {
     });
   }
 
-  updateTenant(id: string, data: any) {
-    const {
-      name, phone, employees, state, street, city, zip,
-      description, facebookUrl, instagramUrl, operatingHours,
-      websiteUrl, whatsappNumber
-    } = data;
+  async updateTenant(id: string, data: any) {
+    try {
+      const {
+        name, phone, employees, state, street, city, zip,
+        description, facebookUrl, instagramUrl, operatingHours,
+        websiteUrl, whatsappNumber
+      } = data;
 
-    const updateData: any = {};
-    if (name !== undefined) updateData.name = name;
-    if (phone !== undefined) updateData.phone = phone;
-    if (employees !== undefined) updateData.employees = employees;
-    if (state !== undefined) updateData.state = state;
-    if (street !== undefined) updateData.street = street;
-    if (city !== undefined) updateData.city = city;
-    if (zip !== undefined) updateData.zip = zip;
-    if (description !== undefined) updateData.description = description;
-    if (facebookUrl !== undefined) updateData.facebookUrl = facebookUrl;
-    if (instagramUrl !== undefined) updateData.instagramUrl = instagramUrl;
-    if (operatingHours !== undefined) updateData.operatingHours = operatingHours;
-    if (websiteUrl !== undefined) updateData.websiteUrl = websiteUrl;
-    if (whatsappNumber !== undefined) updateData.whatsappNumber = whatsappNumber;
+      const updateData: any = {};
+      if (name !== undefined) updateData.name = name;
+      if (phone !== undefined) updateData.phone = phone;
+      if (employees !== undefined) updateData.employees = employees;
+      if (state !== undefined) updateData.state = state;
+      if (street !== undefined) updateData.street = street;
+      if (city !== undefined) updateData.city = city;
+      if (zip !== undefined) updateData.zip = zip;
+      if (description !== undefined) updateData.description = description;
+      if (facebookUrl !== undefined) updateData.facebookUrl = facebookUrl;
+      if (instagramUrl !== undefined) updateData.instagramUrl = instagramUrl;
+      if (operatingHours !== undefined) updateData.operatingHours = operatingHours;
+      if (websiteUrl !== undefined) updateData.websiteUrl = websiteUrl;
+      if (whatsappNumber !== undefined) updateData.whatsappNumber = whatsappNumber;
 
-    return prisma.tenant.update({
-      where: { id },
-      data: updateData,
-    });
+      return await prisma.tenant.update({
+        where: { id },
+        data: updateData,
+      });
+    } catch (error: any) {
+      throw Object.assign(new Error('Failed to update tenant profile'), { status: 500 });
+    }
   }
 }
