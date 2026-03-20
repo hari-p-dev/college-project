@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { CoursesController } from './courses.controller';
 import { authJwt } from '../../shared/middleware/authJwt';
+import { validate } from '../../shared/middleware/validate';
+import { createCourseSchema, updateCourseSchema } from './courses.validation';
 
 const router = Router();
 const controller = new CoursesController();
@@ -10,11 +12,11 @@ router.get('/', controller.getAllCourses);
 
 // Protected routes (Vendor/Admin/SuperAdmin) — specific routes before dynamic /:id
 router.get('/my-courses', authJwt, controller.getMyCourses);
-router.post('/', authJwt, controller.createCourse);
+router.post('/', authJwt, validate(createCourseSchema), controller.createCourse);
 
 // Dynamic param routes
-router.get('/:id', controller.getCourseById);
-router.put('/:id', authJwt, controller.updateCourse);
+router.get('/:id', authJwt, controller.getCourseById);
+router.put('/:id', authJwt, validate(updateCourseSchema), controller.updateCourse);
 router.delete('/:id', authJwt, controller.deleteCourse);
 
 export default router;

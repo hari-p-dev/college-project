@@ -12,6 +12,7 @@ export interface CreateCourseData {
     categoryGroup: string;
     categoryLabel: string;
     thumbnail?: string;
+    schedule?: string;
     chapters: {
         title: string;
         order: number;
@@ -48,6 +49,7 @@ export class CoursesRepository {
                     categoryGroup: data.categoryGroup,
                     categoryLabel: data.categoryLabel,
                     thumbnail: data.thumbnail,
+                    schedule: data.schedule,
                     chapters: {
                         create: data.chapters.map((chapter) => ({
                             title: chapter.title,
@@ -123,6 +125,7 @@ export class CoursesRepository {
                     categoryGroup: data.categoryGroup,
                     categoryLabel: data.categoryLabel,
                     thumbnail: data.thumbnail,
+                    schedule: data.schedule,
                     ...(data.chapters && {
                         chapters: {
                             create: data.chapters.map((chapter) => ({
@@ -155,22 +158,31 @@ export class CoursesRepository {
     }
 
     async findById(id: string) {
-        return prisma.course.findUnique({
-            where: { id },
-            include: {
-                chapters: {
-                    orderBy: { order: 'asc' },
-                    include: {
-                        lessons: {
-                            orderBy: { order: 'asc' },
-                            include: {
-                                mcq: { include: { questions: true } },
+        try {
+            const course = await prisma.course.findUnique({
+                where: { id },
+                include: {
+                    chapters: {
+                        orderBy: { order: 'asc' },
+                        include: {
+                            lessons: {
+                                orderBy: { order: 'asc' },
+                                include: {
+                                    mcq: { include: { questions: true } },
+                                },
                             },
                         },
                     },
                 },
-            },
-        });
+            });
+            if (!course) {
+                throw Object.assign(new Error('Course not found'), { status: 404 });
+            }
+            return course;
+        } catch (error: any) {
+            if (error.status) throw error;
+            throw Object.assign(new Error('Failed to fetch course'), { status: 500 });
+        }
     }
 
     async delete(id: string) {

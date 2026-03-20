@@ -1,6 +1,14 @@
 import { z } from 'zod';
 
 export const createCourseSchema = z.object({
-    name: z.string().min(3),
-    fee: z.number().positive(),
+  name: z.string().min(3, 'Course name must be at least 3 characters'),
+  content: z.string().min(10, 'Description must be at least 10 characters'),
+  fee: z.number().nonnegative('Fee cannot be negative'),
+  duration: z.string().min(1, 'Duration is required'),
+  category: z.string().min(1, 'Category is required'),
+  subcategory: z.string().min(1, 'Subcategory is required'),
+  schedule: z.string().optional().or(z.literal('')),
+  thumbnailUrl: z.string().optional().or(z.literal('')),
 });
+
+export const updateCourseSchema = createCourseSchema.partial();

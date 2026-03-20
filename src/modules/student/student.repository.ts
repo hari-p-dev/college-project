@@ -52,63 +52,93 @@ export class StudentRepository {
     });
   }
 
-  getStudentDashboardData(userId: string) {
-    return (prisma as any).student.findUnique({
-      where: { userId },
-      include: {
-        user: {
-          select: {
-            id: true,
-            firstName: true,
-            lastName: true,
-            email: true,
-            tenant: {
-              include: {
-                rosters: {
-                  where: { status: 'COMPLETED' },
-                  include: {
-                    course: { select: { name: true } },
-                    sections: {
-                      include: {
-                        instructor: { select: { firstName: true, lastName: true } }
+  async getStudentDashboardData(userId: string) {
+    try {
+      const student = await prisma.student.findUnique({
+        where: { userId },
+        include: {
+          user: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              email: true,
+              tenant: {
+                include: {
+                  rosters: {
+                    where: { status: 'COMPLETED' },
+                    include: {
+                      course: { select: { name: true } },
+                      sections: {
+                        include: {
+                          instructor: { select: { firstName: true, lastName: true } }
+                        }
                       }
                     }
                   }
                 }
               }
             }
-          }
-        },
-        enrollments: {
-          include: {
-            course: {
-              include: {
-                tenant: { select: { id: true, name: true } },
-                chapters: {
-                  select: {
-                    _count: { select: { lessons: true } }
+          },
+          enrollments: {
+            include: {
+              course: {
+                include: {
+                  tenant: { select: { id: true, name: true } },
+                  chapters: {
+                    select: {
+                      _count: { select: { lessons: true } }
+                    }
                   }
                 }
               }
             }
           }
         }
+      });
+      if (!student) {
+        throw Object.assign(new Error('Student profile not found'), { status: 404 });
       }
-    });
+      return student;
+    } catch (error: any) {
+      if (error.status) throw error;
+      throw Object.assign(new Error('Failed to fetch student dashboard data'), { status: 500 });
+    }
   }
 
-  completeLesson(studentId: string, lessonId: string) {
-    return (prisma as any).lessonCompletion.upsert({
-      where: {
-        studentId_lessonId: { studentId, lessonId }
-      },
-      create: { studentId, lessonId },
-      update: {} // No change needed if already exists
-    });
+  async completeLesson(studentId: string, lessonId: string) {
+    try {
+      return await prisma.lessonCompletion.upsert({
+        where: {
+          studentId_lessonId: { studentId, lessonId }
+        },
+        create: { studentId, lessonId },
+        update: {} // No change needed if already exists
+      });
+    } catch (error: any) {
+      throw Object.assign(new Error('Failed to mark lesson as complete'), { status: 500 });
+    }
+  }
+
+  async submitMcq(studentId: string, lessonId: string, score: number, total: number, passed: boolean, answers: any) {
+    try {
+      return await prisma.mcqSubmission.create({
+        data: {
+          studentId,
+          lessonId,
+          score,
+          total,
+          passed,
+          answers
+        }
+      });
+    } catch (error: any) {
+      throw Object.assign(new Error('Failed to submit MCQ assessment'), { status: 500 });
+    }
   }
 
   getCompletions(studentId: string, courseId: string) {
-    return (prisma as any).lessonCompletion.findMany({
+    return prisma.lessonCompletion.findMany({
       where: {
         studentId,
         lesson: {

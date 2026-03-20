@@ -17,6 +17,7 @@ router.get('/profile', authJwt, requireRole(ROLES.STUDENT, ROLES.GUEST_STUDENT),
 router.get('/dashboard', authJwt, requireRole(ROLES.STUDENT, ROLES.GUEST_STUDENT), ctrl.getDashboard);
 router.get('/roster', authJwt, requireRole(ROLES.STUDENT, ROLES.GUEST_STUDENT), ctrl.getRoster);
 router.patch('/profile', authJwt, requireRole(ROLES.STUDENT, ROLES.GUEST_STUDENT), ctrl.updateProfile);
-router.post('/lessons/:lessonId/complete', authJwt, requireRole(ROLES.STUDENT), ctrl.completeLesson);
+router.post('/lessons/:lessonId/complete', authJwt, requireRole(ROLES.STUDENT, ROLES.GUEST_STUDENT), ctrl.completeLesson);
+router.post('/lessons/:lessonId/mcq-submit', authJwt, requireRole(ROLES.STUDENT, ROLES.GUEST_STUDENT), ctrl.submitMcq);
 
 export default router;

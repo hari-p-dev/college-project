@@ -61,6 +61,13 @@ export class StudentController {
     res.json(success(completion, 'Lesson marked as completed'));
   });
 
+  submitMcq = asyncHandler(async (req: Request, res: Response) => {
+    const { userId } = req.user!;
+    const { lessonId } = req.params;
+    const submission = await service.submitMcq(userId, lessonId as string, req.body);
+    res.json(success(submission, 'MCQ assessment submitted successfully'));
+  });
+
   updateProfile = asyncHandler(async (req: Request, res: Response) => {
     const data = await service.updateProfile(req.user!.userId, req.body);
     res.json(success(data, 'Profile updated successfully'));
