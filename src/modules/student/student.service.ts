@@ -298,10 +298,12 @@ export class StudentService {
 
     const courseId = mcq.lesson.chapter.courseId;
 
-    // SECURE: Verify payment status first
+    // SECURE: Verify payment status first.
+    // Note: GUEST_STUDENT users are blocked at the route level (requireRole(STUDENT) only).
+    // This handles STUDENT users who chose Pay Later and have not yet completed payment.
     const isPaid = await coursesService.isCoursePaid(studentId, courseId);
     if (!isPaid) {
-      throw Object.assign(new Error("Access denied. Please complete your payment to submit assessments."), { status: 403 });
+      throw Object.assign(new Error("MCQ submission requires a completed payment. If you selected Pay Later, please complete your payment to unlock assessments."), { status: 403 });
     }
 
     const enrollment = await prisma.enrollment.findFirst({

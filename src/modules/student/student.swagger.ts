@@ -99,5 +99,64 @@
  *                   type: string
  *                 data:
  *                   type: object
+ *
+ * /api/student/lessons/{lessonId}/mcq-submit:
+ *   post:
+ *     summary: Submit MCQ assessment answers
+ *     description: >
+ *       Submits answers for an MCQ lesson. Requires **STUDENT** role with a completed payment.
+ *       Guest students (GUEST_STUDENT) are not permitted to access this endpoint.
+ *       Students who selected "Pay Later" must complete payment before submitting.
+ *     tags: [Student]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: lessonId
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: The ID of the MCQ lesson to submit answers for
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [answers]
+ *             properties:
+ *               answers:
+ *                 type: object
+ *                 description: Map of question index (0-based) to selected option index
+ *                 example: { "0": 2, "1": 0, "2": 3 }
+ *     responses:
+ *       200:
+ *         description: MCQ submitted and graded successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 message:
+ *                   type: string
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     score:
+ *                       type: integer
+ *                     total:
+ *                       type: integer
+ *                     passed:
+ *                       type: boolean
+ *                     completedLesson:
+ *                       type: boolean
+ *       403:
+ *         description: >
+ *           Access denied — either the student has not completed payment (Pay Later),
+ *           or the student is not actively enrolled in the course.
+ *       404:
+ *         description: MCQ assessment not found for the given lesson
  */
 export {};
