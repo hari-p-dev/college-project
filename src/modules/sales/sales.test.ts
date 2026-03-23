@@ -57,7 +57,7 @@ beforeAll(async () => {
     const studentUser = await testPrisma.user.create({
         data: {
             email: 'sales-student@test.com',
-            password: 'hashed_password', // Doesn't matter for this test
+            password: '$2a$10$xyz123mockHashedPasswordStringabc456qwe789zxc000MockHa', // Mocked bcrypt hash
             firstName: 'Sales',
             lastName: 'Student',
             phone: '0987654321',

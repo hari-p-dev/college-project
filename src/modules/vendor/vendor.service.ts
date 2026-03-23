@@ -107,11 +107,33 @@ export class VendorService {
 
       let updatedTenant = null;
       if (tenant && user.tenantId) {
-        const { branches, ...tenantData } = tenant;
+        // Strict whitelisting for tenant data — prevents mass assignment (B-1)
+        const {
+          name, street, status, subscriptionFee, // Sensitive fields to exclude
+          description, operatingHours, websiteUrl,
+          facebookUrl, instagramUrl, whatsappNumber,
+          branches
+        } = tenant;
+
+        const tenantUpdateData: any = {
+          name, street, description, operatingHours,
+          websiteUrl, facebookUrl, instagramUrl, whatsappNumber
+        };
+
+        if (branches) {
+          const validBranches = await tx.branch.findMany({ where: { tenantId: user.tenantId }, select: { id: true } });
+          const validBranchIds = new Set(validBranches.map((b: any) => b.id));
+          const invalidBranches = branches.filter((b: any) => b.id && !validBranchIds.has(b.id));
+          
+          if (invalidBranches.length > 0) {
+            throw Object.assign(new Error('Forbidden: Unauthorized branch modification'), { status: 403 });
+          }
+        }
+
         updatedTenant = await tx.tenant.update({
           where: { id: user.tenantId },
           data: {
-            ...tenantData,
+            ...tenantUpdateData,
             branches: branches ? {
               deleteMany: {
                 id: { notIn: branches.filter((b: any) => b.id).map((b: any) => b.id) }
@@ -131,6 +153,7 @@ export class VendorService {
               }))
             } : undefined,
           },
+          include: { branches: true },
         });
       }
 

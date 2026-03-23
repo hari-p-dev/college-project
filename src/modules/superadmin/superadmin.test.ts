@@ -107,3 +107,41 @@ describe('POST /api/super-admin/vendors/:id/approve', () => {
     expect(res.body.success).toBe(true);
   });
 });
+describe('GET /api/super-admin/profile', () => {
+  it('returns super admin profile', async () => {
+    const res = await request(app).get('/api/super-admin/profile')
+      .set('Authorization', `Bearer ${saToken}`);
+    expect(res.status).toBe(200);
+    expect(res.body.data.email).toBe(SA_EMAIL);
+    expect(res).toSatisfyApiSpec();
+  });
+});
+
+describe('PATCH /api/super-admin/profile', () => {
+  it('updates super admin profile successfully', async () => {
+    const res = await request(app).patch('/api/super-admin/profile')
+      .set('Authorization', `Bearer ${saToken}`)
+      .send({ firstName: 'UpdatedSuper', lastName: 'UpdatedAdmin' });
+    expect(res.status).toBe(200);
+    expect(res.body.data.firstName).toBe('UpdatedSuper');
+  });
+
+  it('fails validation for invalid phone number', async () => {
+    const res = await request(app).patch('/api/super-admin/profile')
+      .set('Authorization', `Bearer ${saToken}`)
+      .send({ phone: '123' }); // Too short for regex
+    expect(res.status).toBe(400);
+  });
+
+  it('prevents mass assignment of role', async () => {
+    // Try to change role to STUDENT
+    await request(app).patch('/api/super-admin/profile')
+      .set('Authorization', `Bearer ${saToken}`)
+      .send({ role: 'STUDENT' });
+    
+    // Role should remain SUPER_ADMIN
+    const res = await request(app).get('/api/super-admin/profile')
+      .set('Authorization', `Bearer ${saToken}`);
+    expect(res.body.data.role).toBe('SUPER_ADMIN');
+  });
+});

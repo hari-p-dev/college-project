@@ -8,8 +8,8 @@ export class SalesService {
     async getSalesData(tenantId: string) {
         const enrollments = await repo.findEnrolledStudents(tenantId);
         
-        const salesData = await Promise.all(enrollments.map(async (en) => {
-            const payment = await repo.findPayment(en.studentId, en.tenantId, en.course.fee);
+        const salesData = enrollments.map((en: any) => {
+            const payment = en.student.payments?.find((p: any) => p.amount === en.course.fee);
             
             return {
                 id: en.id,
@@ -23,14 +23,15 @@ export class SalesService {
                 courseId: en.course.id,
                 studentId: en.student.id
             };
-        }));
+        });
 
         return salesData;
     }
 
-    async sendPaymentReminder(enrollmentId: string) {
+    async sendPaymentReminder(enrollmentId: string, tenantId: string) {
         const enrollment = await repo.findEnrollmentById(enrollmentId);
         if (!enrollment) throw Object.assign(new Error('Enrollment not found'), { status: 404 });
+        if (enrollment.tenantId !== tenantId) throw Object.assign(new Error('Forbidden: Not authorized to access this enrollment'), { status: 403 });
 
         const student = enrollment.student;
         const user = student.user;

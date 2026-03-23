@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { StudentController } from './student.controller';
 import { authJwt, requireRole } from '../../shared/middleware/authJwt';
 import { validate } from '../../shared/middleware/validate';
-import { studentRegisterSchema, studentLoginSchema } from './student.validation';
+import { studentRegisterSchema, studentLoginSchema, studentUpdateProfileSchema } from './student.validation';
 import { ROLES } from '../../shared/constants';
 
 const router = Router();
@@ -16,7 +16,7 @@ router.post('/resend-otp', ctrl.resendOtp);
 router.get('/profile', authJwt, requireRole(ROLES.STUDENT, ROLES.GUEST_STUDENT), ctrl.getProfile);
 router.get('/dashboard', authJwt, requireRole(ROLES.STUDENT, ROLES.GUEST_STUDENT), ctrl.getDashboard);
 router.get('/roster', authJwt, requireRole(ROLES.STUDENT, ROLES.GUEST_STUDENT), ctrl.getRoster);
-router.patch('/profile', authJwt, requireRole(ROLES.STUDENT, ROLES.GUEST_STUDENT), ctrl.updateProfile);
+router.patch('/profile', authJwt, requireRole(ROLES.STUDENT, ROLES.GUEST_STUDENT), validate(studentUpdateProfileSchema), ctrl.updateProfile);
 router.post('/lessons/:lessonId/complete', authJwt, requireRole(ROLES.STUDENT, ROLES.GUEST_STUDENT), ctrl.completeLesson);
 router.post('/lessons/:lessonId/mcq-submit', authJwt, requireRole(ROLES.STUDENT), ctrl.submitMcq);
 

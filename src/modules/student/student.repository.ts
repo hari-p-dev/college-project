@@ -21,8 +21,7 @@ export class StudentRepository {
         phone: true, role: true, tenantId: true, createdAt: true,
         tenant: { 
           select: { 
-            id: true, name: true, email: true, phone: true, street: true, city: true, 
-            state: true, zip: true, status: true, employees: true,
+            id: true, name: true, email: true, phone: true, street: true,
             description: true, operatingHours: true, websiteUrl: true,
             facebookUrl: true, instagramUrl: true, whatsappNumber: true
           } 
@@ -156,23 +155,34 @@ export class StudentRepository {
   }
 
   updateStudentProfile(userId: string, data: any) {
-    const { firstName, middleName, lastName, phone, studentProfile } = data;
+    const { firstName, lastName, phone, middleName: topMiddleName, studentProfile } = data;
     return prisma.$transaction(async (tx) => {
       const updatedUser = await tx.user.update({
         where: { id: userId },
+        // Explicitly list allowed user fields — prevents mass assignment
         data: { firstName, lastName, phone },
       });
 
       let updatedProfile = null;
       if (studentProfile) {
-        const updateData = { ...studentProfile, middleName };
-        if (updateData.dateOfBirth && typeof updateData.dateOfBirth === 'string') {
-          updateData.dateOfBirth = new Date(updateData.dateOfBirth);
-        }
+        // Explicitly list allowed student profile fields — prevents mass assignment
+        const { middleName, dateOfBirth, address, city, state, zipCode, gender, emergencyPhone,
+                medicalConditions, howHeardAboutUs, studentNotes } = studentProfile;
 
-        updatedProfile = await tx.student.update({
+        const profileData = {
+          middleName: middleName || topMiddleName || undefined,
+          dateOfBirth: dateOfBirth ? new Date(dateOfBirth) : new Date(),
+          address, city, state, zipCode, gender, emergencyPhone,
+          medicalConditions: medicalConditions || undefined, 
+          howHeardAboutUs: howHeardAboutUs || 'Online', 
+          studentNotes: studentNotes || undefined,
+        };
+
+        // Use upsert to handle GUEST_STUDENT who may not yet have a student row
+        updatedProfile = await tx.student.upsert({
           where: { userId },
-          data: updateData,
+          update: profileData,
+          create: { userId, ...profileData },
         });
       }
 

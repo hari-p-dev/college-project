@@ -34,7 +34,7 @@ export class CoursesController {
                 lessons: mcqs && mcqs.length > 0 ? [
                     {
                         title: 'Final MCQ',
-                        type: 'MCQ' as any,
+                        type: 'MCQ',
                         order: 1,
                         mcq: {
                             title: `${name} MCQ`,
@@ -163,6 +163,7 @@ export class CoursesController {
 
     updateCourse = asyncHandler(async (req: Request, res: Response) => {
         const id = req.params.id as string;
+        const tenantId = (req as any).user.tenantId;
         const { name, content, fee, duration, category, subcategory, schedule, materials, mcqs, thumbnailUrl, chapters: chaptersFromBody } = req.body;
 
         const updateData: any = {};
@@ -202,7 +203,7 @@ export class CoursesController {
                     lessons: mcqs && mcqs.length > 0 ? [
                         {
                             title: 'Final MCQ',
-                            type: 'MCQ' as any,
+                            type: 'MCQ',
                             order: 1,
                             mcq: {
                                 title: `${name || 'Course'} MCQ`,
@@ -218,13 +219,14 @@ export class CoursesController {
             ].filter((c: any) => c.lessons.length > 0);
         }
 
-        const course = await service.update(id, updateData);
+        const course = await service.update(id, tenantId, updateData);
         return res.json(success(course, 'Course updated successfully'));
     });
 
     deleteCourse = asyncHandler(async (req: Request, res: Response) => {
         const id = req.params.id as string;
-        await service.delete(id);
+        const tenantId = (req as any).user.tenantId;
+        await service.delete(id, tenantId);
         return res.json(success(null, 'Course deleted successfully'));
     });
 }
