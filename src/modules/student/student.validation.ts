@@ -30,3 +30,27 @@ export const studentLoginSchema = ValidateSchema.object({
   email,
   password: ValidateSchema.string().min(1),
 });
+
+/**
+ * Strict whitelist for PATCH /student/profile.
+ * Only allows fields a student should be permitted to update.
+ * Prevents mass-assignment of sensitive fields (tenantId, userId, role, etc.)
+ */
+export const studentUpdateProfileSchema = ValidateSchema.object({
+  firstName: ValidateSchema.string().min(1, 'First name is required'),
+  middleName: ValidateSchema.string().optional().or(ValidateSchema.literal('')),
+  lastName: ValidateSchema.string().min(1, 'Last name is required'),
+  phone: ValidateSchema.string().min(7, 'Phone number is required'),
+  studentProfile: ValidateSchema.object({
+    dateOfBirth: ValidateSchema.string().min(1, 'Date of birth is required'),
+    address: ValidateSchema.string().min(1, 'Address is required'),
+    city: ValidateSchema.string().min(1, 'City is required'),
+    state: ValidateSchema.string().min(1, 'State is required'),
+    zipCode: ValidateSchema.string().min(1, 'ZIP code is required'),
+    gender: ValidateSchema.string().min(1, 'Gender is required'),
+    emergencyPhone: ValidateSchema.string().min(1, 'Emergency phone is required'),
+    medicalConditions: ValidateSchema.string().optional().or(ValidateSchema.literal('')),
+    howHeardAboutUs: ValidateSchema.string().optional().or(ValidateSchema.literal('')),
+    studentNotes: ValidateSchema.string().optional().or(ValidateSchema.literal('')),
+  }),
+});

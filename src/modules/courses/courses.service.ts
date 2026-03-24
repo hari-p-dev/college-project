@@ -21,11 +21,17 @@ export class CoursesService {
         return repo.findById(id);
     }
 
-    async update(id: string, data: Partial<CreateCourseData>) {
+    async update(id: string, tenantId: string, data: Partial<CreateCourseData>) {
+        const existing = await repo.findById(id);
+        if (!existing) throw Object.assign(new Error('Course not found'), { status: 404 });
+        if (existing.tenantId !== tenantId) throw Object.assign(new Error('Forbidden: Not authorized to update this course'), { status: 403 });
         return repo.update(id, data as Omit<CreateCourseData, 'tenantId'>);
     }
 
-    async delete(id: string) {
+    async delete(id: string, tenantId: string) {
+        const existing = await repo.findById(id);
+        if (!existing) throw Object.assign(new Error('Course not found'), { status: 404 });
+        if (existing.tenantId !== tenantId) throw Object.assign(new Error('Forbidden: Not authorized to delete this course'), { status: 403 });
         return repo.delete(id);
     }
 
@@ -43,7 +49,7 @@ export class CoursesService {
 
         if (requiredLessons.length === 0) return false;
 
-        const completions = await (prisma as any).lessonCompletion.findMany({
+        const completions = await prisma.lessonCompletion.findMany({
             where: {
                 studentId,
                 lessonId: { in: requiredLessons.map((l: any) => l.id) }

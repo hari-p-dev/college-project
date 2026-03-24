@@ -17,7 +17,8 @@ export class SalesController {
     async sendReminder(req: Request, res: Response) {
         try {
             const { enrollmentId } = req.body;
-            const result = await service.sendPaymentReminder(enrollmentId);
+            const tenantId = (req as any).user.tenantId;
+            const result = await service.sendPaymentReminder(enrollmentId, tenantId);
             res.json(result);
         } catch (err: any) {
             res.status(err.status || 500).json({ success: false, error: err.message });

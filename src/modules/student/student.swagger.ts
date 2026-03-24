@@ -87,7 +87,64 @@
  *       - bearerAuth: []
  *     responses:
  *       200:
- *         description: Student profile
+ *         description: Student profile retrieved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                 message:
+ *                   type: string
+ *                 data:
+ *                   type: object
+ *   patch:
+ *     summary: Update student profile
+ *     tags: [Student]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [firstName, lastName, phone, studentProfile]
+ *             properties:
+ *               firstName:
+ *                 type: string
+ *               lastName:
+ *                 type: string
+ *               phone:
+ *                 type: string
+ *               studentProfile:
+ *                 type: object
+ *                 required: [dateOfBirth, address, city, state, zipCode, gender, emergencyPhone]
+ *                 properties:
+ *                   dateOfBirth:
+ *                     type: string
+ *                   address:
+ *                     type: string
+ *                   city:
+ *                     type: string
+ *                   state:
+ *                     type: string
+ *                   zipCode:
+ *                     type: string
+ *                   gender:
+ *                     type: string
+ *                   emergencyPhone:
+ *                     type: string
+ *                   howHeardAboutUs:
+ *                     type: string
+ *                   medicalConditions:
+ *                     type: string
+ *                   studentNotes:
+ *                     type: string
+ *     responses:
+ *       200:
+ *         description: Student profile updated successfully
  *         content:
  *           application/json:
  *             schema:

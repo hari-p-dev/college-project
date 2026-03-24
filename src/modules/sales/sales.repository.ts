@@ -14,6 +14,10 @@ export class SalesRepository {
                                 email: true,
                                 phone: true
                             }
+                        },
+                        payments: {
+                            where: { tenantId },
+                            orderBy: { createdAt: 'desc' }
                         }
                     }
                 },

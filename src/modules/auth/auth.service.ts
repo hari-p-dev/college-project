@@ -1,6 +1,7 @@
 import { AuthRepository } from './auth.repository';
 import { hashPassword } from '../../shared/utils/crypto';
 import { sendForgotPasswordOtp } from '../../shared/utils/mailer';
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { ERROR_MESSAGES } from '../../shared/constants';
 
 const repo = new AuthRepository();

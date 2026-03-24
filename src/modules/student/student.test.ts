@@ -90,6 +90,10 @@ describe('GET /api/student/profile', () => {
       .set('Authorization', `Bearer ${token}`);
     expect(res.status).toBe(200);
     expect(res.body.data.email).toBe(STUDENT_EMAIL);
+    // B-5: Verify sensitive tenant fields are excluded
+    expect(res.body.data.tenant).toBeDefined();
+    expect(res.body.data.tenant.status).toBeUndefined();
+    expect(res.body.data.tenant.employees).toBeUndefined();
     expect(res).toSatisfyApiSpec();
   });
 
@@ -100,11 +104,12 @@ describe('GET /api/student/profile', () => {
 });
 
 describe('PATCH /api/student/profile', () => {
-  it('updates profile successfully with string dateOfBirth', async () => {
+  it('updates profile successfully and prevents mass assignment (B-3)', async () => {
     const res = await request(app).patch('/api/student/profile')
       .set('Authorization', `Bearer ${token}`)
       .send({
         firstName: 'Jane',
+        middleName: 'Quincy',
         lastName: 'Doe',
         phone: '1234567890',
         studentProfile: {
@@ -113,15 +118,86 @@ describe('PATCH /api/student/profile', () => {
           city: 'Mumbai',
           state: 'Bihar',
           zipCode: '811201',
-          gender: 'male'
+          gender: 'male',
+          emergencyPhone: '9876543210',
+          tenantId: 'malicious-id' // Should be ignored (B-3)
         }
       });
     
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
-    expect(res.body.data.studentProfile.dateOfBirth).toBeDefined();
+    expect(res.body.data.user.firstName).toBe('Jane');
+    expect(res.body.data.studentProfile.middleName).toBe('Quincy');
+    // Verify B-3: protected fields were NOT updated
+    expect(res.body.data.user.role).not.toBe('SUPER_ADMIN');
+    expect(res.body.data.studentProfile.tenantId).not.toBe('malicious-id');
+  });
+
+  it('rejects update with invalid data (B-4)', async () => {
+    const res = await request(app).patch('/api/student/profile')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        firstName: '', // Invalid
+        lastName: 'Doe',
+        studentProfile: {
+        }
+      });
+    expect(res.status).toBe(400); // Validation error
   });
 });
+
+describe('Guest Student Flows (B-6)', () => {
+  const GUEST_EMAIL = 'guest@flowtest.com';
+  let guestToken: string;
+
+  it('registers a guest student (no course)', async () => {
+    const res = await request(app).post('/api/student/register').send({
+      name: 'Guest Flow User',
+      email: GUEST_EMAIL,
+      phone: '1111111111',
+      password: PASSWORD,
+      zipCode: '12345'
+    });
+    expect(res.status).toBe(201);
+    expect(res.body.data.user.role).toBe('GUEST_STUDENT');
+  });
+
+  it('allows guest to login and get profile', async () => {
+    const res = await request(app).post('/api/student/login').send({
+      email: GUEST_EMAIL,
+      password: PASSWORD
+    });
+    expect(res.status).toBe(200);
+    guestToken = res.body.data.token;
+
+    const profileRes = await request(app).get('/api/student/profile')
+      .set('Authorization', `Bearer ${guestToken}`);
+    expect(profileRes.status).toBe(200);
+  });
+
+  it('guest can update profile despite no initial student row (B-6 upsert)', async () => {
+    const res = await request(app).patch('/api/student/profile')
+      .set('Authorization', `Bearer ${guestToken}`)
+      .send({
+        firstName: 'Guest',
+        lastName: 'Updated',
+        phone: '1111111111',
+        studentProfile: {
+          dateOfBirth: '1995-05-05',
+          address: 'Guest St',
+          city: 'Guest City',
+          state: 'GS',
+          zipCode: '55555',
+          gender: 'Other',
+          emergencyPhone: '0000000000'
+        }
+      });
+    expect(res.status).toBe(200);
+    expect(res.body.data.studentProfile).toBeDefined();
+    expect(res.body.data.studentProfile.address).toBe('Guest St');
+  });
+});
+
 
 describe('POST /api/student/lessons/:lessonId/mcq-submit', () => {
   const FAKE_LESSON_ID = '00000000-0000-0000-0000-000000000001';
