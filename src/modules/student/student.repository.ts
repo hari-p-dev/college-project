@@ -169,20 +169,26 @@ export class StudentRepository {
         const { middleName, dateOfBirth, address, city, state, zipCode, gender, emergencyPhone,
                 medicalConditions, howHeardAboutUs, studentNotes } = studentProfile;
 
-        const profileData = {
+        const sharedProfileData = {
           middleName: middleName || topMiddleName || undefined,
-          dateOfBirth: dateOfBirth ? new Date(dateOfBirth) : new Date(),
           address, city, state, zipCode, gender, emergencyPhone,
-          medicalConditions: medicalConditions || undefined, 
-          howHeardAboutUs: howHeardAboutUs || 'Online', 
+          medicalConditions: medicalConditions || undefined,
+          howHeardAboutUs: howHeardAboutUs || 'Online',
           studentNotes: studentNotes || undefined,
         };
 
         // Use upsert to handle GUEST_STUDENT who may not yet have a student row
         updatedProfile = await tx.student.upsert({
           where: { userId },
-          update: profileData,
-          create: { userId, ...profileData },
+          update: {
+            ...sharedProfileData,
+            ...(dateOfBirth ? { dateOfBirth: new Date(dateOfBirth) } : {}),
+          },
+          create: {
+            userId,
+            ...sharedProfileData,
+            dateOfBirth: dateOfBirth ? new Date(dateOfBirth) : new Date(),
+          },
         });
       }
 

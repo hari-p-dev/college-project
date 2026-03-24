@@ -55,6 +55,7 @@ export async function convertPptxToSlides(fileKey: string): Promise<string[]> {
     const obj = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: fileKey }));
     const chunks: Uint8Array[] = [];
     for await (const chunk of obj.Body as AsyncIterable<Uint8Array>) chunks.push(chunk);
+    // eslint-disable-next-line no-undef
     fs.writeFileSync(pptxPath, Buffer.concat(chunks as Buffer[]));
     console.log(`[PPT] downloaded — size: ${fs.statSync(pptxPath).size} bytes`);
 

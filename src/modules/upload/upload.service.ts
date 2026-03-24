@@ -1,9 +1,5 @@
 import path from 'path';
 import fs from 'fs';
-import { UploadRepository } from './upload.repository';
-
-const repo = new UploadRepository();
-
 export class UploadService {
     private uploadDir = path.join(process.cwd(), 'uploads');
 
@@ -17,7 +13,8 @@ export class UploadService {
         }
     }
 
-    async processUpload(file: Express.Multer.File) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    async processUpload(file: any) {
         // Current implementation just uses DiskStorage, so the file is already saved.
         // We just return the metadata.
         const fileUrl = `/uploads/${file.filename}`;

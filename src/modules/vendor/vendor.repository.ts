@@ -132,7 +132,7 @@ export class VendorRepository {
         where: { id },
         data: updateData,
       });
-    } catch (error: any) {
+    } catch {
       throw Object.assign(new Error('Failed to update tenant profile'), { status: 500 });
     }
   }

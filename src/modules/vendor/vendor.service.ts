@@ -109,7 +109,7 @@ export class VendorService {
       if (tenant && user.tenantId) {
         // Strict whitelisting for tenant data — prevents mass assignment (B-1)
         const {
-          name, street, status, subscriptionFee, // Sensitive fields to exclude
+          name, street, // status and subscriptionFee intentionally excluded (sensitive fields)
           description, operatingHours, websiteUrl,
           facebookUrl, instagramUrl, whatsappNumber,
           branches

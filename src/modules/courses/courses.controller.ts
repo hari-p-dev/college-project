@@ -7,7 +7,7 @@ const service = new CoursesService();
 
 export class CoursesController {
     createCourse = asyncHandler(async (req: Request, res: Response) => {
-        const { userId, tenantId: userTenantId, role } = (req as any).user;
+        const { tenantId: userTenantId } = (req as any).user;
         // For VENDOR/ADMIN, use their tenantId.
         const tenantId = userTenantId;
 
