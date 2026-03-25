@@ -18,12 +18,12 @@ export const VENDOR_STATUS = {
 
 export const VENDOR_STATUS_ERRORS: Record<string, string> = {
   [VENDOR_STATUS.PENDING]: 'Awaiting approval from the Super Admin. Hang tight, we’re on it!',
-  [VENDOR_STATUS.INACTIVE]: 'Vendor account is inactive',
+  [VENDOR_STATUS.INACTIVE]: 'Your subscription is inactive. Please contact the Super Admin.',
   [VENDOR_STATUS.SUSPENDED]: 'Vendor account is suspended',
 };
 
 export const ERROR_MESSAGES = {
-  INVALID_CREDENTIALS: 'Invalid credentials',
+  INVALID_CREDENTIALS: 'Invalid email or password. Please try again.',
   VENDOR_NOT_FOUND: 'Vendor not found',
   VENDOR_EMAIL_EXISTS: 'Vendor email already registered',
   VENDOR_USER_EMAIL_EXISTS: 'Vendor user email already registered',

@@ -69,7 +69,19 @@ export class CoursesController {
     });
 
     getAllCourses = asyncHandler(async (req: Request, res: Response) => {
-        const tenantId = req.query.tenantId as string;
+        const user = (req as any).user;
+        let tenantId = req.query.tenantId as string;
+
+        // Security: Validate the incoming tenantId format to prevent NoSQL/Query injection
+        if (tenantId && typeof tenantId !== 'string') {
+            throw Object.assign(new Error('Invalid tenant ID format'), { status: 400 });
+        }
+
+        // Security: Force tenantId to vendor's own tenant if they are a VENDOR role
+        if (user && user.role === 'VENDOR') {
+            tenantId = user.tenantId;
+        }
+
         const courses = await service.getAll({ tenantId, isActive: true });
         return res.json(success(courses, 'Courses retrieved successfully'));
     });

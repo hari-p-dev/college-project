@@ -9,6 +9,9 @@ export const createCourseSchema = z.object({
   subcategory: z.string().min(1, 'Subcategory is required'),
   schedule: z.string().optional().or(z.literal('')),
   thumbnailUrl: z.string().optional().or(z.literal('')),
+  chapters: z.array(z.any()).optional(),
+  materials: z.array(z.any()).optional(),
+  mcqs: z.array(z.any()).optional(),
 });
 
 export const updateCourseSchema = createCourseSchema.partial();
