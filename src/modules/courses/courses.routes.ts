@@ -1,14 +1,14 @@
 import { Router } from 'express';
 import { CoursesController } from './courses.controller';
-import { authJwt } from '../../shared/middleware/authJwt';
+import { authJwt, optionalAuthJwt } from '../../shared/middleware/authJwt';
 import { validate } from '../../shared/middleware/validate';
 import { createCourseSchema, updateCourseSchema } from './courses.validation';
 
 const router = Router();
 const controller = new CoursesController();
 
-// Public routes
-router.get('/', controller.getAllCourses);
+// Public routes (with optional auth for tenant-aware filtering)
+router.get('/', optionalAuthJwt, controller.getAllCourses);
 
 // Protected routes (Vendor/Admin/SuperAdmin) — specific routes before dynamic /:id
 router.get('/my-courses', authJwt, controller.getMyCourses);

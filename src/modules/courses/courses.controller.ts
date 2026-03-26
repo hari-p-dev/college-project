@@ -77,8 +77,9 @@ export class CoursesController {
             throw Object.assign(new Error('Invalid tenant ID format'), { status: 400 });
         }
 
-        // Security: Force tenantId to vendor's own tenant if they are a VENDOR role
-        if (user && user.role === 'VENDOR') {
+        // Security: Force vendor's own tenant by default if they are logged in and haven't requested a specific tenant catalog
+        // This ensures admin-facing pages (Rosters, Dashboard, Admin Course List) remain isolated.
+        if (user && user.role === 'VENDOR' && user.tenantId && !tenantId) {
             tenantId = user.tenantId;
         }
 

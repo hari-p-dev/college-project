@@ -141,10 +141,6 @@ export class StudentService {
     if (!user.isVerified) {
       throw Object.assign(new Error('Email not verified. Please verify your account first.'), { status: 403 });
     }
-
-    if (user.role as string !== ROLES.GUEST_STUDENT) {
-      if (user.tenant?.status !== VENDOR_STATUS.ACTIVE) throw Object.assign(new Error(ERROR_MESSAGES.VENDOR_UNAVAILABLE), { status: 403 });
-    }
     if (!user.studentProfile) throw Object.assign(new Error(ERROR_MESSAGES.STUDENT_PROFILE_NOT_FOUND), { status: 403 });
 
     const token = signToken({ userId: user.id, email: user.email, role: user.role, tenantId: user.tenantId });
@@ -320,9 +316,11 @@ export class StudentService {
 
     let score = 0;
     const total = mcq.questions.length;
-    mcq.questions.forEach((q, idx) => {
-      // Data.answers is a dictionary { [qIdx]: optionIdx }
-      if (data.answers[idx] === q.correctAnswer) {
+    mcq.questions.forEach((q) => {
+      // Use Question ID as the key for student's answer instead of array index.
+      // This protects against non-deterministic ordering from the database.
+      const studentAnswer = data.answers[q.id];
+      if (studentAnswer !== undefined && studentAnswer === q.correctAnswer) {
         score++;
       }
     });
