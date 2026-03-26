@@ -30,8 +30,8 @@ export const vendorRegisterSchema = ValidateSchema.object({
 });
 
 export const vendorUpdateProfileSchema = ValidateSchema.object({
-  firstName: ValidateSchema.string().min(2, 'First name is required').optional(),
-  lastName: ValidateSchema.string().min(2, 'Last name is required').optional(),
+  firstName: ValidateSchema.string().min(1, 'Name must contain at least 1 character').optional(),
+  lastName: ValidateSchema.string().min(1, 'Name must contain at least 1 character').optional(),
   phone: ValidateSchema.string().regex(/^\d{10}$/, 'Phone number must be 10 digits').optional().or(ValidateSchema.literal('')),
   tenant: ValidateSchema.object({
     name: ValidateSchema.string().min(3, 'School name must be at least 3 characters').optional(),
@@ -59,6 +59,6 @@ export const vendorUpdateProfileSchema = ValidateSchema.object({
 });
 
 export const vendorLoginSchema = ValidateSchema.object({
-  email: ValidateSchema.string().email('Enter a valid email address'),
+  email,
   password: ValidateSchema.string().min(1, 'Password is required'),
 });

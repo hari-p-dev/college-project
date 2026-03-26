@@ -17,7 +17,7 @@ export const VENDOR_STATUS = {
 } as const;
 
 export const VENDOR_STATUS_ERRORS: Record<string, string> = {
-  [VENDOR_STATUS.PENDING]: 'Awaiting approval from the Super Admin. Hang tight, we’re on it!',
+  [VENDOR_STATUS.PENDING]: 'Your registration is under review. You’ll be able to log in once it’s approved.',
   [VENDOR_STATUS.INACTIVE]: 'Your subscription is inactive. Please contact the Super Admin.',
   [VENDOR_STATUS.SUSPENDED]: 'Vendor account is suspended',
 };

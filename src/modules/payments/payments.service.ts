@@ -30,6 +30,14 @@ export class PaymentsService {
         const payment = await repo.findPendingForCourse(student.id, course.tenantId, course.fee);
         if (!payment) throw Object.assign(new Error('No pending payment found for this course'), { status: 404 });
 
-        return repo.updateStatus(payment.id, 'COMPLETED', new Date());
+        const result = await repo.updateStatus(payment.id, 'COMPLETED', new Date());
+
+        // Upgrade user to full STUDENT status - resolving "Insufficient permissions" for paid students
+        await prisma.user.update({
+            where: { id: userId },
+            data: { role: 'STUDENT' }
+        });
+
+        return result;
     }
 }

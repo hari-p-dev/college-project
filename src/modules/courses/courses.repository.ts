@@ -99,15 +99,34 @@ export class CoursesRepository {
     }
 
     async findAll(filters: { tenantId?: string; isActive?: boolean } = {}) {
-        return prisma.course.findMany({
-            where: {
-                tenantId: filters.tenantId,
-                isActive: filters.isActive,
+        const where: import('@prisma/client').Prisma.CourseWhereInput = {};
+        
+        // Strict tenant filtering:
+        // 1. If tenantId is explicitly provided (guid), use it.
+        // 2. If it's an empty string or null, block results (prevents bypass).
+        // 3. If it's undefined, we skip the filter (public browse).
+        if (filters.tenantId !== undefined) {
+            where.tenantId = filters.tenantId || 'BLOCK_ALL_TENANTS';
+        }
+        
+        if (filters.isActive !== undefined) {
+            where.isActive = filters.isActive;
+        }
+
+        const courses = await prisma.course.findMany({
+            where,
+            include: {
+                tenant: {
+                    select: {
+                        name: true,
+                    }
+                }
             },
             orderBy: {
                 createdAt: 'desc',
             },
         });
+        return courses;
     }
 
     async update(id: string, data: Omit<CreateCourseData, 'tenantId'>) {

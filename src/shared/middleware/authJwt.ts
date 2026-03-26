@@ -21,6 +21,22 @@ export function authJwt(req: Request, res: Response, next: NextFunction) {
   }
 }
 
+export function optionalAuthJwt(req: Request, res: Response, next: NextFunction) {
+  const token = req.headers.authorization?.split(' ')[1];
+
+  if (!token) {
+    return next();
+  }
+
+  try {
+    req.user = jwt.verify(token, env.JWT_SECRET) as TokenPayload;
+    next();
+  } catch {
+    // Treat invalid tokens on optional routes as unauthenticated rather than erroring
+    next();
+  }
+}
+
 export function requireRole(...roles: string[]) {
   return (req: Request, res: Response, next: NextFunction) => {
     if (!req.user) {
