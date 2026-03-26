@@ -43,7 +43,7 @@ export class StudentRepository {
       const student = await tx.student.create({ data: { ...(studentData as any), userId: user.id } });
 
       if (enrollmentData && paymentData) {
-        const enrollment = await tx.enrollment.create({ data: { ...(enrollmentData as any), studentId: student.id } });
+        await tx.enrollment.create({ data: { ...(enrollmentData as any), studentId: student.id } });
         await tx.payment.create({ data: { ...(paymentData as any), studentId: student.id } });
       }
 
@@ -114,7 +114,7 @@ export class StudentRepository {
         create: { studentId, lessonId },
         update: {} // No change needed if already exists
       });
-    } catch (error: any) {
+    } catch {
       throw Object.assign(new Error('Failed to mark lesson as complete'), { status: 500 });
     }
   }
@@ -131,7 +131,7 @@ export class StudentRepository {
           answers
         }
       });
-    } catch (error: any) {
+    } catch {
       throw Object.assign(new Error('Failed to submit MCQ assessment'), { status: 500 });
     }
   }
