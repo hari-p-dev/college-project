@@ -47,24 +47,44 @@ export class CoursesService {
         return repo.hardDelete(id);
     }
 
-    async isMcqLocked(courseId: string, studentId: string) {
+    async isMcqLocked(courseId: string, studentId: string, lessonId?: string) {
         const course = await repo.findById(courseId) as any;
         if (!course) return true;
 
-        const requiredLessons = course.chapters.flatMap((c: any) =>
-            c.lessons.filter((l: any) => l.type === 'VIDEO' || l.type === 'PPT')
-        );
+        const allLessons = course.chapters.flatMap((c: any) => c.lessons);
+        const requiredLessons = allLessons.filter((l: any) => l.type === 'VIDEO' || l.type === 'PPT');
 
         if (requiredLessons.length === 0) return false;
+
+        const currentIdx = allLessons.findIndex((l: any) => l.id === lessonId);
+        
+        // If no lessonId provided, default to the broad check
+        if (currentIdx === -1) {
+            const completions = await prisma.lessonCompletion.findMany({
+                where: {
+                    studentId,
+                    lessonId: { in: requiredLessons.map((l: any) => l.id) }
+                }
+            });
+            return completions.length < requiredLessons.length;
+        }
+
+        // For a specific lesson, we ONLY care about required lessons appearing BEFORE it
+        const previousRequired = requiredLessons.filter((l: any) => {
+            const lIdx = allLessons.findIndex((prev: any) => prev.id === l.id);
+            return lIdx < currentIdx;
+        });
+
+        if (previousRequired.length === 0) return false;
 
         const completions = await prisma.lessonCompletion.findMany({
             where: {
                 studentId,
-                lessonId: { in: requiredLessons.map((l: any) => l.id) }
+                lessonId: { in: previousRequired.map((l: any) => l.id) }
             }
         });
 
-        return completions.length < requiredLessons.length;
+        return completions.length < previousRequired.length;
     }
 
     // Helper to generate group and label from category if needed

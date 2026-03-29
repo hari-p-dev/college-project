@@ -22,6 +22,7 @@ export function authJwt(req: Request, res: Response, next: NextFunction) {
 }
 
 export function optionalAuthJwt(req: Request, res: Response, next: NextFunction) {
+  console.log('[OPTIONAL_AUTH_JWT] called for:', req.method, req.path);
   const token = req.headers.authorization?.split(' ')[1];
 
   if (!token) {

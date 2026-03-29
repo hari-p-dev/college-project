@@ -6,23 +6,25 @@ export class RosterRepository {
         courseId: string;
         name: string;
         branchName?: string;
-        days: string[];
-        startTime: string;
-        endTime: string;
         startDate?: Date;
         endDate?: Date;
+        schedules: { days: string[]; startTime: string; endTime: string }[];
         sections: { sectionName: string; instructorId?: string; instructorName?: string }[];
     }) {
-        const { sections, ...rosterData } = data;
+        const { sections, schedules, ...rosterData } = data;
         return await (prisma as any).roster.create({
             data: {
                 ...rosterData,
+                schedules: {
+                    create: schedules,
+                },
                 sections: {
                     create: sections,
                 },
             },
             include: {
                 course: true,
+                schedules: true,
                 sections: {
                     include: {
                         instructor: {
@@ -59,6 +61,7 @@ export class RosterRepository {
             where,
             include: {
                 course: true,
+                schedules: true,
                 sections: {
                     include: {
                         instructor: {
@@ -80,6 +83,7 @@ export class RosterRepository {
             where: { id },
             include: {
                 course: true,
+                schedules: true,
                 sections: {
                     include: {
                         instructor: {
@@ -96,26 +100,45 @@ export class RosterRepository {
     }
 
     async updateRoster(id: string, data: any) {
-        const { sections, ...rosterData } = data;
+        const { sections, schedules, ...rosterData } = data;
+
+        const updateData: any = { ...rosterData };
+
+        if (schedules) {
+            if (schedules.length === 0) {
+                throw Object.assign(new Error('Cannot update with empty schedules array'), { status: 400 });
+            }
+            updateData.schedules = {
+                deleteMany: {},
+                create: schedules,
+            };
+        }
 
         if (sections) {
-            await (prisma as any).rosterSection.deleteMany({ where: { rosterId: id } });
-            return await (prisma as any).roster.update({
-                where: { id },
-                data: {
-                    ...rosterData,
-                    sections: {
-                        create: sections,
-                    },
-                },
-                include: { sections: true },
-            });
+            updateData.sections = {
+                deleteMany: {},
+                create: sections,
+            };
         }
 
         return await (prisma as any).roster.update({
             where: { id },
-            data: rosterData,
-            include: { sections: true },
+            data: updateData,
+            include: {
+                course: true,
+                schedules: true,
+                sections: {
+                    include: {
+                        instructor: {
+                            select: {
+                                id: true,
+                                firstName: true,
+                                lastName: true,
+                            },
+                        },
+                    },
+                },
+            },
         });
     }
 
@@ -169,6 +192,7 @@ export class RosterRepository {
             where,
             include: {
                 course: true,
+                schedules: true,
                 sections: {
                     include: {
                         instructor: {

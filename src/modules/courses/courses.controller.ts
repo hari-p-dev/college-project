@@ -143,19 +143,22 @@ export class CoursesController {
                 } else {
                     (course as any).isPaid = true;
                     // If paid, implement sequential locking logic
-                    const isLocked = await service.isMcqLocked(id, student.id);
-
-                    if (isLocked) {
-                        // Lock the MCQ by removing questions
-                        course.chapters?.forEach((chapter: any) => {
-                            chapter.lessons?.forEach((lesson: any) => {
+                    // If paid, implement sequential locking logic
+                    // We now check each lesson individually to avoid the lock-out deadlock
+                    if (course.chapters) {
+                        for (const chapter of course.chapters) {
+                            if (!chapter.lessons) continue;
+                            for (const lesson of chapter.lessons) {
                                 if (lesson.type === 'MCQ' && lesson.mcq) {
-                                    lesson.mcq.questions = [];
-                                    lesson.mcq.isLocked = true;
-                                    lesson.mcq.lockMessage = 'Finish all previous lessons to unlock this assessment.';
+                                    const isLocked = await service.isMcqLocked(id, student.id, lesson.id);
+                                    if (isLocked) {
+                                        lesson.mcq.questions = [];
+                                        lesson.mcq.isLocked = true;
+                                        lesson.mcq.lockMessage = 'Finish all previous lessons to unlock this assessment.';
+                                    }
                                 }
-                            });
-                        });
+                            }
+                        }
                     }
                 }
             }

@@ -301,9 +301,10 @@ model Roster {
   
   name            String
   branchName      String?
-  days            String[]       // e.g., ["Mon", "Wed"]
-  startTime       String         // e.g., "09:00"
-  endTime         String         // e.g., "12:00"
+  
+  // SCHEDULES replace single days/times
+  schedules       RosterSchedule[]
+  
   status          RosterStatus   @default(ACTIVE)
   
   startDate       DateTime?
@@ -317,6 +318,21 @@ model Roster {
   @@index([tenantId])
   @@index([courseId])
   @@map("rosters")
+}
+
+model RosterSchedule {
+  id              String   @id @default(uuid())
+  rosterId        String
+  roster          Roster   @relation(fields: [rosterId], references: [id], onDelete: Cascade)
+  days            String[] 
+  startTime       String   
+  endTime         String   
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([rosterId])
+  @@map("roster_schedules")
 }
 
 model RosterSection {
