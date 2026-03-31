@@ -39,4 +39,22 @@ export class VendorController {
     const data = await service.updateProfile(req.user!.userId, req.body);
     res.json(success(data, 'Profile updated successfully'));
   });
+
+  getBillingPortal = asyncHandler(async (req: Request, res: Response) => {
+    const { tenantId } = req.user!;
+    if (!tenantId) throw Object.assign(new Error('Tenant access required'), { status: 403 });
+    const data = await service.getBillingPortal(tenantId);
+    res.json(success(data));
+  });
+
+  getCheckoutUrl = asyncHandler(async (req: Request, res: Response) => {
+    const { tenantId } = req.user!;
+    if (!tenantId) throw Object.assign(new Error('Tenant access required'), { status: 403 });
+    const data = await service.getCheckoutUrl(tenantId);
+    if ((data as any).alreadyActive) {
+      res.json(success(data, 'Subscription already active'));
+    } else {
+      res.json(success(data));
+    }
+  });
 }

@@ -18,4 +18,16 @@ router.patch('/vendors/:id/status', authJwt, requireRole(ROLES.SUPER_ADMIN), val
 router.get('/profile', authJwt, requireRole(ROLES.SUPER_ADMIN), ctrl.getProfile);
 router.patch('/profile', authJwt, requireRole(ROLES.SUPER_ADMIN), validate(superAdminUpdateProfileSchema), ctrl.updateProfile);
 
+// Vendor Stripe billing
+router.post('/vendors/:id/billing/setup', authJwt, requireRole(ROLES.SUPER_ADMIN), ctrl.setupVendorBilling);
+router.delete('/vendors/:id/billing/cancel', authJwt, requireRole(ROLES.SUPER_ADMIN), ctrl.cancelVendorBilling);
+router.get('/vendors/:id/billing/status', authJwt, requireRole(ROLES.SUPER_ADMIN), ctrl.getVendorBillingStatus);
+router.post('/vendors/:id/billing/remind', authJwt, requireRole(ROLES.SUPER_ADMIN), ctrl.sendBillingReminder);
+
+// Subscriptions overview
+router.get('/subscriptions', authJwt, requireRole(ROLES.SUPER_ADMIN), ctrl.getSubscriptions);
+
+// Permanently delete a vendor and all associated data
+router.delete('/vendors/:id', authJwt, requireRole(ROLES.SUPER_ADMIN), ctrl.deleteVendor);
+
 export default router;

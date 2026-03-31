@@ -52,4 +52,33 @@ export class SuperAdminController {
     const data = await service.updateProfile(req.user!.userId, req.body);
     res.json(success(data, 'Profile updated successfully'));
   });
+
+  setupVendorBilling = asyncHandler(async (req: Request, res: Response) => {
+    const data = await service.setupVendorBilling(String(req.params.id));
+    res.json(success(data, 'Vendor billing set up on Stripe'));
+  });
+
+  cancelVendorBilling = asyncHandler(async (req: Request, res: Response) => {
+    const data = await service.cancelVendorBilling(String(req.params.id));
+    res.json(success(data, 'Vendor subscription canceled'));
+  });
+
+  getVendorBillingStatus = asyncHandler(async (req: Request, res: Response) => {
+    const data = await service.getVendorBillingStatus(String(req.params.id));
+    res.json(success(data));
+  });
+  getSubscriptions = asyncHandler(async (_req: Request, res: Response) => {
+    const data = await service.getSubscriptions();
+    res.json(success(data));
+  });
+
+  sendBillingReminder = asyncHandler(async (req: Request, res: Response) => {
+    const data = await service.sendBillingReminder(String(req.params.id));
+    res.json(success(data, data.message));
+  });
+
+  deleteVendor = asyncHandler(async (req: Request, res: Response) => {
+    const data = await service.deleteVendor(String(req.params.id));
+    res.json(success(data, data.message));
+  });
 }

@@ -8,33 +8,37 @@ datasource db {
 }
 
 model Tenant {
-  id               String       @id @default(uuid())
-  name             String
-  email            String       @unique
-  phone            String
-  employees        String
-  state            String
-  street           String
-  city             String
-  zip              String
-  status           TenantStatus @default(PENDING)
-  subscriptionFee  Float?
-  rejectionRemarks String?
-  registeredAt     DateTime     @default(now())
-  approvedAt       DateTime?
-  description      String?
-  facebookUrl      String?
-  instagramUrl     String?
-  operatingHours   String?
-  websiteUrl       String?
-  whatsappNumber   String?
-  branches         Branch[]
-  courses          Course[]
-  enrollments      Enrollment[]
-  payments         Payment[]
-  students         Student[]
-  users            User[]
-  rosters          Roster[]
+  id                   String       @id @default(uuid())
+  name                 String
+  email                String       @unique
+  phone                String
+  employees            String
+  state                String
+  street               String
+  city                 String
+  zip                  String
+  status               TenantStatus @default(PENDING)
+  subscriptionFee      Float?
+  rejectionRemarks     String?
+  registeredAt         DateTime     @default(now())
+  approvedAt           DateTime?
+  description          String?
+  facebookUrl          String?
+  instagramUrl         String?
+  operatingHours       String?
+  websiteUrl           String?
+  whatsappNumber       String?
+  // Stripe billing fields
+  stripeCustomerId     String?      // Stripe Customer ID for this vendor
+  stripeSubscriptionId String?      // Active Stripe Subscription ID
+  subscriptionStatus   String?      // 'active' | 'past_due' | 'canceled'
+  branches             Branch[]
+  courses              Course[]
+  enrollments          Enrollment[]
+  payments             Payment[]
+  students             Student[]
+  users                User[]
+  rosters              Roster[]
 
   @@index([status])
   @@index([email])
@@ -128,6 +132,7 @@ model Course {
   tenant        Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   enrollments   Enrollment[]
   rosters       Roster[]
+  payments      Payment[]
 
   @@index([tenantId, isActive])
   @@index([category])
@@ -258,19 +263,22 @@ model Enrollment {
 }
 
 model Payment {
-  id            String        @id @default(uuid())
-  tenantId      String
-  studentId     String
-  amount        Float
-  status        PaymentStatus @default(PENDING)
-  paymentMethod String
-  cardLast4     String?
-  cardBrand     String?
-  transactionId String?       @unique
-  paidAt        DateTime?
-  createdAt     DateTime      @default(now())
-  student       Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  tenant        Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  id                    String        @id @default(uuid())
+  tenantId              String
+  studentId             String
+  amount                Float
+  status                PaymentStatus @default(PENDING)
+  paymentMethod         String
+  cardLast4             String?
+  cardBrand             String?
+  transactionId         String?       @unique
+  stripePaymentIntentId String?       @unique // Stripe PaymentIntent ID
+  paidAt                DateTime?
+  courseId              String?
+  createdAt             DateTime      @default(now())
+  student               Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  tenant                Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  course                Course?       @relation(fields: [courseId], references: [id], onDelete: SetNull)
 
   @@index([tenantId, studentId])
   @@index([status])

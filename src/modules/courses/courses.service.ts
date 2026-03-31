@@ -105,7 +105,10 @@ export class CoursesService {
             where: {
                 studentId,
                 tenantId: course.tenantId,
-                amount: course.fee,
+                OR: [
+                    { courseId: course.id },
+                    { amount: course.fee, courseId: null } // Fallback for testing data
+                ],
                 status: 'COMPLETED'
             },
             orderBy: { createdAt: 'desc' }

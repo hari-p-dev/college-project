@@ -1,7 +1,9 @@
 import { comparePassword, signToken } from '../../shared/utils/crypto';
 import { ROLES, VENDOR_STATUS, ERROR_MESSAGES } from '../../shared/constants';
 import { SuperAdminRepository } from './superadmin.repository';
-import { sendVendorApprovalEmail, sendVendorRejectionEmail } from '../../shared/utils/mailer';
+import { sendVendorApprovalEmail, sendVendorRejectionEmail, sendVendorSubscriptionReminder } from '../../shared/utils/mailer';
+import stripe from '../../shared/stripe/stripe.client';
+import prisma from '../../db/prisma';
 
 const repo = new SuperAdminRepository();
 
@@ -35,16 +37,134 @@ export class SuperAdminService {
   async approveVendor(id: string, subscriptionFee: number) {
     const vendor = await repo.findVendorById(id);
     if (!vendor) throw Object.assign(new Error(ERROR_MESSAGES.VENDOR_NOT_FOUND), { status: 404 });
-    const vendorAdmin = vendor.users[0]; // Assuming the first vendor user is the admin
+    const vendorAdmin = vendor.users[0];
 
+    // 1. Set vendor as ACTIVE with the subscription fee
     const result = await repo.updateVendor(id, { status: VENDOR_STATUS.ACTIVE, subscriptionFee, approvedAt: new Date() });
 
+    // 2. Auto-create Stripe Customer + Checkout Session so vendor must pay before using dashboard
+    let checkoutUrl: string | null = null;
+    try {
+      // Create Stripe Customer
+      const customer = await stripe.customers.create({
+        email: vendor.email,
+        name: vendor.name,
+        metadata: { tenantId: vendor.id },
+      });
+
+      // Create a recurring monthly price
+      const price = await stripe.prices.create({
+        unit_amount: Math.round(subscriptionFee * 100),
+        currency: 'usd',
+        recurring: { interval: 'month' },
+        product_data: { name: `Learn2Drive SaaS — ${vendor.name}` },
+      });
+
+      // Create hosted Checkout Session for vendor to pay
+      const session = await stripe.checkout.sessions.create({
+        customer: customer.id,
+        payment_method_types: ['card'],
+        mode: 'subscription',
+        line_items: [{ price: price.id, quantity: 1 }],
+        success_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/admin/billing/success?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/admin/billing/required`,
+        metadata: { tenantId: vendor.id },
+      });
+
+      checkoutUrl = session.url;
+
+      // Save Customer ID + pending status — subscription ID will be set by webhook after payment
+      await prisma.tenant.update({
+        where: { id },
+        data: {
+          stripeCustomerId: customer.id,
+          subscriptionStatus: 'pending_payment',
+        },
+      });
+    } catch (err) {
+      // Log but don't fail the approval — super-admin can trigger billing setup manually
+      console.error('[approveVendor] Stripe billing setup failed:', err);
+    }
+
+    // 3. Send approval email (fire-and-forget)
     if (vendorAdmin) {
       sendVendorApprovalEmail(vendorAdmin.email, `${vendorAdmin.firstName} ${vendorAdmin.lastName}`, vendor.name)
         .catch(err => console.error('Failed to send vendor approval email:', err));
     }
 
-    return result;
+    return { ...result, checkoutUrl };
+  }
+
+  /**
+   * Lists all vendor tenants with their Stripe subscription status for the subscriptions dashboard.
+   */
+  async getSubscriptions() {
+    const tenants = await prisma.tenant.findMany({
+      where: { status: VENDOR_STATUS.ACTIVE },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        subscriptionFee: true,
+        stripeCustomerId: true,
+        stripeSubscriptionId: true,
+        subscriptionStatus: true,
+        approvedAt: true,
+        users: { select: { firstName: true, lastName: true, email: true }, take: 1 },
+      },
+      orderBy: { approvedAt: 'desc' },
+    });
+    return tenants;
+  }
+
+  /**
+   * Generates a fresh checkout URL and emails it to the vendor admin as a payment reminder.
+   */
+  async sendBillingReminder(tenantId: string) {
+    const vendor = await repo.findVendorById(tenantId);
+    if (!vendor) throw Object.assign(new Error(ERROR_MESSAGES.VENDOR_NOT_FOUND), { status: 404 });
+
+    const vendorAdmin = vendor.users[0];
+    if (!vendorAdmin) throw Object.assign(new Error('No admin user found for this vendor'), { status: 400 });
+    if (!vendor.stripeCustomerId) throw Object.assign(new Error('No Stripe billing account found. Approve the vendor first.'), { status: 400 });
+    if (vendor.subscriptionStatus === 'active') throw Object.assign(new Error('Vendor subscription is already active.'), { status: 400 });
+
+    if (!vendor.subscriptionFee || vendor.subscriptionFee <= 0) {
+      throw Object.assign(new Error('No subscription fee set for this vendor.'), { status: 400 });
+    }
+
+    // Create a fresh Stripe Checkout Session
+    const price = await stripe.prices.create({
+      unit_amount: Math.round(vendor.subscriptionFee * 100),
+      currency: 'usd',
+      recurring: { interval: 'month' },
+      product_data: { name: `Learn2Drive SaaS — ${vendor.name}` },
+    });
+
+    const session = await stripe.checkout.sessions.create({
+      customer: vendor.stripeCustomerId,
+      payment_method_types: ['card'],
+      mode: 'subscription',
+      line_items: [{ price: price.id, quantity: 1 }],
+      success_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/admin/billing/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/admin/billing/required`,
+      metadata: { tenantId: vendor.id },
+    });
+
+    // Send reminder email with the checkout link
+    await sendVendorSubscriptionReminder({
+      toEmail: vendorAdmin.email,
+      adminName: `${vendorAdmin.firstName} ${vendorAdmin.lastName}`,
+      vendorName: vendor.name,
+      subscriptionFee: vendor.subscriptionFee,
+      subscriptionStatus: vendor.subscriptionStatus || 'pending_payment',
+      checkoutUrl: session.url!,
+    });
+
+    return {
+      message: `Payment reminder sent to ${vendorAdmin.email}`,
+      checkoutUrl: session.url,
+    };
   }
 
   async rejectVendor(id: string, rejectionRemarks?: string) {
@@ -76,6 +196,52 @@ export class SuperAdminService {
     return repo.updateVendor(id, { status });
   }
 
+  /**
+   * Permanently deletes a vendor and ALL associated data.
+   * Cascades through: payments → enrollments → progress/quiz → lessons → chapters → courses
+   *                   students → rosters → branches → users → tenant
+   * Also cancels any active Stripe subscription.
+   */
+  async deleteVendor(id: string) {
+    const vendor = await repo.findVendorById(id);
+    if (!vendor) throw Object.assign(new Error(ERROR_MESSAGES.VENDOR_NOT_FOUND), { status: 404 });
+
+    // Cancel Stripe subscription (fire-and-forget, non-blocking)
+    if (vendor.stripeSubscriptionId) {
+      stripe.subscriptions.cancel(vendor.stripeSubscriptionId)
+        .catch(e => console.warn('[deleteVendor] Could not cancel Stripe subscription:', e));
+    }
+
+    // Most child records have onDelete:Cascade in the schema, so deleting top-level
+    // parents (Courses, Students, Branches, Users) will automatically cascade.
+    // We must manually delete Payments & Enrollments (they reference both Tenant AND Student/Course).
+    await prisma.$transaction(async (tx) => {
+      // 1. Break cross-table references first
+      await tx.payment.deleteMany({ where: { tenantId: id } });
+      await tx.enrollment.deleteMany({ where: { tenantId: id } });
+
+      // 2. Courses → Chapters → Lessons → (McqSubmissions, Mcqs, LessonCompletions, Notes) cascade via DB
+      await tx.course.deleteMany({ where: { tenantId: id } });
+
+      // 3. Rosters → (RosterSchedules, RosterSections) cascade via DB
+      await tx.roster.deleteMany({ where: { tenantId: id } });
+
+      // 4. Students cascade Payments/Enrollments but those are already deleted above
+      await tx.student.deleteMany({ where: { tenantId: id } });
+
+      // 5. Branches
+      await tx.branch.deleteMany({ where: { tenantId: id } });
+
+      // 6. Users → Sessions cascade via DB
+      await tx.user.deleteMany({ where: { tenantId: id } });
+
+      // 7. Tenant itself
+      await tx.tenant.delete({ where: { id } });
+    });
+
+    return { message: `Vendor "${vendor.name}" and all associated data have been permanently deleted.` };
+  }
+
   async getProfile(userId: string) {
     const user = await repo.findUserById(userId);
     if (!user) throw Object.assign(new Error('Super admin user not found'), { status: 404 });
@@ -90,5 +256,159 @@ export class SuperAdminService {
     if (phone !== undefined) updateData.phone = phone;
     
     return repo.updateUser(userId, updateData);
+  }
+
+  /**
+   * Creates a Stripe Checkout Session for the vendor to enter their payment details.
+   * Returns a hosted URL the super-admin can share with the vendor.
+   * On completion, Stripe webhook fires → subscription activated → subscriptionStatus = 'active'
+   */
+  async setupVendorBilling(tenantId: string) {
+    const vendor = await repo.findVendorById(tenantId);
+    if (!vendor) throw Object.assign(new Error(ERROR_MESSAGES.VENDOR_NOT_FOUND), { status: 404 });
+
+    if (!vendor.subscriptionFee || vendor.subscriptionFee <= 0) {
+      throw Object.assign(new Error('Vendor does not have a subscription fee set. Approve vendor first.'), { status: 400 });
+    }
+
+    // If already has an active subscription, return portal URL instead
+    if (vendor.stripeCustomerId && vendor.stripeSubscriptionId) {
+      const existingSub = await stripe.subscriptions.retrieve(vendor.stripeSubscriptionId);
+      if (existingSub.status === 'active') {
+        const portalSession = await stripe.billingPortal.sessions.create({
+          customer: vendor.stripeCustomerId,
+          return_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/admin/dashboard`,
+        });
+        return {
+          message: 'Subscription already active. Returning billing portal.',
+          checkoutUrl: portalSession.url,
+          subscriptionId: existingSub.id,
+          status: existingSub.status,
+        };
+      }
+    }
+
+    // Create or reuse Stripe Customer
+    let customerId = vendor.stripeCustomerId;
+    if (!customerId) {
+      const customer = await stripe.customers.create({
+        email: vendor.email,
+        name: vendor.name,
+        metadata: { tenantId: vendor.id },
+      });
+      customerId = customer.id;
+      // Save customer ID immediately
+      await prisma.tenant.update({
+        where: { id: tenantId },
+        data: { stripeCustomerId: customerId }
+      });
+    }
+
+    // Create a recurring price
+    const price = await stripe.prices.create({
+      unit_amount: Math.round(vendor.subscriptionFee * 100),
+      currency: 'usd',
+      recurring: { interval: 'month' },
+      product_data: { name: `Learn2Drive SaaS - ${vendor.name}` },
+    });
+
+    // Create a Stripe Checkout Session — vendor clicks this URL and pays
+    const session = await stripe.checkout.sessions.create({
+      customer: customerId,
+      payment_method_types: ['card'],
+      mode: 'subscription',
+      line_items: [{ price: price.id, quantity: 1 }],
+      success_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/admin/billing/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/admin/billing/canceled`,
+      metadata: { tenantId: vendor.id },
+    });
+
+    // Update tenant with pending subscription status
+    await prisma.tenant.update({
+      where: { id: tenantId },
+      data: { subscriptionStatus: 'pending_payment' }
+    });
+
+    return {
+      message: 'Checkout session created. Share this URL with the vendor to complete billing setup.',
+      checkoutUrl: session.url,
+      sessionId: session.id,
+    };
+  }
+
+  /**
+   * Cancels the vendor's Stripe subscription immediately.
+   */
+  async cancelVendorBilling(tenantId: string) {
+    const vendor = await repo.findVendorById(tenantId);
+    if (!vendor) throw Object.assign(new Error(ERROR_MESSAGES.VENDOR_NOT_FOUND), { status: 404 });
+
+    if (!vendor.stripeSubscriptionId) {
+      throw Object.assign(new Error('Vendor has no active Stripe subscription'), { status: 400 });
+    }
+
+    const canceled = await stripe.subscriptions.cancel(vendor.stripeSubscriptionId);
+
+    await prisma.tenant.update({
+      where: { id: tenantId },
+      data: { subscriptionStatus: 'canceled' }
+    });
+
+    return { message: 'Subscription canceled', status: canceled.status };
+  }
+
+  /**
+   * Retrieves live subscription status from Stripe.
+   */
+  async getVendorBillingStatus(tenantId: string) {
+    const vendor = await repo.findVendorById(tenantId);
+    if (!vendor) throw Object.assign(new Error(ERROR_MESSAGES.VENDOR_NOT_FOUND), { status: 404 });
+
+    if (!vendor.stripeSubscriptionId) {
+      return {
+        hasSubscription: false,
+        subscriptionStatus: vendor.subscriptionStatus || null,
+        message: 'No Stripe subscription found for this vendor',
+      };
+    }
+
+    const subscription = await stripe.subscriptions.retrieve(vendor.stripeSubscriptionId);
+    const invoices = await stripe.invoices.list({
+      customer: vendor.stripeCustomerId ?? undefined,
+      limit: 5,
+    });
+
+    return {
+      hasSubscription: true,
+      subscriptionId: subscription.id,
+      subscriptionStatus: subscription.status,
+      currentPeriodEnd: new Date((subscription as any).current_period_end * 1000),
+      recentInvoices: invoices.data.map(inv => ({
+        id: inv.id,
+        amount: inv.amount_paid / 100,
+        status: inv.status,
+        date: inv.created ? new Date(inv.created * 1000) : null,
+      })),
+    };
+  }
+
+  /**
+   * Returns a Stripe Billing Portal URL for the vendor to manage their own subscription/card.
+   * Used by the vendor dashboard — no super-admin needed.
+   */
+  async getVendorBillingPortal(tenantId: string) {
+    const vendor = await repo.findVendorById(tenantId);
+    if (!vendor) throw Object.assign(new Error(ERROR_MESSAGES.VENDOR_NOT_FOUND), { status: 404 });
+
+    if (!vendor.stripeCustomerId) {
+      throw Object.assign(new Error('No billing account found. Contact your administrator.'), { status: 400 });
+    }
+
+    const portalSession = await stripe.billingPortal.sessions.create({
+      customer: vendor.stripeCustomerId,
+      return_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/admin/dashboard`,
+    });
+
+    return { portalUrl: portalSession.url };
   }
 }

@@ -235,3 +235,78 @@ export async function sendPaymentReminderEmail(details: {
 
   await transporter.sendMail(mailOptions);
 }
+
+/**
+ * Sends a subscription payment reminder to a vendor admin
+ */
+export async function sendVendorSubscriptionReminder(details: {
+  toEmail: string;
+  adminName: string;
+  vendorName: string;
+  subscriptionFee: number;
+  subscriptionStatus: string;
+  checkoutUrl: string;
+}) {
+  const isFirstTime = details.subscriptionStatus === 'pending_payment';
+  const mailOptions = {
+    from: `"Learn2Drive Academy" <${env.SMTP_USER}>`,
+    to: details.toEmail,
+    subject: isFirstTime
+      ? `Action Required: Complete Your Subscription Setup — ${details.vendorName}`
+      : `Subscription Payment Overdue — ${details.vendorName}`,
+    html: `
+      <!DOCTYPE html>
+      <html>
+        <body style="font-family: Arial, sans-serif; background: #f4f7fb; margin: 0; padding: 0;">
+          <table width="100%" cellpadding="0" cellspacing="0" style="padding: 40px 0;">
+            <tr><td align="center">
+              <table width="520" cellpadding="0" cellspacing="0"
+                style="background: #ffffff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,0.08);">
+                <tr>
+                  <td style="background: #c83d18; padding: 32px 40px; text-align: center;">
+                    <h1 style="color: #ffffff; margin: 0; font-size: 22px;">⚠️ Action Required</h1>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding: 40px;">
+                    <p style="color: #374151; font-size: 16px; margin: 0 0 12px;">
+                      Hi <strong>${details.adminName}</strong>,
+                    </p>
+                    <p style="color: #374151; font-size: 15px; margin: 0 0 20px;">
+                      ${isFirstTime
+                        ? `Your school <strong>${details.vendorName}</strong> has been approved on Learn2Drive Academy. To activate your dashboard, please complete your monthly subscription payment.`
+                        : `Your subscription for <strong>${details.vendorName}</strong> is currently <strong>${details.subscriptionStatus}</strong>. Please update your payment to restore dashboard access.`
+                      }
+                    </p>
+                    <div style="background: #fff7ed; border: 1px solid #fed7aa; border-radius: 10px; padding: 20px; margin: 0 0 28px; text-align: center;">
+                      <p style="margin: 0 0 4px; color: #92400e; font-size: 13px;">Monthly Subscription Fee</p>
+                      <p style="margin: 0; color: #c83d18; font-size: 32px; font-weight: 800;">$${details.subscriptionFee}<span style="font-size: 16px; font-weight: normal;">/mo</span></p>
+                    </div>
+                    <div style="text-align: center; margin: 0 0 28px;">
+                      <a href="${details.checkoutUrl}"
+                        style="background: #c83d18; color: #fff; padding: 16px 40px; text-decoration: none;
+                               border-radius: 10px; font-weight: bold; font-size: 16px; display: inline-block;">
+                        Complete Payment →
+                      </a>
+                    </div>
+                    <p style="color: #6b7280; font-size: 13px; margin: 0;">
+                      If you have any questions, please contact our support team.
+                    </p>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="background: #f9fafb; padding: 20px 40px; text-align: center; border-top: 1px solid #e5e7eb;">
+                    <p style="color: #9ca3af; font-size: 12px; margin: 0;">
+                      © ${new Date().getFullYear()} Learn2Drive Academy. All rights reserved.
+                    </p>
+                  </td>
+                </tr>
+              </table>
+            </td></tr>
+          </table>
+        </body>
+      </html>
+    `,
+  };
+  await transporter.sendMail(mailOptions);
+}
