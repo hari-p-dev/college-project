@@ -9,11 +9,9 @@ export class RosterService {
         courseId: string;
         name: string;
         branchName?: string;
-        days: string[];
-        startTime: string;
-        endTime: string;
         startDate?: string;
         endDate?: string;
+        schedules: { days: string[]; startTime: string; endTime: string }[];
         sections: { sectionName: string; instructorId?: string; instructorName?: string }[];
     }) {
         const course = await prisma.course.findUnique({ where: { id: data.courseId } });
@@ -27,7 +25,7 @@ export class RosterService {
             endDate: data.endDate ? new Date(data.endDate) : undefined,
         };
 
-        return await repo.createRoster(payload as any);
+        return await repo.createRoster(payload);
     }
 
     async getRosters(tenantId: string, startDate?: string, endDate?: string) {

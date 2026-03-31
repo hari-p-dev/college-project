@@ -50,7 +50,7 @@ export class StudentService {
     const lastName = rest.join(' ') || firstName;
     const hashedPassword = await hashPassword(password);
 
-    const userRole = (targetVendorId && targetCourse) ? ROLES.STUDENT : ROLES.GUEST_STUDENT;
+    const userRole = (targetVendorId && targetCourse && !isPayLater) ? ROLES.STUDENT : ROLES.GUEST_STUDENT;
 
     let enrollmentData;
     let paymentData;
@@ -67,6 +67,7 @@ export class StudentService {
 
       paymentData = {
         tenantId: targetVendorId,
+        courseId: targetCourse.id,
         amount: targetCourse.fee,
         status: isPayLater ? 'PENDING' : 'COMPLETED',
         paymentMethod: isPayLater ? 'pay_later' : 'credit_card',
@@ -180,7 +181,11 @@ export class StudentService {
         where: {
           studentId: studentData.id,
           tenantId: enrollment.tenantId,
-          amount: course.fee,
+          OR: [
+            { courseId: course.id },
+            { amount: course.fee, courseId: null }
+          ],
+          status: 'COMPLETED'
         },
         orderBy: { createdAt: 'desc' }
       });
@@ -196,7 +201,8 @@ export class StudentService {
         instructor: course.tenant.name,
         duration: course.duration || 'Self-paced',
         categoryGroup: course.categoryGroup,
-        isPaid: payment?.status === 'COMPLETED'
+        isPaid: payment?.status === 'COMPLETED',
+        role: payment?.status === 'COMPLETED' ? ROLES.STUDENT : ROLES.GUEST_STUDENT
       };
     }));
 

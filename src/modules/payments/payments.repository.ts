@@ -4,10 +4,12 @@ export class PaymentsRepository {
     async create(data: {
         tenantId: string;
         studentId: string;
+        courseId?: string | null;
         amount: number;
         status: string;
         paymentMethod: string;
         paidAt?: Date | null;
+        stripePaymentIntentId?: string | null;
     }) {
         return prisma.payment.create({
             data: data as any
@@ -34,12 +36,12 @@ export class PaymentsRepository {
         });
     }
 
-    async findPendingForCourse(studentId: string, tenantId: string, amount: number) {
+    async findPendingForCourse(studentId: string, tenantId: string, courseId: string, amount: number) {
         return prisma.payment.findFirst({
             where: {
                 studentId,
                 tenantId,
-                amount,
+                courseId,
                 status: 'PENDING'
             },
             orderBy: { createdAt: 'desc' }

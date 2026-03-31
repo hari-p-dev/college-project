@@ -3,6 +3,7 @@ import { ROLES, VENDOR_STATUS, VENDOR_STATUS_ERRORS, ERROR_MESSAGES } from '../.
 import { VendorRepository } from './vendor.repository';
 import { sendAdminNotification, sendVendorWelcomeEmail } from '../../shared/utils/mailer';
 import prisma from '../../db/prisma';
+import stripe from '../../shared/stripe/stripe.client';
 
 const repo = new VendorRepository();
 
@@ -159,5 +160,66 @@ export class VendorService {
 
       return { user: updatedUser, tenant: updatedTenant };
     });
+  }
+
+  /**
+   * Returns a Stripe Billing Portal URL so the vendor can manage their own subscription/card.
+   * Accessible even when subscription is past_due — so they can fix it.
+   */
+  async getBillingPortal(tenantId: string) {
+    const tenant = await prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { stripeCustomerId: true }
+    });
+
+    if (!tenant?.stripeCustomerId) {
+      throw Object.assign(new Error('No billing account found. Contact your administrator to complete billing setup.'), { status: 400 });
+    }
+
+    const portalSession = await stripe.billingPortal.sessions.create({
+      customer: tenant.stripeCustomerId,
+      return_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/admin/dashboard`,
+    });
+
+    return { portalUrl: portalSession.url };
+  }
+
+  /**
+   * Creates a new Stripe Checkout Session for the vendor to complete payment.
+   * Called from the frontend BillingRequired page.
+   */
+  async getCheckoutUrl(tenantId: string) {
+    const tenant = await prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { id: true, name: true, email: true, stripeCustomerId: true, subscriptionFee: true, subscriptionStatus: true }
+    });
+
+    if (!tenant) throw Object.assign(new Error('Tenant not found'), { status: 404 });
+    if (!tenant.stripeCustomerId) throw Object.assign(new Error('No billing account found. Contact your administrator.'), { status: 400 });
+    if (tenant.subscriptionStatus === 'active') return { checkoutUrl: null, alreadyActive: true };
+
+    // Ensure there's a subscription fee set
+    if (!tenant.subscriptionFee || tenant.subscriptionFee <= 0) {
+      throw Object.assign(new Error('No subscription fee configured. Contact your administrator.'), { status: 400 });
+    }
+
+    const price = await stripe.prices.create({
+      unit_amount: Math.round(tenant.subscriptionFee * 100),
+      currency: 'usd',
+      recurring: { interval: 'month' },
+      product_data: { name: `Learn2Drive SaaS — ${tenant.name}` },
+    });
+
+    const session = await stripe.checkout.sessions.create({
+      customer: tenant.stripeCustomerId,
+      payment_method_types: ['card'],
+      mode: 'subscription',
+      line_items: [{ price: price.id, quantity: 1 }],
+      success_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/admin/billing/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/admin/billing/required`,
+      metadata: { tenantId: tenant.id },
+    });
+
+    return { checkoutUrl: session.url, subscriptionFee: tenant.subscriptionFee };
   }
 }

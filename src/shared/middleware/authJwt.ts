@@ -22,6 +22,7 @@ export function authJwt(req: Request, res: Response, next: NextFunction) {
 }
 
 export function optionalAuthJwt(req: Request, res: Response, next: NextFunction) {
+  console.log('[OPTIONAL_AUTH_JWT] called for:', req.method, req.path);
   const token = req.headers.authorization?.split(' ')[1];
 
   if (!token) {
@@ -49,4 +50,35 @@ export function requireRole(...roles: string[]) {
     }
     next();
   };
+}
+
+/**
+ * Blocks vendor API access if their subscription is past_due or canceled.
+ * Only activates once billing has been set up (stripeSubscriptionId exists).
+ * Login and billing portal routes are excluded from this check.
+ */
+export function requireActiveSubscription(req: Request, res: Response, next: NextFunction) {
+  import('../../db/prisma').then(({ default: prisma }) => {
+    const tenantId = req.user?.tenantId;
+    if (!tenantId) return next();
+
+    prisma.tenant.findUnique({ where: { id: tenantId }, select: { subscriptionStatus: true } })
+      .then(tenant => {
+        if (!tenant) return next();
+
+        const blockedStatuses = ['pending_payment', 'past_due', 'canceled'];
+        if (tenant.subscriptionStatus && blockedStatuses.includes(tenant.subscriptionStatus)) {
+          res.status(402).json({
+            success: false,
+            message: tenant.subscriptionStatus === 'pending_payment'
+              ? 'Payment required. Please complete your subscription setup to access the dashboard.'
+              : `Your subscription is ${tenant.subscriptionStatus}. Please update your billing to continue.`,
+            subscriptionStatus: tenant.subscriptionStatus,
+          });
+          return;
+        }
+        next();
+      })
+      .catch(() => next());
+  });
 }

@@ -25,10 +25,19 @@ export class EnrollmentsService {
             throw Object.assign(new Error('Course not found'), { status: 404 });
         }
 
+        if (course.fee === null || course.fee === undefined || course.fee < 0) {
+            throw Object.assign(new Error('Invalid course fee. Please contact support.'), { status: 400 });
+        }
+
         // 3. Check for existing enrollment
         const existing = await repo.findByStudentAndCourse(student.id, courseId);
         if (existing) {
-            throw Object.assign(new Error('Student already enrolled in this course'), { status: 400 });
+            // Find existing payment status
+            const payment = await prisma.payment.findFirst({
+                where: { studentId: student.id, tenantId: course.tenantId, amount: course.fee },
+                orderBy: { createdAt: 'desc' }
+            });
+            return { enrollment: existing, payment, message: 'Already enrolled' };
         }
 
         // 4. Create enrollment and payment in transaction
