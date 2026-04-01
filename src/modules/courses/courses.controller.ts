@@ -170,7 +170,7 @@ export class CoursesController {
                                         return lIdx < currentIdx;
                                     });
 
-                                    const isLocked = previousRequired.some(prev => !completedIds.has(prev.id));
+                                    const isLocked = previousRequired.some((prev: any) => !completedIds.has(prev.id));
                                     
                                     if (isLocked) {
                                         lesson.mcq.questions = [];
