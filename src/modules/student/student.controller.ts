@@ -77,7 +77,7 @@ export class StudentController {
   });
 
   getCompletedLessons = asyncHandler(async (req: Request, res: Response) => {
-    const { courseId } = req.params;
+    const courseId = req.params.courseId as string;
     const student = await prisma.student.findUnique({ where: { userId: req.user!.userId } });
     if (!student) throw Object.assign(new Error('Student profile not found'), { status: 404 });
     const records = await repo.getCompletions(student.id, courseId);
