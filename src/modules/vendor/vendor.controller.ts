@@ -57,4 +57,12 @@ export class VendorController {
       res.json(success(data));
     }
   });
+
+  verifySession = asyncHandler(async (req: Request, res: Response) => {
+    const { sessionId } = req.query;
+    if (!sessionId) throw Object.assign(new Error('Session ID required'), { status: 400 });
+    const { tenantId } = req.user!;
+    const result = await service.verifySession(sessionId as string, tenantId!);
+    res.json(success(result));
+  });
 }

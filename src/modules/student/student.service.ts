@@ -172,7 +172,8 @@ export class StudentService {
       const course = enrollment.course;
       const courseCompletions = await repo.getCompletions(studentData.id, course.id);
 
-      const totalLessons = course.chapters.reduce((acc: number, cap: any) => acc + cap._count.lessons, 0);
+      const chapters = course.chapters || [];
+      const totalLessons = chapters.reduce((acc: number, cap: any) => acc + (cap._count?.lessons || 0), 0);
       const completedCount = courseCompletions.length;
       const realProgress = totalLessons > 0 ? Math.round((completedCount / totalLessons) * 100) : 0;
 

@@ -222,4 +222,19 @@ export class VendorService {
 
     return { checkoutUrl: session.url, subscriptionFee: tenant.subscriptionFee };
   }
+
+  async verifySession(sessionId: string, tenantId: string) {
+    const session = await stripe.checkout.sessions.retrieve(sessionId);
+    if (session.payment_status === 'paid' && session.metadata?.tenantId === tenantId) {
+      await prisma.tenant.update({
+        where: { id: tenantId },
+        data: {
+          stripeSubscriptionId: typeof session.subscription === 'string' ? session.subscription : session.subscription?.id,
+          subscriptionStatus: 'active',
+        },
+      });
+      return { success: true, status: 'active' };
+    }
+    return { success: false, status: session.payment_status };
+  }
 }

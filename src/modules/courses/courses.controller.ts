@@ -146,11 +146,32 @@ export class CoursesController {
                     // If paid, implement sequential locking logic
                     // We now check each lesson individually to avoid the lock-out deadlock
                     if (course.chapters) {
+                        // Optimization: Fetch all completions once
+                        const allLessonIds = course.chapters.flatMap((c: any) => c.lessons.map((l: any) => l.id));
+                        const completions = await prisma.lessonCompletion.findMany({
+                            where: {
+                                studentId: student.id,
+                                lessonId: { in: allLessonIds }
+                            }
+                        });
+                        const completedIds = new Set(completions.map(c => c.lessonId));
+
+                        const allLessons = course.chapters.flatMap((c: any) => c.lessons);
+                        const requiredLessons = allLessons.filter((l: any) => l.type === 'VIDEO' || l.type === 'PPT');
+
                         for (const chapter of course.chapters) {
                             if (!chapter.lessons) continue;
                             for (const lesson of chapter.lessons) {
                                 if (lesson.type === 'MCQ' && lesson.mcq) {
-                                    const isLocked = await service.isMcqLocked(id, student.id, lesson.id);
+                                    // Check if all previous required lessons are completed
+                                    const currentIdx = allLessons.findIndex((l: any) => l.id === lesson.id);
+                                    const previousRequired = requiredLessons.filter((l: any) => {
+                                        const lIdx = allLessons.findIndex((prev: any) => prev.id === l.id);
+                                        return lIdx < currentIdx;
+                                    });
+
+                                    const isLocked = previousRequired.some(prev => !completedIds.has(prev.id));
+                                    
                                     if (isLocked) {
                                         lesson.mcq.questions = [];
                                         lesson.mcq.isLocked = true;
