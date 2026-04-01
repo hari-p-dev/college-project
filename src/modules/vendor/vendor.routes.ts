@@ -14,6 +14,7 @@ router.post('/login', validate(vendorLoginSchema), ctrl.login);
 // Billing routes — auth required but NO subscription gate (vendors need this even when blocked)
 router.get('/billing/portal', authJwt, ctrl.getBillingPortal);
 router.get('/billing/checkout', authJwt, ctrl.getCheckoutUrl);
+router.get('/billing/verify', authJwt, ctrl.verifySession);
 
 // Protected routes — requires auth AND active subscription
 router.get('/profile', authJwt, requireActiveSubscription, ctrl.getProfile);

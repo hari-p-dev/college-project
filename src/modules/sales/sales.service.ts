@@ -9,7 +9,9 @@ export class SalesService {
         const enrollments = await repo.findEnrolledStudents(tenantId);
         
         const salesData = enrollments.map((en: any) => {
-            const payment = en.student.payments?.find((p: any) => p.amount === en.course.fee);
+            const payment = en.student.payments?.find((p: any) => 
+                p.courseId === en.course.id || (p.amount === en.course.fee && !p.courseId)
+            );
             
             return {
                 id: en.id,

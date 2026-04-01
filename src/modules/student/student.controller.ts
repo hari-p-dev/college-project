@@ -2,9 +2,12 @@ import { Request, Response } from 'express';
 import { StudentService } from './student.service';
 import { success, asyncHandler } from '../../shared/utils/response';
 import { RosterService } from '../roster/roster.service';
+import { StudentRepository } from './student.repository';
+import prisma from '../../db/prisma';
 
 const service = new StudentService();
 const rosterService = new RosterService();
+const repo = new StudentRepository();
 
 export class StudentController {
   register = asyncHandler(async (req: Request, res: Response) => {
@@ -71,5 +74,13 @@ export class StudentController {
   updateProfile = asyncHandler(async (req: Request, res: Response) => {
     const data = await service.updateProfile(req.user!.userId, req.body);
     res.json(success(data, 'Profile updated successfully'));
+  });
+
+  getCompletedLessons = asyncHandler(async (req: Request, res: Response) => {
+    const { courseId } = req.params;
+    const student = await prisma.student.findUnique({ where: { userId: req.user!.userId } });
+    if (!student) throw Object.assign(new Error('Student profile not found'), { status: 404 });
+    const records = await repo.getCompletions(student.id, courseId);
+    res.json(success(records.map((r: any) => r.lessonId)));
   });
 }

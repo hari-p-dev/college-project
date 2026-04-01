@@ -28,17 +28,16 @@ model Tenant {
   operatingHours       String?
   websiteUrl           String?
   whatsappNumber       String?
-  // Stripe billing fields
-  stripeCustomerId     String?      // Stripe Customer ID for this vendor
-  stripeSubscriptionId String?      // Active Stripe Subscription ID
-  subscriptionStatus   String?      // 'active' | 'past_due' | 'canceled'
+  stripeCustomerId     String?
+  stripeSubscriptionId String?
+  subscriptionStatus   String?
   branches             Branch[]
   courses              Course[]
   enrollments          Enrollment[]
   payments             Payment[]
+  rosters              Roster[]
   students             Student[]
   users                User[]
-  rosters              Roster[]
 
   @@index([status])
   @@index([email])
@@ -60,22 +59,22 @@ model Branch {
 }
 
 model User {
-  id              String    @id @default(uuid())
-  email           String    @unique
+  id              String          @id @default(uuid())
+  email           String          @unique
   password        String
   role            UserRole
   firstName       String
   lastName        String
   phone           String?
   tenantId        String?
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
-  isVerified      Boolean   @default(false)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  isVerified      Boolean         @default(false)
   verificationOtp String?
+  rosterSections  RosterSection[]
   sessions        Session[]
   studentProfile  Student?
-  tenant          Tenant?   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  rosterSections  RosterSection[]
+  tenant          Tenant?         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([email])
   @@index([tenantId, role])
@@ -83,8 +82,8 @@ model User {
 }
 
 model Student {
-  id                String       @id @default(uuid())
-  userId            String       @unique
+  id                String             @id @default(uuid())
+  userId            String             @unique
   tenantId          String?
   middleName        String?
   dateOfBirth       DateTime
@@ -97,15 +96,15 @@ model Student {
   medicalConditions String?
   howHeardAboutUs   String
   studentNotes      String?
-  createdAt         DateTime     @default(now())
-  updatedAt         DateTime     @updatedAt
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
   enrollments       Enrollment[]
-  notes             Note[]
-  payments          Payment[]
   lessonCompletions LessonCompletion[]
   mcqSubmissions    McqSubmission[]
-  tenant            Tenant?      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  user              User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  notes             Note[]
+  payments          Payment[]
+  tenant            Tenant?            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([tenantId])
   @@index([userId])
@@ -131,8 +130,8 @@ model Course {
   chapters      Chapter[]
   tenant        Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   enrollments   Enrollment[]
-  rosters       Roster[]
   payments      Payment[]
+  rosters       Roster[]
 
   @@index([tenantId, isActive])
   @@index([category])
@@ -154,20 +153,20 @@ model Chapter {
 }
 
 model Lesson {
-  id         String     @id @default(uuid())
-  chapterId  String
-  title      String
-  content    String?
-  type       LessonType
-  contentUrl String?
-  order      Int
-  createdAt  DateTime   @default(now())
-  updatedAt  DateTime   @updatedAt
-  chapter    Chapter    @relation(fields: [chapterId], references: [id], onDelete: Cascade)
-  notes      Note[]
-  mcq        Mcq?
-  completions LessonCompletion[]
+  id             String             @id @default(uuid())
+  chapterId      String
+  title          String
+  content        String?
+  type           LessonType
+  contentUrl     String?
+  order          Int
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  completions    LessonCompletion[]
+  chapter        Chapter            @relation(fields: [chapterId], references: [id], onDelete: Cascade)
   mcqSubmissions McqSubmission[]
+  mcq            Mcq?
+  notes          Note[]
 
   @@index([chapterId])
   @@map("lessons")
@@ -178,8 +177,8 @@ model LessonCompletion {
   studentId String
   lessonId  String
   createdAt DateTime @default(now())
-  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
   lesson    Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   @@unique([studentId, lessonId])
   @@map("lesson_completions")
@@ -208,21 +207,21 @@ model McqSubmission {
   passed    Boolean  @default(false)
   answers   Json
   createdAt DateTime @default(now())
-  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
   lesson    Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  student   Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   @@index([studentId, lessonId])
   @@map("mcq_submissions")
 }
 
 model Mcq {
-  id        String         @id @default(uuid())
-  lessonId  String         @unique
+  id        String        @id @default(uuid())
+  lessonId  String        @unique
   title     String
-  createdAt DateTime       @default(now())
-  updatedAt DateTime       @updatedAt
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
   questions McqQuestion[]
-  lesson    Lesson         @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  lesson    Lesson        @relation(fields: [lessonId], references: [id], onDelete: Cascade)
 
   @@map("mcqs")
 }
@@ -242,19 +241,19 @@ model McqQuestion {
 }
 
 model Enrollment {
-  id               String           @id @default(uuid())
-  tenantId         String
-  studentId        String
-  courseId         String
-  status           EnrollmentStatus @default(ACTIVE)
-  progress         Int              @default(0)
-  mcqAverageScore  Int?
-  expirationDate   DateTime
-  enrolledAt       DateTime         @default(now())
-  completedAt      DateTime?
-  course           Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  student          Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  tenant           Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  id              String           @id @default(uuid())
+  tenantId        String
+  studentId       String
+  courseId        String
+  status          EnrollmentStatus @default(ACTIVE)
+  progress        Int              @default(0)
+  mcqAverageScore Int?
+  expirationDate  DateTime
+  enrolledAt      DateTime         @default(now())
+  completedAt     DateTime?
+  course          Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  student         Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, studentId])
   @@index([courseId])
@@ -272,13 +271,13 @@ model Payment {
   cardLast4             String?
   cardBrand             String?
   transactionId         String?       @unique
-  stripePaymentIntentId String?       @unique // Stripe PaymentIntent ID
   paidAt                DateTime?
-  courseId              String?
   createdAt             DateTime      @default(now())
+  stripePaymentIntentId String?       @unique
+  courseId              String?
+  course                Course?       @relation(fields: [courseId], references: [id])
   student               Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
   tenant                Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  course                Course?       @relation(fields: [courseId], references: [id], onDelete: SetNull)
 
   @@index([tenantId, studentId])
   @@index([status])
@@ -298,30 +297,21 @@ model Session {
   @@map("sessions")
 }
 
-// ==================== ROSTERS ====================
 model Roster {
-  id              String         @id @default(uuid())
-  tenantId        String
-  tenant          Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  
-  courseId        String
-  course          Course         @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  
-  name            String
-  branchName      String?
-  
-  // SCHEDULES replace single days/times
-  schedules       RosterSchedule[]
-  
-  status          RosterStatus   @default(ACTIVE)
-  
-  startDate       DateTime?
-  endDate         DateTime?
-  
-  sections        RosterSection[]
-  
-  createdAt       DateTime       @default(now())
-  updatedAt       DateTime       @updatedAt
+  id         String           @id @default(uuid())
+  tenantId   String
+  courseId   String
+  name       String
+  branchName String?
+  status     RosterStatus     @default(ACTIVE)
+  startDate  DateTime?
+  endDate    DateTime?
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  schedules  RosterSchedule[]
+  sections   RosterSection[]
+  course     Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  tenant     Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([tenantId])
   @@index([courseId])
@@ -329,33 +319,29 @@ model Roster {
 }
 
 model RosterSchedule {
-  id              String   @id @default(uuid())
-  rosterId        String
-  roster          Roster   @relation(fields: [rosterId], references: [id], onDelete: Cascade)
-  days            String[] 
-  startTime       String   
-  endTime         String   
-
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id        String   @id @default(uuid())
+  rosterId  String
+  days      String[]
+  startTime String
+  endTime   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  roster    Roster   @relation(fields: [rosterId], references: [id], onDelete: Cascade)
 
   @@index([rosterId])
   @@map("roster_schedules")
 }
 
 model RosterSection {
-  id              String   @id @default(uuid())
-  rosterId        String
-  roster          Roster   @relation(fields: [rosterId], references: [id], onDelete: Cascade)
-  
-  instructorId    String?
-  instructor      User?    @relation(fields: [instructorId], references: [id])
-  
-  instructorName String?  // For custom instructor names
-  sectionName    String   // e.g., "Classroom A"
-  
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id             String   @id @default(uuid())
+  rosterId       String
+  instructorId   String?
+  instructorName String?
+  sectionName    String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  instructor     User?    @relation(fields: [instructorId], references: [id])
+  roster         Roster   @relation(fields: [rosterId], references: [id], onDelete: Cascade)
 
   @@index([rosterId])
   @@index([instructorId])
