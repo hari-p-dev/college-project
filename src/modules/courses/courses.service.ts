@@ -1,20 +1,65 @@
 import { CoursesRepository, CreateCourseData } from './courses.repository';
 import prisma from '../../db/prisma';
+import { sendCourseStatusEmail } from '../../shared/utils/mailer';
 
 const repo = new CoursesRepository();
 
 export class CoursesService {
     async create(data: CreateCourseData) {
-        // Business logic or validation can go here
+        // Business logic: If created by an INSTRUCTOR, status must be PENDING
+        // (This should be enforced by the controller passing the user context)
         return repo.create(data);
     }
 
-    async getAll(filters: { tenantId?: string; isActive?: boolean } = {}) {
-        return repo.findAll(filters);
+    async getAll(filters: { tenantId?: string; branchId?: string; isActive?: boolean; status?: any; eligibility?: any } = {}) {
+        // If status is not provided and it's a student/guest view, default to APPROVED
+        const finalFilters = { ...filters };
+        if (finalFilters.status === 'ALL') {
+            delete finalFilters.status;
+        } else if (!finalFilters.status && finalFilters.isActive === true) {
+            finalFilters.status = 'APPROVED';
+        }
+        return repo.findAll(finalFilters);
     }
 
     async getVendorCourses(tenantId: string) {
+        // Vendors should see all their courses regardless of approval status
         return repo.findAll({ tenantId, isActive: true });
+    }
+
+    async approveStatus(id: string, tenantId: string | null, status: 'APPROVED' | 'REJECTED', remarks?: string, branchId?: string | null) {
+        const course = await prisma.course.findUnique({
+            where: { id },
+            include: { creator: true }
+        });
+
+        if (!course) {
+            throw Object.assign(new Error('Course not found'), { status: 404 });
+        }
+
+        // Only enforce tenantId check if the reviewer is NOT a Super Admin (tenantId is provided)
+        if (tenantId !== null && course.tenantId !== tenantId) {
+            throw Object.assign(new Error('Forbidden: Not authorized to review this course'), { status: 403 });
+        }
+
+        // If Branch Admin, ensure course belongs to their branch
+        if (branchId && course.branchId !== branchId) {
+            throw Object.assign(new Error('Forbidden: Not authorized to review courses outside your branch'), { status: 403 });
+        }
+
+        const result = await repo.update(id, { 
+            status: status as any, 
+            rejectionRemarks: remarks,
+            isActive: status === 'APPROVED' 
+        } as any);
+
+        // Notify instructor
+        if (course.creator && course.creator.email) {
+            sendCourseStatusEmail(course.creator.email, course.creator.firstName, course.name, status, remarks)
+                .catch(err => console.error('Failed to send course status email:', err));
+        }
+
+        return result;
     }
 
     async getById(id: string) {

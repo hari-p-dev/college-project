@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { authJwt, requireRole } from '../../shared/middleware/authJwt';
-import { ROLES } from '../../shared/constants';
+import { ROLES } from '../../shared/constants/index';
 import { getPresignedUploadUrl, getPresignedStreamUrl, convertPptxToSlides } from '../../shared/utils/s3';
 import { asyncHandler, success } from '../../shared/utils/response';
 import { z } from 'zod';
@@ -15,11 +15,11 @@ const presignSchema = z.object({
   folder: z.string().optional(),
 });
 
-// Vendor requests a pre-signed URL to upload directly to S3
+// Vendor/Staff requests a pre-signed URL to upload directly to S3
 router.post(
   '/presign',
   authJwt,
-  requireRole(ROLES.VENDOR),
+  requireRole(ROLES.VENDOR, ROLES.SUPER_ADMIN, ROLES.BRANCH_ADMIN, ROLES.INSTRUCTOR),
   validate(presignSchema),
   asyncHandler(async (req: Request, res: Response) => {
     const { filename, mimetype, folder } = req.body;
@@ -44,7 +44,7 @@ router.get(
 router.post(
   '/ppt-convert',
   authJwt,
-  requireRole(ROLES.VENDOR),
+  requireRole(ROLES.VENDOR, ROLES.SUPER_ADMIN, ROLES.BRANCH_ADMIN, ROLES.INSTRUCTOR),
   asyncHandler(async (req: Request, res: Response) => {
     const { fileKey } = req.body;
     if (!fileKey) return res.status(400).json({ success: false, message: 'fileKey required' });

@@ -1,5 +1,4 @@
 import { Router } from 'express';
-import express from 'express';
 import { PaymentsController } from './payments.controller';
 import { authJwt } from '../../shared/middleware/authJwt';
 

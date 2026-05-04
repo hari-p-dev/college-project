@@ -81,4 +81,29 @@ export class SuperAdminController {
     const data = await service.deleteVendor(String(req.params.id));
     res.json(success(data, data.message));
   });
+
+  getPendingCourses = asyncHandler(async (_req: Request, res: Response) => {
+    const courses = await service.getPendingCourses();
+    res.json(success(courses));
+  });
+
+  getPendingBranches = asyncHandler(async (_req: Request, res: Response) => {
+    const branches = await service.getPendingBranches();
+    res.json(success(branches));
+  });
+
+  approveBranch = asyncHandler(async (req: Request, res: Response) => {
+    const branch = await service.approveBranch(String(req.params.id));
+    res.json(success(branch, 'Branch approved successfully'));
+  });
+
+  rejectBranch = asyncHandler(async (req: Request, res: Response) => {
+    const branch = await service.rejectBranch(String(req.params.id), req.body.rejectionRemarks);
+    res.json(success(branch, 'Branch rejected'));
+  });
+
+  getAllBranches = asyncHandler(async (_req: Request, res: Response) => {
+    const branches = await service.getAllBranches();
+    res.json(success(branches));
+  });
 }

@@ -7,11 +7,11 @@ const service = new CoursesService();
 
 export class CoursesController {
     createCourse = asyncHandler(async (req: Request, res: Response) => {
-        const { tenantId: userTenantId } = (req as any).user;
+        const { tenantId: userTenantId, userId, role } = (req as any).user as { tenantId: string; userId: string; role: string };
         // For VENDOR/ADMIN, use their tenantId.
         const tenantId = userTenantId;
 
-        const { name, content, fee, duration, category, subcategory, schedule, materials, mcqs, thumbnailUrl, chapters: chaptersFromBody } = req.body;
+        const { name, content, fee, duration, category, subcategory, schedule, materials, mcqs, thumbnailUrl, chapters: chaptersFromBody, eligibility } = req.body;
 
         const { group, label } = CoursesService.getCategoryMetadata(category);
 
@@ -51,6 +51,8 @@ export class CoursesController {
 
         const courseData = {
             tenantId,
+            branchId: (req as any).user.branchId || null,
+            departmentId: (req as any).user.departmentId || null,
             name,
             content,
             fee: parseFloat(fee),
@@ -62,28 +64,55 @@ export class CoursesController {
             categoryLabel: label,
             thumbnail: thumbnailUrl,
             chapters: builtChapters,
+            eligibility: eligibility || 'ALL',
+            createdBy: userId,
+            status: role === 'INSTRUCTOR' ? 'PENDING' : 'APPROVED'
         };
 
-        const course = await service.create(courseData);
+        const course = await service.create(courseData as any);
         return res.status(201).json(success(course, 'Course created successfully'));
+    });
+
+    reviewCourse = asyncHandler(async (req: Request, res: Response) => {
+        const { tenantId, role, branchId } = (req as any).user as { tenantId: string; role: string; branchId?: string };
+        const { id } = req.params;
+        const { status, remarks } = req.body;
+
+        if (!['APPROVED', 'REJECTED'].includes(status)) {
+            throw Object.assign(new Error('Invalid status. Must be APPROVED or REJECTED'), { status: 400 });
+        }
+
+        // If SUPER_ADMIN, we don't restrict by tenantId or branchId (pass null)
+        const reviewerTenantId = role === 'SUPER_ADMIN' ? null : tenantId;
+        const reviewerBranchId = (role === 'SUPER_ADMIN' || role === 'VENDOR' || role === 'ADMIN') ? null : branchId;
+
+        const course = await service.approveStatus(id as string, reviewerTenantId, status as any, remarks as string, reviewerBranchId);
+        
+        return res.json(success(course, `Course ${status.toLowerCase()} successfully`));
     });
 
     getAllCourses = asyncHandler(async (req: Request, res: Response) => {
         const user = (req as any).user;
         let tenantId = req.query.tenantId as string;
+        let branchId = req.query.branchId as string;
+        const status = req.query.status as string;
 
-        // Security: Validate the incoming tenantId format to prevent NoSQL/Query injection
+        // Security: Validate the incoming tenantId format
         if (tenantId && typeof tenantId !== 'string') {
             throw Object.assign(new Error('Invalid tenant ID format'), { status: 400 });
         }
 
-        // Security: Force vendor's own tenant by default if they are logged in and haven't requested a specific tenant catalog
-        // This ensures admin-facing pages (Rosters, Dashboard, Admin Course List) remain isolated.
+        // Security: Force vendor's own tenant
         if (user && user.role === 'VENDOR' && user.tenantId && !tenantId) {
             tenantId = user.tenantId;
         }
 
-        const courses = await service.getAll({ tenantId, isActive: true });
+        // Security: Force branch admin's own branch
+        if (user && user.role === 'BRANCH_ADMIN' && user.branchId) {
+            branchId = user.branchId;
+        }
+
+        const courses = await service.getAll({ tenantId, branchId, isActive: true, status });
         return res.json(success(courses, 'Courses retrieved successfully'));
     });
 
@@ -201,13 +230,14 @@ export class CoursesController {
     updateCourse = asyncHandler(async (req: Request, res: Response) => {
         const id = req.params.id as string;
         const tenantId = (req as any).user.tenantId;
-        const { name, content, fee, duration, category, subcategory, schedule, materials, mcqs, thumbnailUrl, chapters: chaptersFromBody } = req.body;
+        const { name, content, fee, duration, category, subcategory, schedule, materials, mcqs, thumbnailUrl, chapters: chaptersFromBody, eligibility } = req.body;
 
         const updateData: any = {};
         if (name) updateData.name = name;
         if (content) updateData.content = content;
         if (fee) updateData.fee = parseFloat(fee);
         if (duration) updateData.duration = duration;
+        if (eligibility) updateData.eligibility = eligibility;
         if (category) {
             updateData.category = category;
             const { group, label } = CoursesService.getCategoryMetadata(category);

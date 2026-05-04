@@ -28,7 +28,7 @@ export class PaymentsService {
         });
         if (!course) throw Object.assign(new Error('Course not found'), { status: 404 });
 
-        const payment = await repo.findPendingForCourse(student.id, course.tenantId, course.id, course.fee);
+        const payment = await repo.findPendingForCourse(student.id, course.tenantId, course.id);
         if (!payment) throw Object.assign(new Error('No pending payment found for this course'), { status: 404 });
 
         const result = await repo.updateStatus(payment.id, 'COMPLETED', new Date());
@@ -76,7 +76,7 @@ export class PaymentsService {
         }
 
         // Find existing pending payment or create a new one
-        let payment = await repo.findPendingForCourse(student.id, course.tenantId, course.id, course.fee);
+        let payment = await repo.findPendingForCourse(student.id, course.tenantId, course.id);
 
         // If there's already a Stripe PaymentIntent for this pending payment, reuse it
         if (payment?.stripePaymentIntentId) {

@@ -12,7 +12,7 @@ beforeAll(async () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   jestOpenAPI(swaggerSpec as any);
   const vendor = await testPrisma.tenant.create({
-    data: { name: 'Student Test Vendor', email: 'vendor@studenttest.com', phone: '1234567890', street: '123 St', city: 'City', state: 'ST', zip: '12345', employees: '1', status: 'ACTIVE' },
+    data: { name: 'Student Test Vendor', email: 'vendor@studenttest.com', phone: '1234567890', street: '123 St', city: 'City', state: 'ST', zip: '12345', employees: 1, status: 'ACTIVE' },
   });
   vendorId = vendor.id;
 });

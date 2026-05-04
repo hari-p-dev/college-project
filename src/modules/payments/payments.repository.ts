@@ -36,7 +36,7 @@ export class PaymentsRepository {
         });
     }
 
-    async findPendingForCourse(studentId: string, tenantId: string, courseId: string, amount: number) {
+    async findPendingForCourse(studentId: string, tenantId: string, courseId: string) {
         return prisma.payment.findFirst({
             where: {
                 studentId,

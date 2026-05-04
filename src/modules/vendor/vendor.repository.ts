@@ -6,7 +6,13 @@ export class VendorRepository {
   }
 
   findUserByEmail(email: string) {
-    return prisma.user.findUnique({ where: { email }, include: { tenant: true } });
+    return prisma.user.findUnique({ 
+      where: { email }, 
+      include: { 
+        tenant: true,
+        branch: true
+      } 
+    });
   }
 
   async findUserById(id: string) {
@@ -45,19 +51,27 @@ export class VendorRepository {
     });
   }
 
-  async getDashboardData(tenantId: string) {
+  async getDashboardData(tenantId: string, branchId?: string) {
+    const filter: any = { tenantId };
+    if (branchId) filter.branchId = branchId;
+
     const [studentsCount, coursesCount, rostersCount, totalRevenue] = await Promise.all([
-      prisma.student.count({ where: { tenantId } }),
-      prisma.course.count({ where: { tenantId } }),
-      prisma.roster.count({ where: { tenantId } }),
+      prisma.student.count({ where: filter }),
+      prisma.course.count({ where: filter }),
+      prisma.roster.count({ where: filter }),
       prisma.payment.aggregate({
-        where: { student: { tenantId } },
+        where: { 
+          student: { 
+            tenantId,
+            ...(branchId ? { branchId } : {})
+          }
+        },
         _sum: { amount: true }
       })
     ]);
 
     const recentRosters = await prisma.roster.findMany({
-      where: { tenantId },
+      where: filter,
       take: 5,
       orderBy: { createdAt: 'desc' },
       include: {
@@ -77,17 +91,24 @@ export class VendorRepository {
     };
   }
 
-  async findInstructorsByTenant(tenantId: string) {
+  async findInstructorsByTenant(tenantId: string, branchId?: string) {
     return prisma.user.findMany({
       where: {
         tenantId,
-        role: 'INSTRUCTOR'
+        role: 'INSTRUCTOR',
+        ...(branchId ? { branchId } : {})
       },
       select: {
         id: true,
         firstName: true,
         lastName: true,
-        email: true
+        email: true,
+        branch: {
+          select: { id: true, branchName: true }
+        },
+        department: {
+          select: { id: true, deptCode: true }
+        }
       }
     });
   }

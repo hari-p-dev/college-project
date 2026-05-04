@@ -8,5 +8,7 @@ const ctrl = new AuthController();
 router.post('/forgot-password', ctrl.forgotPassword);
 router.post('/verify-otp', ctrl.verifyOtp);
 router.post('/reset-password', ctrl.resetPassword);
+router.post('/login/request-otp', ctrl.requestLoginOtp);
+router.post('/login/verify-otp', ctrl.verifyLoginOtp);
 
 export default router;

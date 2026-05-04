@@ -5,7 +5,7 @@ export class RosterRepository {
         tenantId: string;
         courseId: string;
         name: string;
-        branchName?: string;
+        branchId?: string;
         startDate?: Date;
         endDate?: Date;
         schedules: { days: string[]; startTime: string; endTime: string }[];

@@ -22,16 +22,24 @@ export class VendorController {
   });
 
   getDashboard = asyncHandler(async (req: Request, res: Response) => {
-    const { tenantId } = req.user!;
+    const { tenantId, branchId, role } = req.user!;
     if (!tenantId) throw Object.assign(new Error('Tenant access required'), { status: 403 });
-    const data = await service.getDashboard(tenantId);
+    
+    // If Branch Admin, force their own branchId
+    const effectiveBranchId = role === 'BRANCH_ADMIN' ? branchId : branchId;
+    
+    const data = await service.getDashboard(tenantId, effectiveBranchId);
     res.json(success(data));
   });
 
   getInstructors = asyncHandler(async (req: Request, res: Response) => {
-    const { tenantId } = req.user!;
+    const { tenantId, branchId, role } = req.user!;
     if (!tenantId) throw Object.assign(new Error('Tenant access required'), { status: 403 });
-    const data = await service.getInstructors(tenantId);
+    
+    // If Branch Admin, force their own branchId
+    const effectiveBranchId = role === 'BRANCH_ADMIN' ? branchId : (req.query.branchId as string || branchId);
+    
+    const data = await service.getInstructors(tenantId, effectiveBranchId);
     res.json(success(data));
   });
 

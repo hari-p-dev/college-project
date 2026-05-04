@@ -3,6 +3,7 @@ export interface TokenPayload {
   email: string;
   role: string;
   tenantId?: string;
+  branchId?: string;
 }
 
 declare global {

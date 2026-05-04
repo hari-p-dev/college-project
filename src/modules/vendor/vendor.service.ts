@@ -31,7 +31,7 @@ export class VendorService {
 
     const vendorData: any = {
       name: vendorName, email: vendorEmail, phone: vendorPhone, street: vendorAddress,
-      city: '', state: '', zip: '', employees: '1', status: VENDOR_STATUS.PENDING,
+      city: '', state: '', zip: '', employees: 1, status: VENDOR_STATUS.PENDING,
       description, operatingHours, websiteUrl, facebookUrl, instagramUrl, whatsappNumber
     };
 
@@ -63,19 +63,48 @@ export class VendorService {
 
   async login(email: string, password: string) {
     const user = await repo.findUserByEmail(email);
-    if (!user || user.role !== ROLES.VENDOR) throw Object.assign(new Error(ERROR_MESSAGES.INVALID_CREDENTIALS), { status: 401 });
+    const allowedRoles = [ROLES.VENDOR, ROLES.BRANCH_ADMIN, ROLES.INSTRUCTOR];
+    
+    console.log(`[Login Debug] Email: ${email}, User Found: ${!!user}, Role: ${user?.role}`);
 
+    if (!user || !allowedRoles.includes(user.role as any)) {
+      console.log(`[Login Debug] Role check failed or user not found. Role: ${user?.role}`);
+      throw Object.assign(new Error(ERROR_MESSAGES.INVALID_CREDENTIALS), { status: 401 });
+    }
+ 
     const valid = await comparePassword(password, user.password);
+    console.log(`[Login Debug] Password comparison: ${valid}`);
+    
     if (!valid) throw Object.assign(new Error(ERROR_MESSAGES.INVALID_CREDENTIALS), { status: 401 });
-
+ 
     const vendorStatus = user.tenant?.status;
     if (vendorStatus && VENDOR_STATUS_ERRORS[vendorStatus]) throw Object.assign(new Error(VENDOR_STATUS_ERRORS[vendorStatus]), { status: 403 });
 
-    const token = signToken({ userId: user.id, email: user.email, role: user.role, tenantId: user.tenantId });
-
+    // Branch Admin status check
+    if (user.role === ROLES.BRANCH_ADMIN) {
+      if (!user.branch || user.branch.status !== 'ACTIVE') {
+        throw Object.assign(new Error('Access restricted: Your branch is not active.'), { status: 403 });
+      }
+    }
+ 
+    const token = signToken({ 
+      userId: user.id, 
+      email: user.email, 
+      role: user.role, 
+      tenantId: user.tenantId || undefined,
+      branchId: user.branchId || undefined
+    });
+ 
     return {
       token,
-      user: { id: user.id, name: `${user.firstName} ${user.lastName}`, email: user.email, role: user.role, tenantId: user.tenantId },
+      user: { 
+        id: user.id, 
+        name: `${user.firstName} ${user.lastName}`, 
+        email: user.email, 
+        role: user.role, 
+        tenantId: user.tenantId,
+        branchId: user.branchId 
+      },
       vendor: user.tenant,
     };
   }
@@ -86,12 +115,12 @@ export class VendorService {
     return user;
   }
 
-  async getDashboard(tenantId: string) {
-    return repo.getDashboardData(tenantId);
+  async getDashboard(tenantId: string, branchId?: string) {
+    return repo.getDashboardData(tenantId, branchId);
   }
 
-  async getInstructors(tenantId: string) {
-    return repo.findInstructorsByTenant(tenantId);
+  async getInstructors(tenantId: string, branchId?: string) {
+    return repo.findInstructorsByTenant(tenantId, branchId);
   }
 
   async updateProfile(userId: string, data: any) {

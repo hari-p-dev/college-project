@@ -1,0 +1,78 @@
+import { BranchesRepository } from './branches.repository';
+import prisma from '../../db/prisma';
+import { hashPassword } from '../../shared/utils/crypto';
+import { ROLES } from '../../shared/constants/index';
+import { generateSecurePassword } from '../../shared/utils/password';
+
+const repo = new BranchesRepository();
+
+export class BranchesService {
+    async create(data: { 
+        tenantId: string, 
+        branchName: string, 
+        managerName?: string, 
+        address: string,
+        adminEmail: string,
+        adminPassword?: string 
+    }) {
+        const { adminEmail, adminPassword, tenantId, ...branchData } = data;
+
+        // Check if admin email already exists
+        const existingUser = await prisma.user.findUnique({ where: { email: adminEmail } });
+        if (existingUser) {
+            throw Object.assign(new Error('Email already in use by another admin or user'), { status: 400 }) as any;
+        }
+
+        // Hash password (generate random one if not provided)
+        const hashedPassword = await hashPassword(adminPassword || generateSecurePassword(8));
+
+        // Transaction to create branch and its admin
+        return prisma.$transaction(async (tx) => {
+            const branch = await tx.branch.create({
+                data: {
+                    ...branchData,
+                    tenant: { connect: { id: tenantId } },
+                    status: 'PENDING'
+                } as any
+            });
+
+            await tx.user.create({
+                data: {
+                    email: adminEmail,
+                    password: hashedPassword,
+                    role: ROLES.BRANCH_ADMIN,
+                    firstName: branchData.managerName || branchData.branchName,
+                    lastName: 'Admin',
+                    tenant: { connect: { id: tenantId } },
+                    branch: { connect: { id: branch.id } },
+                    status: 'PENDING',
+                    isVerified: false
+                } as any
+            });
+
+            return branch;
+        }, { timeout: 30000 });
+    }
+
+    async getAll(tenantId: string) {
+        return repo.findAll({ tenantId });
+    }
+
+    async getById(id: string, tenantId: string) {
+        const branch = await repo.findById(id);
+        if (!branch || branch.tenantId !== tenantId) {
+            throw Object.assign(new Error('Branch not found'), { status: 404 }) as any;
+        }
+        return branch;
+    }
+
+    async update(id: string, tenantId: string, data: any) {
+        await this.getById(id, tenantId);
+        return repo.update(id, data);
+    }
+
+    async delete(id: string, tenantId: string) {
+        await this.getById(id, tenantId);
+        return repo.delete(id);
+    }
+}

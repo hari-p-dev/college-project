@@ -3,7 +3,7 @@ import { z } from 'zod';
 export const createRosterSchema = z.object({
     courseId: z.string().min(1, 'Course ID is required'),
     name: z.string().min(1, 'Roster name is required'),
-    branchName: z.string().optional().nullable(),
+    branchId: z.string().optional().nullable(),
     startDate: z.string().optional().nullable(),
     endDate: z.string().optional().nullable(),
     schedules: z.array(z.object({
@@ -21,7 +21,7 @@ export const createRosterSchema = z.object({
 export const updateRosterSchema = z.object({
     courseId: z.string().optional(),
     name: z.string().optional(),
-    branchName: z.string().optional().nullable(),
+    branchId: z.string().optional().nullable(),
     startDate: z.string().optional().nullable(),
     endDate: z.string().optional().nullable(),
     schedules: z.array(z.object({

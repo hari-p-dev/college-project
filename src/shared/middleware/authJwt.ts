@@ -82,3 +82,29 @@ export function requireActiveSubscription(req: Request, res: Response, next: Nex
       .catch(() => next());
   });
 }
+
+/**
+ * Blocks branch-level access if the branch is not ACTIVE.
+ */
+export function requireActiveBranch(req: Request, res: Response, next: NextFunction) {
+  import('../../db/prisma').then(({ default: prisma }) => {
+    const branchId = req.user?.branchId;
+    if (!branchId) return next();
+
+    prisma.branch.findUnique({ where: { id: branchId }, select: { status: true } })
+      .then(branch => {
+        if (!branch) return next();
+
+        if (branch.status !== 'ACTIVE') {
+          res.status(403).json({
+            success: false,
+            message: `Your branch status is ${branch.status}. Access is restricted until approved by Super Admin.`,
+            status: branch.status,
+          });
+          return;
+        }
+        next();
+      })
+      .catch(() => next());
+  });
+}
