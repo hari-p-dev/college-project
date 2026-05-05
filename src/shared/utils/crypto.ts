@@ -8,4 +8,4 @@ export const hashPassword = (password: string) => bcrypt.hash(password, BCRYPT_R
 export const comparePassword = (password: string, hash: string) => bcrypt.compare(password, hash);
 
 export const signToken = (payload: object) =>
-  jwt.sign(payload, env.JWT_SECRET, { expiresIn: env.JWT_EXPIRES_IN } as any);
+  jwt.sign(payload, env.JWT_SECRET, { expiresIn: env.JWT_EXPIRES_IN as jwt.SignOptions['expiresIn'] });

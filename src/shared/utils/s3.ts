@@ -6,6 +6,7 @@ import { execSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import logger from './logger';
 
 const s3 = new S3Client({
   region: process.env.AWS_REGION!,
@@ -47,17 +48,17 @@ export async function convertPptxToSlides(fileKey: string): Promise<string[]> {
   const pptxPath = path.join(tmpDir, 'input.pptx');
   const outDir = path.join(tmpDir, 'out');
   fs.mkdirSync(outDir);
-  console.log(`[PPT] start — fileKey: ${fileKey}, tmpDir: ${tmpDir}`);
+  logger.info(`[PPT] start — fileKey: ${fileKey}, tmpDir: ${tmpDir}`);
 
   try {
     // Download PPTX from S3
-    console.log(`[PPT] downloading from S3...`);
+    logger.info(`[PPT] downloading from S3...`);
     const obj = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: fileKey }));
     const chunks: Uint8Array[] = [];
     for await (const chunk of obj.Body as AsyncIterable<Uint8Array>) chunks.push(chunk);
     // eslint-disable-next-line no-undef
     fs.writeFileSync(pptxPath, Buffer.concat(chunks as Buffer[]));
-    console.log(`[PPT] downloaded — size: ${fs.statSync(pptxPath).size} bytes`);
+    logger.info(`[PPT] downloaded — size: ${fs.statSync(pptxPath).size} bytes`);
 
     // Step 1: PPTX → PDF
     // Auto-detect LibreOffice path (Windows default installs vs Linux/Mac)
@@ -70,13 +71,13 @@ export async function convertPptxToSlides(fileKey: string): Promise<string[]> {
       const found = winPaths.find(p => fs.existsSync(p));
       libreoffice = found || 'soffice'; // soffice works on Linux/Mac
     }
-    console.log(`[PPT] converting PPTX→PDF via: ${libreoffice}`);
+    logger.info(`[PPT] converting PPTX→PDF via: ${libreoffice}`);
     execSync(`"${libreoffice}" --headless --convert-to pdf --outdir "${outDir}" "${pptxPath}"`, { timeout: 60000 });
     const pdfPath = path.join(outDir, 'input.pdf');
-    console.log(`[PPT] PDF created — size: ${fs.statSync(pdfPath).size} bytes`);
+    logger.info(`[PPT] PDF created — size: ${fs.statSync(pdfPath).size} bytes`);
 
     // Step 2: PDF → PNG per page via pdftoppm
-    console.log(`[PPT] converting PDF→PNG via pdftoppm...`);
+    logger.info(`[PPT] converting PDF→PNG via pdftoppm...`);
     execSync(`pdftoppm -r 150 -png "${pdfPath}" "${path.join(outDir, 'slide')}"`, { timeout: 120000 });
 
     // Upload each PNG to S3
@@ -87,7 +88,7 @@ export async function convertPptxToSlides(fileKey: string): Promise<string[]> {
         const nb = parseInt(b.match(/\d+/)?.[0] || '0');
         return na - nb;
       });
-    console.log(`[PPT] PNG slides generated: ${pngs.length} — ${pngs.join(', ')}`);
+    logger.info(`[PPT] PNG slides generated: ${pngs.length} — ${pngs.join(', ')}`);
 
     const slideFolder = fileKey.replace(/\.[^.]+$/, '-slides');
     const slideKeys: string[] = [];
@@ -95,7 +96,7 @@ export async function convertPptxToSlides(fileKey: string): Promise<string[]> {
     // Delete old slides if any
     const existing = await s3.send(new ListObjectsV2Command({ Bucket: BUCKET, Prefix: slideFolder + '/' }));
     if (existing.Contents?.length) {
-      console.log(`[PPT] deleting ${existing.Contents.length} old slides...`);
+      logger.info(`[PPT] deleting ${existing.Contents.length} old slides...`);
       await s3.send(new DeleteObjectsCommand({
         Bucket: BUCKET,
         Delete: { Objects: existing.Contents.map(o => ({ Key: o.Key! })) }
@@ -107,13 +108,14 @@ export async function convertPptxToSlides(fileKey: string): Promise<string[]> {
       const buf = fs.readFileSync(path.join(outDir, png));
       await s3.send(new PutObjectCommand({ Bucket: BUCKET, Key: key, Body: buf, ContentType: 'image/png' }));
       slideKeys.push(key);
-      console.log(`[PPT] uploaded: ${key}`);
+      logger.info(`[PPT] uploaded: ${key}`);
     }
 
-    console.log(`[PPT] done — ${slideKeys.length} slides uploaded`);
+    logger.info(`[PPT] done — ${slideKeys.length} slides uploaded`);
     return slideKeys;
-  } catch (err: any) {
-    console.error(`[PPT] ERROR at fileKey=${fileKey}:`, err?.message || err);
+  } catch (err) {
+    const error = err as Error;
+    logger.error(`[PPT] ERROR at fileKey=${fileKey}: ${error.message}`);
     throw err;
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
