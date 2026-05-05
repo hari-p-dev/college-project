@@ -1,3 +1,4 @@
+import { TenantStatus, UserRole } from '@prisma/client';
 import { comparePassword, signToken } from '../../shared/utils/crypto';
 import { ROLES, VENDOR_STATUS, ERROR_MESSAGES } from '../../shared/constants';
 import { SuperAdminRepository } from './superadmin.repository';
@@ -441,10 +442,14 @@ export class SuperAdminService {
 
   async getPendingBranches() {
     return prisma.branch.findMany({
-      where: { status: VENDOR_STATUS.PENDING as any },
+      where: { status: TenantStatus.PENDING },
       include: {
         tenant: {
-          select: { name: true }
+          select: { name: true, email: true }
+        },
+        users: {
+          where: { role: UserRole.BRANCH_ADMIN },
+          select: { email: true }
         }
       },
       orderBy: { createdAt: 'desc' }
@@ -463,6 +468,11 @@ export class SuperAdminService {
     if (!branch) throw Object.assign(new Error('Branch not found'), { status: 404 });
     const branchAdmin = branch.users[0];
 
+    // Validate branch admin email
+    if (!branchAdmin || !branchAdmin.email || !branchAdmin.email.includes('@')) {
+      throw Object.assign(new Error('Cannot approve branch: Branch administrator must have a valid email address'), { status: 400 });
+    }
+
     // Generate secure 8-digit password
     const rawPassword = generateSecurePassword(8);
     const hashedPassword = await hashPassword(rawPassword);
@@ -471,7 +481,7 @@ export class SuperAdminService {
       // 1. Update Branch status
       const updatedBranch = await tx.branch.update({
         where: { id },
-        data: { status: VENDOR_STATUS.ACTIVE as any }
+        data: { status: TenantStatus.ACTIVE }
       });
 
       // 2. Update Branch Admin User
@@ -481,8 +491,9 @@ export class SuperAdminService {
           data: {
             password: hashedPassword,
             status: 'ACTIVE',
-            isVerified: true
-          }
+            isVerified: true,
+            requiresPasswordReset: true
+          } as any
         });
 
         // 3. Send Credentials Email
@@ -536,10 +547,26 @@ export class SuperAdminService {
     return prisma.branch.findMany({
       include: {
         tenant: {
-          select: { name: true }
+          select: { name: true, email: true }
+        },
+        users: {
+          where: { role: UserRole.BRANCH_ADMIN },
+          select: { email: true }
         }
       },
       orderBy: { createdAt: 'desc' }
+    });
+  }
+
+  async updateBranchStatus(id: string, status: string) {
+    const allowedStatuses = ['ACTIVE', 'PENDING', 'INACTIVE', 'REJECTED'];
+    if (!allowedStatuses.includes(status)) {
+      throw Object.assign(new Error('Invalid branch status'), { status: 400 });
+    }
+
+    return prisma.branch.update({
+      where: { id },
+      data: { status: status as TenantStatus }
     });
   }
 }

@@ -329,7 +329,7 @@ export async function sendBranchCredentialsEmail(toEmail: string, adminName: str
           <p><strong>Password:</strong> <code style="background: #fff; padding: 2px 5px; border: 1px solid #ccc;">${password}</code></p>
         </div>
         <p>For security reasons, please change your password after your first login.</p>
-        <p><a href="${process.env.FRONTEND_URL}/admin/login" style="background: #1e3a5f; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px;">Login Now</a></p>
+        <p><a href="${process.env.FRONTEND_URL}/branch/login" style="background: #1e3a5f; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px;">Login Now</a></p>
       </div>
     `,
   };
@@ -439,6 +439,49 @@ export async function sendNewPasswordEmail(toEmail: string, name: string, newPas
           </div>
           
           <p style="color: #666; font-size: 14px;">If you didn't request a password reset, please contact support immediately.</p>
+          <p>Best regards,<br/>The Learn2Drive Team</p>
+        </div>
+        <div style="background: #f9f9f9; padding: 20px; text-align: center; font-size: 12px; color: #999;">
+          &copy; ${new Date().getFullYear()} Learn2Drive Academy. All rights reserved.
+        </div>
+      </div>
+    `,
+  };
+
+  await transporter.sendMail(mailOptions);
+}
+
+/**
+ * Sends a confirmation email after a successful password reset
+ */
+export async function sendPasswordResetSuccessEmail(toEmail: string, name: string) {
+  const mailOptions = {
+    from: `"Learn2Drive Academy" <${env.SMTP_USER}>`,
+    to: toEmail,
+    subject: 'Password Updated Successfully — Learn2Drive Academy',
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #eee; border-radius: 12px; overflow: hidden;">
+        <div style="background: #1e3a5f; padding: 30px; text-align: center;">
+          <h1 style="color: #fff; margin: 0;">Learn2Drive Academy</h1>
+        </div>
+        <div style="padding: 40px;">
+          <h2 style="color: #1e3a5f; text-align: center;">Security Update</h2>
+          <p>Hi <strong>${name}</strong>,</p>
+          <p>This email is to confirm that your account password has been successfully updated.</p>
+          
+          <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 20px; margin: 24px 0; text-align: center;">
+             <p style="color: #166534; font-weight: bold; margin: 0;">Password Reset Complete</p>
+          </div>
+
+          <p>If you made this change, you can safely ignore this email. You can now use your new password to log in to your dashboard.</p>
+          
+          <div style="text-align: center; margin: 30px 0;">
+            <a href="${process.env.FRONTEND_URL || 'http://localhost:5173'}/branch/login" style="background: #c83d18; color: #fff; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">
+              Login to Dashboard
+            </a>
+          </div>
+          
+          <p style="color: #666; font-size: 14px;"><strong>Important:</strong> If you did NOT authorize this change, please contact our security team immediately at <a href="mailto:support@learn2drive.com">support@learn2drive.com</a>.</p>
           <p>Best regards,<br/>The Learn2Drive Team</p>
         </div>
         <div style="background: #f9f9f9; padding: 20px; text-align: center; font-size: 12px; color: #999;">

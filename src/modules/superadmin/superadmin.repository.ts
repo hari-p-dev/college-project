@@ -37,7 +37,7 @@ export class SuperAdminRepository {
   findUserById(id: string) {
     return prisma.user.findUnique({
       where: { id },
-      select: { id: true, firstName: true, lastName: true, email: true, phone: true, role: true, createdAt: true }
+      select: { id: true, firstName: true, lastName: true, email: true, phone: true, role: true, createdAt: true, requiresPasswordReset: true } as any
     });
   }
 

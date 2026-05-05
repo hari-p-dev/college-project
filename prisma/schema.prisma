@@ -104,6 +104,7 @@ model User {
   updatedAt       DateTime        @updatedAt
   isVerified      Boolean         @default(false)
   verificationOtp String?
+  requiresPasswordReset Boolean @default(false)
   branchId        String?
   branch          Branch?         @relation(fields: [branchId], references: [id], onDelete: SetNull)
   departmentId    String?

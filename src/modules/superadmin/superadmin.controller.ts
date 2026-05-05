@@ -106,4 +106,10 @@ export class SuperAdminController {
     const branches = await service.getAllBranches();
     res.json(success(branches));
   });
+
+  updateBranchStatus = asyncHandler(async (req: Request, res: Response) => {
+    const { status } = req.body;
+    const branch = await service.updateBranchStatus(String(req.params.id), status);
+    res.json(success(branch, `Branch status updated to ${status}`));
+  });
 }

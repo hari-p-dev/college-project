@@ -22,6 +22,7 @@ export class VendorRepository {
         select: {
           id: true, firstName: true, lastName: true, email: true,
           phone: true, role: true, tenantId: true, createdAt: true,
+          requiresPasswordReset: true,
           tenant: { 
             select: { 
               id: true, name: true, email: true, phone: true, street: true, city: true, 
@@ -31,7 +32,7 @@ export class VendorRepository {
               branches: true
             } 
           },
-        },
+        } as any,
       });
       if (!user) {
         throw Object.assign(new Error('User not found'), { status: 404 });

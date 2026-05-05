@@ -116,6 +116,7 @@ export class CoursesRepository {
         isActive?: boolean; 
         status?: CourseStatus;
         eligibility?: Eligibility;
+        createdBy?: string;
     } = {}) {
         const where: Prisma.CourseWhereInput = {};
         
@@ -138,6 +139,10 @@ export class CoursesRepository {
 
         if (filters.eligibility) {
             where.eligibility = filters.eligibility;
+        }
+
+        if (filters.createdBy) {
+            where.createdBy = filters.createdBy;
         }
 
         const courses = await prisma.course.findMany({

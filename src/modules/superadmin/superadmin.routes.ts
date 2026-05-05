@@ -38,5 +38,6 @@ router.get('/branches/pending', authJwt, requireRole(ROLES.SUPER_ADMIN), ctrl.ge
 router.get('/branches', authJwt, requireRole(ROLES.SUPER_ADMIN), ctrl.getAllBranches);
 router.post('/branches/:id/approve', authJwt, requireRole(ROLES.SUPER_ADMIN), ctrl.approveBranch);
 router.post('/branches/:id/reject', authJwt, requireRole(ROLES.SUPER_ADMIN), ctrl.rejectBranch);
+router.patch('/branches/:id/status', authJwt, requireRole(ROLES.SUPER_ADMIN), ctrl.updateBranchStatus);
 
 export default router;

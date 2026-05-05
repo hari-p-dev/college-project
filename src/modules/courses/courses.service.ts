@@ -11,7 +11,7 @@ export class CoursesService {
         return repo.create(data);
     }
 
-    async getAll(filters: { tenantId?: string; branchId?: string; isActive?: boolean; status?: any; eligibility?: any } = {}) {
+    async getAll(filters: { tenantId?: string; branchId?: string; isActive?: boolean; status?: any; eligibility?: any; createdBy?: string } = {}) {
         // If status is not provided and it's a student/guest view, default to APPROVED
         const finalFilters = { ...filters };
         if (finalFilters.status === 'ALL') {

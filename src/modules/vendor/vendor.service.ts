@@ -1,5 +1,6 @@
+import { TenantStatus } from '@prisma/client';
 import { hashPassword, comparePassword, signToken } from '../../shared/utils/crypto';
-import { ROLES, VENDOR_STATUS, VENDOR_STATUS_ERRORS, ERROR_MESSAGES } from '../../shared/constants';
+import { ROLES, VENDOR_STATUS_ERRORS, ERROR_MESSAGES } from '../../shared/constants';
 import { VendorRepository } from './vendor.repository';
 import { sendAdminNotification, sendVendorWelcomeEmail } from '../../shared/utils/mailer';
 import prisma from '../../db/prisma';
@@ -31,7 +32,7 @@ export class VendorService {
 
     const vendorData: any = {
       name: vendorName, email: vendorEmail, phone: vendorPhone, street: vendorAddress,
-      city: '', state: '', zip: '', employees: 1, status: VENDOR_STATUS.PENDING,
+      city: '', state: '', zip: '', employees: 1, status: TenantStatus.PENDING,
       description, operatingHours, websiteUrl, facebookUrl, instagramUrl, whatsappNumber
     };
 
@@ -103,7 +104,8 @@ export class VendorService {
         email: user.email, 
         role: user.role, 
         tenantId: user.tenantId,
-        branchId: user.branchId 
+        branchId: user.branchId,
+        requiresPasswordReset: (user as any).requiresPasswordReset
       },
       vendor: user.tenant,
     };
@@ -151,7 +153,7 @@ export class VendorService {
         };
 
         if (branches) {
-          const validBranches = await tx.branch.findMany({ where: { tenantId: user.tenantId }, select: { id: true } });
+          const validBranches = await tx.branch.findMany({ where: { tenantId: (user as any).tenantId }, select: { id: true } });
           const validBranchIds = new Set(validBranches.map((b: any) => b.id));
           const invalidBranches = branches.filter((b: any) => b.id && !validBranchIds.has(b.id));
           
@@ -161,7 +163,7 @@ export class VendorService {
         }
 
         updatedTenant = await tx.tenant.update({
-          where: { id: user.tenantId },
+          where: { id: (user as any).tenantId },
           data: {
             ...tenantUpdateData,
             branches: branches ? {

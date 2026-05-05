@@ -107,12 +107,25 @@ export class CoursesController {
             tenantId = user.tenantId;
         }
 
+        let createdBy = undefined;
+        let isActive = true;
+
         // Security: Force branch admin's own branch
         if (user && user.role === 'BRANCH_ADMIN' && user.branchId) {
             branchId = user.branchId;
         }
 
-        const courses = await service.getAll({ tenantId, branchId, isActive: true, status });
+        // Security: Instructors ONLY see their own courses
+        if (user && user.role === 'INSTRUCTOR') {
+            createdBy = user.userId;
+            // Instructors should see their own courses even if they are PENDING or REJECTED
+            // unless they are specifically looking at public APPROVED courses.
+            if (status === 'ALL') {
+                isActive = undefined as any;
+            }
+        }
+
+        const courses = await service.getAll({ tenantId, branchId, isActive, status, createdBy });
         return res.json(success(courses, 'Courses retrieved successfully'));
     });
 

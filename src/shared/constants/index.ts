@@ -41,7 +41,7 @@ export const VENDOR_STATUS_ERRORS: Record<string, string> = {
 export const ERROR_MESSAGES = {
   INVALID_CREDENTIALS: 'Invalid email or password. Please try again.',
   VENDOR_NOT_FOUND: 'Vendor not found',
-  VENDOR_EMAIL_EXISTS: 'Vendor email already registered',
+  VENDOR_EMAIL_EXISTS: 'Admin email already registered',
   VENDOR_USER_EMAIL_EXISTS: 'Vendor user email already registered',
   EMAIL_EXISTS: 'Email already registered',
   VENDOR_USER_NOT_FOUND: 'Vendor user not found',

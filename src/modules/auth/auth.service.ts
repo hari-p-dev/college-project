@@ -1,8 +1,8 @@
+import prisma from '../../db/prisma';
 import { AuthRepository } from './auth.repository';
 import { hashPassword } from '../../shared/utils/crypto';
-import { sendLoginOtpEmail, sendNewPasswordEmail } from '../../shared/utils/mailer';
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-import { ERROR_MESSAGES } from '../../shared/constants';
+import { sendLoginOtpEmail, sendForgotPasswordOtp, sendPasswordResetSuccessEmail } from '../../shared/utils/mailer';
+
 
 const repo = new AuthRepository();
 
@@ -11,7 +11,7 @@ export class AuthService {
         const user = await repo.findUserByEmail(email);
         if (!user) {
             // We return success even if user not found for security reasons
-            return { message: 'If an account exists with this email, you will receive a new password shortly.' };
+            return { message: 'If an account exists with this email, you will receive an OTP shortly.' };
         }
 
         // Branch Admin check
@@ -28,20 +28,71 @@ export class AuthService {
             }
         }
 
-        // Generate a random 8-character alphanumeric password
-        const newPassword = Math.random().toString(36).slice(-8);
-        const hashedPassword = await hashPassword(newPassword);
+        // Generate 6-digit OTP
+        const otp = Math.floor(100000 + Math.random() * 900000).toString();
 
         await repo.updateUser(user.id, { 
-            password: hashedPassword,
-            verificationOtp: null // Clear any pending OTPs
+            verificationOtp: otp
         });
 
-        // Send email with the plain-text new password
-        sendNewPasswordEmail(email, `${user.firstName} ${user.lastName}`, newPassword)
-            .catch(err => console.error('Failed to send new password email:', err));
+        // Send email with OTP
+        sendForgotPasswordOtp(email, otp, `${user.firstName} ${user.lastName}`)
+            .catch(err => console.error('Failed to send forgot password OTP email:', err));
 
-        return { message: 'If an account exists with this email, you will receive a new password shortly.' };
+        return { message: 'If an account exists with this email, you will receive an OTP shortly.' };
+    }
+
+    async verifyForgotPasswordCode(email: string, otp: string) {
+        const user = await repo.findUserByEmail(email);
+        if (!user) {
+            throw Object.assign(new Error('Account not found'), { status: 404 });
+        }
+
+        if (user.verificationOtp !== otp) {
+            throw Object.assign(new Error('Invalid or expired OTP'), { status: 401 });
+        }
+
+        // Clear OTP after verification
+        await repo.updateUser(user.id, { verificationOtp: null });
+
+        const { signToken } = await import('../../shared/utils/crypto');
+        
+        // Return a short-lived token for password reset
+        const token = signToken({ 
+            userId: user.id, 
+            email: user.email, 
+            role: user.role 
+        }, '15m');
+
+        return { 
+            message: 'Verification successful', 
+            token,
+            user: {
+                id: user.id,
+                email: user.email,
+                role: user.role,
+                name: `${user.firstName} ${user.lastName}`
+            }
+        };
+    }
+
+    async resetPasswordWithToken(userId: string, newPassword: any) {
+        const user = await repo.findUserById(userId);
+        if (!user) {
+            throw Object.assign(new Error('User not found'), { status: 404 });
+        }
+
+        const hashedPassword = await hashPassword(newPassword);
+        await repo.updateUser(user.id, {
+            password: hashedPassword,
+            requiresPasswordReset: false
+        } as any);
+
+        // Send confirmation email
+        sendPasswordResetSuccessEmail(user.email, `${user.firstName} ${user.lastName}`)
+            .catch(err => console.error('Failed to send password reset success email:', err));
+
+        return { message: 'Password reset successfully. You can now login with your new password.' };
     }
 
     async verifyOtp(email: string, otp: string) {
@@ -127,5 +178,29 @@ export class AuthService {
         await repo.updateUser(user.id, { verificationOtp: null });
         
         return { message: 'Verification successful', verified: true };
+    }
+
+    async forcedResetPassword(userId: string, currentPassword: any, newPassword: any) {
+        const user = await prisma.user.findUnique({ where: { id: userId } });
+        if (!user) throw Object.assign(new Error('User not found'), { status: 404 });
+
+        const { comparePassword } = await import('../../shared/utils/crypto');
+        const isValid = await comparePassword(currentPassword, user.password);
+        if (!isValid) {
+            throw Object.assign(new Error('Current password is incorrect'), { status: 401 });
+        }
+
+        const hashedPassword = await hashPassword(newPassword);
+        await repo.updateUser(userId, {
+            password: hashedPassword,
+            requiresPasswordReset: false
+        });
+
+        // Notify user via email
+        const { sendPasswordResetSuccessEmail } = await import('../../shared/utils/mailer');
+        sendPasswordResetSuccessEmail(user.email, `${user.firstName} ${user.lastName}`)
+            .catch(err => console.error('Failed to send password reset success email:', err));
+
+        return { message: 'Password updated successfully' };
     }
 }

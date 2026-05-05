@@ -11,6 +11,16 @@ export class AuthRepository {
         });
     }
 
+    findUserById(id: string) {
+        return prisma.user.findUnique({ 
+            where: { id },
+            include: { 
+                branch: true,
+                tenant: true
+            }
+        });
+    }
+
     updateUser(id: string, data: any) {
         return prisma.user.update({ where: { id }, data });
     }
