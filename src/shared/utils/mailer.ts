@@ -454,7 +454,12 @@ export async function sendNewPasswordEmail(toEmail: string, name: string, newPas
 /**
  * Sends a confirmation email after a successful password reset
  */
-export async function sendPasswordResetSuccessEmail(toEmail: string, name: string) {
+export async function sendPasswordResetSuccessEmail(toEmail: string, name: string, role?: string) {
+  let loginPath = '/login';
+  if (role === 'BRANCH_ADMIN') loginPath = '/branch/login';
+  else if (role === 'INSTRUCTOR') loginPath = '/instructor/login';
+  else if (role === 'VENDOR' || role === 'SUPER_ADMIN') loginPath = '/admin/login';
+
   const mailOptions = {
     from: `"Learn2Drive Academy" <${env.SMTP_USER}>`,
     to: toEmail,
@@ -476,7 +481,7 @@ export async function sendPasswordResetSuccessEmail(toEmail: string, name: strin
           <p>If you made this change, you can safely ignore this email. You can now use your new password to log in to your dashboard.</p>
           
           <div style="text-align: center; margin: 30px 0;">
-            <a href="${process.env.FRONTEND_URL || 'http://localhost:5173'}/branch/login" style="background: #c83d18; color: #fff; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">
+            <a href="${process.env.FRONTEND_URL || 'http://localhost:5173'}${loginPath}" style="background: #c83d18; color: #fff; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">
               Login to Dashboard
             </a>
           </div>
@@ -485,6 +490,52 @@ export async function sendPasswordResetSuccessEmail(toEmail: string, name: strin
           <p>Best regards,<br/>The Learn2Drive Team</p>
         </div>
         <div style="background: #f9f9f9; padding: 20px; text-align: center; font-size: 12px; color: #999;">
+          &copy; ${new Date().getFullYear()} Learn2Drive Academy. All rights reserved.
+        </div>
+      </div>
+    `,
+  };
+
+  await transporter.sendMail(mailOptions);
+}
+
+/**
+ * Sends an invitation email to a new instructor with temporary credentials
+ */
+export async function sendInstructorInvitation(toEmail: string, name: string, tempPassword: string) {
+  const loginUrl = `${process.env.FRONTEND_URL || 'http://localhost:5173'}/instructor/login`;
+  
+  const mailOptions = {
+    from: `"Learn2Drive Academy" <${env.SMTP_USER}>`,
+    to: toEmail,
+    subject: 'Welcome to the Team! — Your Instructor Credentials',
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #eee; border-radius: 12px; overflow: hidden;">
+        <div style="background: #c83d18; padding: 30px; text-align: center;">
+          <h1 style="color: #fff; margin: 0;">Learn2Drive Academy</h1>
+        </div>
+        <div style="padding: 40px;">
+          <h2 style="color: #1e3a5f;">Welcome to the Team, ${name}!</h2>
+          <p>You have been added as an instructor at Learn2Drive Academy. Your account has been created successfully.</p>
+          <p>Please use the temporary credentials below to log in to your dashboard:</p>
+          
+          <div style="background: #f4f7fb; border: 1px solid #e2e8f0; padding: 20px; border-radius: 12px; margin: 24px 0;">
+            <p style="margin: 0 0 8px; color: #64748b; font-size: 13px; font-weight: bold; text-transform: uppercase;">Email Address</p>
+            <p style="margin: 0 0 16px; color: #1e293b; font-weight: bold;">${toEmail}</p>
+            <p style="margin: 0 0 8px; color: #64748b; font-size: 13px; font-weight: bold; text-transform: uppercase;">Temporary Password</p>
+            <p style="margin: 0; color: #c83d18; font-family: monospace; font-size: 20px; font-weight: bold;">${tempPassword}</p>
+          </div>
+          
+          <div style="text-align: center; margin: 30px 0;">
+            <a href="${loginUrl}" style="background: #1e3a5f; color: #fff; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">
+              Login to Instructor Dashboard
+            </a>
+          </div>
+          
+          <p style="color: #64748b; font-size: 14px;">For your security, we recommend changing your password after your first login.</p>
+          <p>Best regards,<br/>The Learn2Drive Team</p>
+        </div>
+        <div style="background: #f9f9f9; padding: 20px; text-align: center; font-size: 12px; color: #9ca3af; border-top: 1px solid #eee;">
           &copy; ${new Date().getFullYear()} Learn2Drive Academy. All rights reserved.
         </div>
       </div>

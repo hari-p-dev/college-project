@@ -1,4 +1,4 @@
-import { TenantStatus, UserRole } from '@prisma/client';
+import { TenantStatus, UserRole, UserStatus } from '@prisma/client';
 import { comparePassword, signToken } from '../../shared/utils/crypto';
 import { ROLES, VENDOR_STATUS, ERROR_MESSAGES } from '../../shared/constants';
 import { SuperAdminRepository } from './superadmin.repository';
@@ -490,10 +490,10 @@ export class SuperAdminService {
           where: { id: branchAdmin.id },
           data: {
             password: hashedPassword,
-            status: 'ACTIVE',
+            status: UserStatus.ACTIVE,
             isVerified: true,
             requiresPasswordReset: true
-          } as any
+          }
         });
 
         // 3. Send Credentials Email
@@ -530,13 +530,13 @@ export class SuperAdminService {
       if (branchAdmin) {
         await tx.user.update({ 
           where: { id: branchAdmin.id },
-          data: { status: 'REJECTED' }
+          data: { status: UserStatus.REJECTED }
         });
       }
       return tx.branch.update({ 
         where: { id },
         data: { 
-          status: 'REJECTED',
+          status: TenantStatus.REJECTED,
           rejectionRemarks
         }
       });

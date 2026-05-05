@@ -31,8 +31,11 @@ export class AuthService {
         // Generate 6-digit OTP
         const otp = Math.floor(100000 + Math.random() * 900000).toString();
 
+        const otpExpiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
+
         await repo.updateUser(user.id, { 
-            verificationOtp: otp
+            verificationOtp: otp,
+            otpExpiresAt
         });
 
         // Send email with OTP
@@ -48,12 +51,16 @@ export class AuthService {
             throw Object.assign(new Error('Account not found'), { status: 404 });
         }
 
-        if (user.verificationOtp !== otp) {
-            throw Object.assign(new Error('Invalid or expired OTP'), { status: 401 });
+        if (!user.verificationOtp || user.verificationOtp !== otp) {
+            throw Object.assign(new Error('Invalid OTP'), { status: 401 });
         }
 
-        // Clear OTP after verification
-        await repo.updateUser(user.id, { verificationOtp: null });
+        if (user.otpExpiresAt && user.otpExpiresAt < new Date()) {
+            throw Object.assign(new Error('OTP has expired'), { status: 401 });
+        }
+
+        // Clear OTP and expiration after verification
+        await repo.updateUser(user.id, { verificationOtp: null, otpExpiresAt: null });
 
         const { signToken } = await import('../../shared/utils/crypto');
         
@@ -89,7 +96,7 @@ export class AuthService {
         } as any);
 
         // Send confirmation email
-        sendPasswordResetSuccessEmail(user.email, `${user.firstName} ${user.lastName}`)
+        sendPasswordResetSuccessEmail(user.email, `${user.firstName} ${user.lastName}`, (user as any).role)
             .catch(err => console.error('Failed to send password reset success email:', err));
 
         return { message: 'Password reset successfully. You can now login with your new password.' };
@@ -98,7 +105,10 @@ export class AuthService {
     async verifyOtp(email: string, otp: string) {
         const user = await repo.findUserByEmail(email);
         if (!user || user.verificationOtp !== otp) {
-            throw Object.assign(new Error('Invalid or expired OTP'), { status: 400 });
+            throw Object.assign(new Error('Invalid OTP'), { status: 400 });
+        }
+        if (user.otpExpiresAt && user.otpExpiresAt < new Date()) {
+            throw Object.assign(new Error('OTP has expired'), { status: 400 });
         }
         return { message: 'OTP verified' };
     }
@@ -106,13 +116,17 @@ export class AuthService {
     async resetPassword(email: string, otp: string, newPassword: any) {
         const user = await repo.findUserByEmail(email);
         if (!user || user.verificationOtp !== otp) {
-            throw Object.assign(new Error('Invalid or expired OTP'), { status: 400 });
+            throw Object.assign(new Error('Invalid OTP'), { status: 400 });
+        }
+        if (user.otpExpiresAt && user.otpExpiresAt < new Date()) {
+            throw Object.assign(new Error('OTP has expired'), { status: 400 });
         }
 
         const hashedPassword = await hashPassword(newPassword);
         await repo.updateUser(user.id, {
             password: hashedPassword,
-            verificationOtp: null // Clear OTP after use
+            verificationOtp: null, // Clear OTP after use
+            otpExpiresAt: null
         });
 
         return { message: 'Password reset successfully. You can now login with your new password.' };
@@ -159,7 +173,8 @@ export class AuthService {
         }
 
         const otp = Math.floor(100000 + Math.random() * 900000).toString();
-        await repo.updateUser(user.id, { verificationOtp: otp });
+        const otpExpiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
+        await repo.updateUser(user.id, { verificationOtp: otp, otpExpiresAt });
 
         // Send email
         sendLoginOtpEmail(email, otp, `${user.firstName} ${user.lastName}`)
@@ -171,11 +186,14 @@ export class AuthService {
     async verifyLoginOtp(email: string, otp: string) {
         const user = await repo.findUserByEmail(email);
         if (!user || user.verificationOtp !== otp) {
-            throw Object.assign(new Error('Invalid or expired OTP'), { status: 400 });
+            throw Object.assign(new Error('Invalid OTP'), { status: 400 });
+        }
+        if (user.otpExpiresAt && user.otpExpiresAt < new Date()) {
+            throw Object.assign(new Error('OTP has expired'), { status: 400 });
         }
 
         // Clear OTP after successful verification
-        await repo.updateUser(user.id, { verificationOtp: null });
+        await repo.updateUser(user.id, { verificationOtp: null, otpExpiresAt: null });
         
         return { message: 'Verification successful', verified: true };
     }
@@ -198,7 +216,7 @@ export class AuthService {
 
         // Notify user via email
         const { sendPasswordResetSuccessEmail } = await import('../../shared/utils/mailer');
-        sendPasswordResetSuccessEmail(user.email, `${user.firstName} ${user.lastName}`)
+        sendPasswordResetSuccessEmail(user.email, `${user.firstName} ${user.lastName}`, (user as any).role)
             .catch(err => console.error('Failed to send password reset success email:', err));
 
         return { message: 'Password updated successfully' };

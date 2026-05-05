@@ -66,7 +66,7 @@ export class CoursesController {
             chapters: builtChapters,
             eligibility: eligibility || 'ALL',
             createdBy: userId,
-            status: role === 'INSTRUCTOR' ? 'PENDING' : 'APPROVED'
+            status: (role === 'INSTRUCTOR' || role === 'BRANCH_ADMIN') ? 'PENDING' : 'APPROVED'
         };
 
         const course = await service.create(courseData as any);

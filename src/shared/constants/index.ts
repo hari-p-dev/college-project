@@ -32,6 +32,19 @@ export const VENDOR_STATUS = {
   SUSPENDED: 'SUSPENDED',
 } as const;
 
+export const USER_STATUS = {
+  PENDING: 'PENDING',
+  ACTIVE: 'ACTIVE',
+  INACTIVE: 'INACTIVE',
+  REJECTED: 'REJECTED',
+  SUSPENDED: 'SUSPENDED',
+} as const;
+
+export const DEPARTMENT_STATUS = {
+  ACTIVE: 'ACTIVE',
+  INACTIVE: 'INACTIVE',
+} as const;
+
 export const VENDOR_STATUS_ERRORS: Record<string, string> = {
   [VENDOR_STATUS.PENDING]: 'Your registration is under review. You’ll be able to log in once it’s approved.',
   [VENDOR_STATUS.INACTIVE]: 'Your subscription is inactive. Please contact the Super Admin.',

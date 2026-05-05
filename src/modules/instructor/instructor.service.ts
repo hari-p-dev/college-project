@@ -1,6 +1,8 @@
 import prisma from '../../db/prisma';
-import { comparePassword, hashPassword, signToken } from '../../shared/utils/crypto';
+import { UserStatus } from '@prisma/client';
+import { comparePassword, hashPassword, signToken, generateTempPassword } from '../../shared/utils/crypto';
 import { ROLES, ERROR_MESSAGES } from '../../shared/constants/index';
+import { sendInstructorInvitation } from '../../shared/utils/mailer';
 
 export class InstructorService {
   async getStats(instructorId: string, tenantId: string) {
@@ -60,8 +62,10 @@ export class InstructorService {
         lName = parts.slice(1).join(' ') || 'Instructor';
     }
 
-    const hashedPassword = await hashPassword(data.password || 'instructor123');
-    return prisma.user.create({
+    const tempPassword = data.password || generateTempPassword(10);
+    const hashedPassword = await hashPassword(tempPassword);
+    
+    const instructor = await prisma.user.create({
       data: {
         email: data.email,
         firstName: fName,
@@ -71,10 +75,19 @@ export class InstructorService {
         branchId: data.branchId,
         departmentId: data.departmentId,
         tenantId: data.tenantId,
-        status: 'ACTIVE',
+        status: UserStatus.ACTIVE,
         isVerified: true
-      } as any
+      }
     });
+
+    // Send invitation email
+    try {
+      await sendInstructorInvitation(data.email, `${fName} ${lName}`, tempPassword);
+    } catch (err) {
+      console.error('Failed to send instructor invitation email', err);
+    }
+
+    return instructor;
   }
 
   async login(data: { email: string, password: string }) {

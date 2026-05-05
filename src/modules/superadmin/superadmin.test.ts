@@ -86,7 +86,7 @@ describe('GET /api/super-admin/stats', () => {
 describe('POST /api/super-admin/vendors/:id/approve', () => {
   it('approves a pending vendor', async () => {
     const vendor = await testPrisma.tenant.create({
-      data: { name: 'Test Vendor', email: 'vendor@test.com', phone: '1234567890', street: '123 St', city: 'City', state: 'ST', zip: '12345', employees: 1, status: 'PENDING' },
+      data: { name: 'Test Vendor', email: 'vendor@test.com', phone: '1234567890', street: '123 St', city: 'City', state: 'ST', zip: '12345', employees: '1', status: 'PENDING' },
     });
     vendorId = vendor.id;
 

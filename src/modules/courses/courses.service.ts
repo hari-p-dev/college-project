@@ -6,6 +6,9 @@ const repo = new CoursesRepository();
 
 export class CoursesService {
     async create(data: CreateCourseData) {
+        if (!data.createdBy) {
+            throw Object.assign(new Error('Course creator (createdBy) is required'), { status: 400 });
+        }
         // Business logic: If created by an INSTRUCTOR, status must be PENDING
         // (This should be enforced by the controller passing the user context)
         return repo.create(data);

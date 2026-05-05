@@ -1,4 +1,5 @@
 import { BranchesRepository } from './branches.repository';
+import { UserStatus, TenantStatus } from '@prisma/client';
 import prisma from '../../db/prisma';
 import { hashPassword } from '../../shared/utils/crypto';
 import { ROLES } from '../../shared/constants/index';
@@ -12,6 +13,8 @@ export class BranchesService {
         branchName: string, 
         managerName?: string, 
         address: string,
+        phone?: string,
+        email?: string,
         adminEmail: string,
         adminPassword?: string 
     }) {
@@ -32,8 +35,8 @@ export class BranchesService {
                 data: {
                     ...branchData,
                     tenant: { connect: { id: tenantId } },
-                    status: 'PENDING'
-                } as any
+                    status: TenantStatus.PENDING
+                }
             });
 
             await tx.user.create({
@@ -45,9 +48,9 @@ export class BranchesService {
                     lastName: 'Admin',
                     tenant: { connect: { id: tenantId } },
                     branch: { connect: { id: branch.id } },
-                    status: 'PENDING',
+                    status: UserStatus.PENDING,
                     isVerified: false
-                } as any
+                }
             });
 
             return branch;

@@ -17,7 +17,7 @@ beforeAll(async () => {
             name: 'Enrollment Test Tenant',
             email: 'enroll-test@test.com',
             phone: '1234567890',
-            employees: 10,
+            employees: '10',
             street: '123 Test St',
             city: 'Test City',
             state: 'Test State',

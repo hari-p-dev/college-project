@@ -76,9 +76,10 @@ export class StudentService {
     }
 
     const verificationOtp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otpExpiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
 
     const result = await repo.createUserAndStudent(
-      { firstName, lastName, email, phone, password: hashedPassword, role: userRole, tenantId: targetVendorId || null, verificationOtp, isVerified: process.env.NODE_ENV === 'test' },
+      { firstName, lastName, email, phone, password: hashedPassword, role: userRole, tenantId: targetVendorId || null, verificationOtp, otpExpiresAt, isVerified: process.env.NODE_ENV === 'test' },
       {
         tenantId: targetVendorId || null,
         middleName,
@@ -116,7 +117,11 @@ export class StudentService {
     if (user.isVerified) return { message: 'Email already verified' };
     if (user.verificationOtp !== otp) throw Object.assign(new Error('Invalid OTP'), { status: 400 });
 
-    await repo.updateUser(user.id, { isVerified: true, verificationOtp: null });
+    if (user.otpExpiresAt && user.otpExpiresAt < new Date()) {
+      throw Object.assign(new Error('OTP has expired'), { status: 400 });
+    }
+
+    await repo.updateUser(user.id, { isVerified: true, verificationOtp: null, otpExpiresAt: null });
     return { message: 'Email verified successfully' };
   }
 
@@ -126,7 +131,8 @@ export class StudentService {
     if (user.isVerified) return { message: 'Email already verified' };
 
     const newOtp = Math.floor(100000 + Math.random() * 900000).toString();
-    await repo.updateUser(user.id, { verificationOtp: newOtp });
+    const otpExpiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
+    await repo.updateUser(user.id, { verificationOtp: newOtp, otpExpiresAt });
 
     sendOtpEmail(email, newOtp, `${user.firstName} ${user.lastName}`).catch(err => console.error('Failed to resend OTP email:', err));
     return { message: 'New OTP sent successfully' };
