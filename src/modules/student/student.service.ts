@@ -1,4 +1,4 @@
-import { hashPassword, comparePassword, signToken } from '../../shared/utils/crypto';
+import { hashPassword, comparePassword, signToken, generateOtp } from '../../shared/utils/crypto';
 import { ROLES, VENDOR_STATUS, ERROR_MESSAGES } from '../../shared/constants';
 import { StudentRepository } from './student.repository';
 import { sendOtpEmail, sendAdminNotification } from '../../shared/utils/mailer';
@@ -75,7 +75,7 @@ export class StudentService {
       };
     }
 
-    const verificationOtp = Math.floor(100000 + Math.random() * 900000).toString();
+    const verificationOtp = generateOtp();
     const otpExpiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
 
     const result = await repo.createUserAndStudent(
@@ -130,7 +130,7 @@ export class StudentService {
     if (!user) throw Object.assign(new Error(ERROR_MESSAGES.STUDENT_NOT_FOUND), { status: 404 });
     if (user.isVerified) return { message: 'Email already verified' };
 
-    const newOtp = Math.floor(100000 + Math.random() * 900000).toString();
+    const newOtp = generateOtp();
     const otpExpiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
     await repo.updateUser(user.id, { verificationOtp: newOtp, otpExpiresAt });
 

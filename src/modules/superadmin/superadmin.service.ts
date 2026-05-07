@@ -1,12 +1,10 @@
 import { TenantStatus, UserRole, UserStatus } from '@prisma/client';
-import { comparePassword, signToken } from '../../shared/utils/crypto';
+import { comparePassword, signToken, hashPassword, generateTempPassword } from '../../shared/utils/crypto';
 import { ROLES, VENDOR_STATUS, ERROR_MESSAGES } from '../../shared/constants';
 import { SuperAdminRepository } from './superadmin.repository';
 import { sendVendorApprovalEmail, sendVendorRejectionEmail, sendVendorSubscriptionReminder, sendBranchCredentialsEmail } from '../../shared/utils/mailer';
 import stripe from '../../shared/stripe/stripe.client';
 import prisma from '../../db/prisma';
-import { generateSecurePassword } from '../../shared/utils/password';
-import { hashPassword } from '../../shared/utils/crypto';
 
 const repo = new SuperAdminRepository();
 
@@ -474,7 +472,7 @@ export class SuperAdminService {
     }
 
     // Generate secure 8-digit password
-    const rawPassword = generateSecurePassword(8);
+    const rawPassword = generateTempPassword(12);
     const hashedPassword = await hashPassword(rawPassword);
 
     return prisma.$transaction(async (tx) => {

@@ -1,6 +1,6 @@
+import { generateOtp, hashPassword } from '../../shared/utils/crypto';
 import prisma from '../../db/prisma';
 import { AuthRepository } from './auth.repository';
-import { hashPassword } from '../../shared/utils/crypto';
 import { sendLoginOtpEmail, sendForgotPasswordOtp, sendPasswordResetSuccessEmail } from '../../shared/utils/mailer';
 
 
@@ -29,7 +29,7 @@ export class AuthService {
         }
 
         // Generate 6-digit OTP
-        const otp = Math.floor(100000 + Math.random() * 900000).toString();
+        const otp = generateOtp();
 
         const otpExpiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
 
@@ -172,7 +172,7 @@ export class AuthService {
             }
         }
 
-        const otp = Math.floor(100000 + Math.random() * 900000).toString();
+        const otp = generateOtp();
         const otpExpiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
         await repo.updateUser(user.id, { verificationOtp: otp, otpExpiresAt });
 

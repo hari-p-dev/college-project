@@ -85,8 +85,6 @@ app.use('/api/sales', salesRoutes);
 app.use('/api/departments', departmentsRoutes);
 app.use('/api/instructor', instructorRoutes);
 app.use('/api/branches', branchesRoutes);
-app.use('/api/auth', authRoutes);
-app.use('/api/notes', noteRoutes);
 
 // Global error handler
 app.use(errorHandler);

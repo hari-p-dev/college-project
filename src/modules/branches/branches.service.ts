@@ -1,9 +1,8 @@
 import { BranchesRepository } from './branches.repository';
 import { UserStatus, TenantStatus } from '@prisma/client';
 import prisma from '../../db/prisma';
-import { hashPassword } from '../../shared/utils/crypto';
+import { hashPassword, generateTempPassword } from '../../shared/utils/crypto';
 import { ROLES } from '../../shared/constants/index';
-import { generateSecurePassword } from '../../shared/utils/password';
 
 const repo = new BranchesRepository();
 
@@ -27,7 +26,7 @@ export class BranchesService {
         }
 
         // Hash password (generate random one if not provided)
-        const hashedPassword = await hashPassword(adminPassword || generateSecurePassword(8));
+        const hashedPassword = await hashPassword(adminPassword || generateTempPassword(12));
 
         // Transaction to create branch and its admin
         return prisma.$transaction(async (tx) => {
