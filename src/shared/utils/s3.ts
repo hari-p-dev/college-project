@@ -7,6 +7,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { Buffer } from 'buffer';
+import logger from './logger';
 
 const s3 = new S3Client({
   region: process.env.AWS_REGION!,
@@ -55,16 +56,22 @@ export async function convertPptxToSlides(fileKey: string): Promise<string[]> {
   const inputExt = isPdf ? 'pdf' : 'pptx';
   const inputPath = path.join(tmpDir, `input.${inputExt}`);
 
+  logger.info(`[PPT] start — fileKey: ${fileKey}, tmpDir: ${tmpDir}`);
+
   try {
     // 1. Download from S3
-    // eslint-disable-next-line no-console
-    console.log(`[PPT] downloading ${fileKey} from S3...`);
+    logger.info(`[PPT] downloading ${fileKey} from S3...`);
     const obj = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: fileKey }));
     const chunks: Uint8Array[] = [];
     for await (const chunk of obj.Body as AsyncIterable<Uint8Array>) chunks.push(chunk);
     fs.writeFileSync(inputPath, Buffer.concat(chunks));
+    logger.info(`[PPT] downloaded — size: ${fs.statSync(inputPath).size} bytes`);
     
     return await convertFileToSlides(inputPath, fileKey);
+  } catch (err: unknown) {
+    const error = err as any;
+    logger.error(`[PPT] ERROR during download/conversion:`, error?.message || error);
+    return [];
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -76,8 +83,7 @@ export async function convertFileToSlides(inputPath: string, originalKey: string
   const outDir = path.join(tmpDir, 'out');
   if (!fs.existsSync(outDir)) fs.mkdirSync(outDir);
   
-  // eslint-disable-next-line no-console
-  console.log(`[PPT] conversion start — inputPath: ${inputPath}, isPdf: ${isPdf}`);
+  logger.info(`[PPT] conversion start — inputPath: ${inputPath}, isPdf: ${isPdf}`);
 
   try {
     // 0. Dependency Checks (Non-fatal, just log and return empty)
@@ -96,8 +102,7 @@ export async function convertFileToSlides(inputPath: string, originalKey: string
     try {
       execSync('pdftoppm -v', { stdio: 'ignore' });
     } catch {
-      // eslint-disable-next-line no-console
-    console.warn('[PPT] WARN: Poppler (pdftoppm) not found. Slide conversion will be skipped.');
+      logger.warn('[PPT] WARN: Poppler (pdftoppm) not found. Slide conversion will be skipped.');
       hasPdftoppm = false;
     }
 
@@ -106,16 +111,14 @@ export async function convertFileToSlides(inputPath: string, originalKey: string
        try {
          execSync(`"${libreoffice}" --version`, { stdio: 'ignore' });
        } catch {
-         // eslint-disable-next-line no-console
-    console.warn('[PPT] WARN: LibreOffice not found. PPT to PDF conversion will be skipped.');
+         logger.warn('[PPT] WARN: LibreOffice not found. PPT to PDF conversion will be skipped.');
          hasLibreoffice = false;
        }
     }
 
     // If we can't do the conversion, return empty slide array gracefully
     if (!hasPdftoppm || (!isPdf && !hasLibreoffice)) {
-      // eslint-disable-next-line no-console
-  console.warn('[PPT] Skipping conversion due to missing dependencies.');
+      logger.warn('[PPT] Skipping conversion due to missing dependencies.');
       return [];
     }
 
@@ -123,19 +126,18 @@ export async function convertFileToSlides(inputPath: string, originalKey: string
 
     // 2. Step 1: PPTX → PDF (Skip if already PDF)
     if (!isPdf) {
-      console.log(`[PPT] converting PPTX→PDF via: ${libreoffice}`);
+      logger.info(`[PPT] converting PPTX→PDF via: ${libreoffice}`);
       execSync(`"${libreoffice}" --headless --convert-to pdf --outdir "${outDir}" "${inputPath}"`, { timeout: 60000 });
       pdfPath = path.join(outDir, 'input.pdf');
       if (!fs.existsSync(pdfPath)) {
-        // eslint-disable-next-line no-console
-    console.warn('[PPT] LibreOffice failed to produce PDF output.');
+        logger.warn('[PPT] LibreOffice failed to produce PDF output.');
         return [];
       }
+      logger.info(`[PPT] PDF created — size: ${fs.statSync(pdfPath).size} bytes`);
     }
 
     // 3. Step 2: PDF → PNG per page via pdftoppm
-    // eslint-disable-next-line no-console
-  console.log(`[PPT] converting PDF→PNG via pdftoppm...`);
+    logger.info(`[PPT] converting PDF→PNG via pdftoppm...`);
     execSync(`pdftoppm -r 150 -png "${pdfPath}" "${path.join(outDir, 'slide')}"`, { timeout: 120000 });
 
     // 4. Upload each PNG to S3
@@ -148,10 +150,10 @@ export async function convertFileToSlides(inputPath: string, originalKey: string
       });
     
     if (pngs.length === 0) {
-      // eslint-disable-next-line no-console
-    console.warn('[PPT] No slides were generated from the document.');
+      logger.warn('[PPT] No slides were generated from the document.');
       return [];
     }
+    logger.info(`[PPT] PNG slides generated: ${pngs.length}`);
 
     const slideFolder = originalKey.replace(/\.[^.]+$/, '-slides');
     const slideKeys: string[] = [];
@@ -159,6 +161,7 @@ export async function convertFileToSlides(inputPath: string, originalKey: string
     // Delete old slides if any
     const existing = await s3.send(new ListObjectsV2Command({ Bucket: BUCKET, Prefix: slideFolder + '/' }));
     if (existing.Contents?.length) {
+      logger.info(`[PPT] deleting ${existing.Contents.length} old slides...`);
       await s3.send(new DeleteObjectsCommand({
         Bucket: BUCKET,
         Delete: { Objects: existing.Contents.map(o => ({ Key: o.Key! })) }
@@ -170,13 +173,14 @@ export async function convertFileToSlides(inputPath: string, originalKey: string
       const buf = fs.readFileSync(path.join(outDir, png));
       await s3.send(new PutObjectCommand({ Bucket: BUCKET, Key: key, Body: buf, ContentType: 'image/png' }));
       slideKeys.push(key);
+      logger.info(`[PPT] uploaded: ${key}`);
     }
 
+    logger.info(`[PPT] done — ${slideKeys.length} slides uploaded`);
     return slideKeys;
   } catch (err: unknown) {
     const error = err as any;
-    // eslint-disable-next-line no-console
-    console.error(`[PPT] ERROR during conversion:`, error?.message || error);
+    logger.error(`[PPT] ERROR during conversion:`, error?.message || error);
     // Even on error, we return empty slides so the main upload success isn't blocked
     return [];
   }
