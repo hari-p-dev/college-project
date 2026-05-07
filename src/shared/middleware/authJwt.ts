@@ -42,6 +42,7 @@ export function requireRole(...roles: string[]) {
       res.status(401).json({ success: false, message: ERROR_MESSAGES.AUTH_REQUIRED });
       return;
     }
+    console.log(`[Auth Debug] URL: ${req.originalUrl}, User Role: ${req.user.role}, Allowed Roles: ${roles.join(', ')}`);
     if (!roles.includes(req.user.role)) {
       res.status(403).json({ success: false, message: ERROR_MESSAGES.INSUFFICIENT_PERMISSIONS });
       return;

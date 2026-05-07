@@ -110,9 +110,16 @@ export class CoursesController {
         let createdBy = undefined;
         let isActive = true;
 
-        // Security: Force branch admin's own branch
-        if (user && user.role === 'BRANCH_ADMIN' && user.branchId) {
-            branchId = user.branchId;
+        // Security: Branch Admins see all in their branch if branchId is specified (Admin Console)
+        // Otherwise, they only see their own created courses (Courses section)
+        if (user && user.role === 'BRANCH_ADMIN') {
+            if (req.query.branchId) {
+                // Admin Console view - Force their own branch
+                branchId = user.branchId;
+            } else {
+                // Personal Courses view - Restrict to their own creations
+                createdBy = user.userId;
+            }
         }
 
         // Security: Instructors ONLY see their own courses
@@ -120,8 +127,9 @@ export class CoursesController {
             createdBy = user.userId;
             // Instructors should see their own courses even if they are PENDING or REJECTED
             // unless they are specifically looking at public APPROVED courses.
+            // However, we should STILL only show active (non-deleted) courses.
             if (status === 'ALL') {
-                isActive = undefined as any;
+                isActive = true;
             }
         }
 
@@ -297,6 +305,14 @@ export class CoursesController {
                     ] : []
                 }
             ].filter((c: any) => c.lessons.length > 0);
+        }
+
+        // Security/Business Logic: If an Instructor or Branch Admin updates a course, 
+        // reset status to PENDING and clear rejection remarks for a fresh review.
+        const user = (req as any).user;
+        if (user.role === 'INSTRUCTOR' || user.role === 'BRANCH_ADMIN') {
+            updateData.status = 'PENDING';
+            updateData.rejectionRemarks = null;
         }
 
         const course = await service.update(id, tenantId, updateData);

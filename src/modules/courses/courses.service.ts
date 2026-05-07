@@ -1,6 +1,6 @@
 import { CoursesRepository, CreateCourseData } from './courses.repository';
 import prisma from '../../db/prisma';
-import { sendCourseStatusEmail } from '../../shared/utils/mailer';
+import { sendCourseStatusEmail, sendBranchAdminCourseApprovalEmail, sendBranchAdminCourseRejectionEmail } from '../../shared/utils/mailer';
 
 const repo = new CoursesRepository();
 
@@ -33,7 +33,7 @@ export class CoursesService {
     async approveStatus(id: string, tenantId: string | null, status: 'APPROVED' | 'REJECTED', remarks?: string, branchId?: string | null) {
         const course = await prisma.course.findUnique({
             where: { id },
-            include: { creator: true }
+            include: { creator: true, branch: true }
         });
 
         if (!course) {
@@ -53,13 +53,86 @@ export class CoursesService {
         const result = await repo.update(id, { 
             status: status as any, 
             rejectionRemarks: remarks,
-            isActive: status === 'APPROVED' 
+            isActive: true // Keep active even if rejected so instructor can see/edit
         } as any);
 
-        // Notify instructor
-        if (course.creator && course.creator.email) {
-            sendCourseStatusEmail(course.creator.email, course.creator.firstName, course.name, status, remarks)
-                .catch(err => console.error('Failed to send course status email:', err));
+        // Notify relevant parties
+        if (status === 'APPROVED') {
+            const creator = course.creator;
+            const branch = course.branch;
+
+            if (creator && creator.role === 'INSTRUCTOR') {
+                // 1. Notify Instructor
+                if (creator.email) {
+                    sendCourseStatusEmail(creator.email, creator.firstName, course.name, 'APPROVED', remarks)
+                        .catch(err => console.error('Failed to send instructor approval email:', err));
+                }
+
+                // 2. Notify Branch Admin (via Branch Email or Branch Admin Users)
+                const instructorName = `${creator.firstName} ${creator.lastName || ''}`.trim();
+                if (branch?.email) {
+                    sendBranchAdminCourseApprovalEmail(branch.email, 'Branch Admin', instructorName, course.name)
+                        .catch(err => console.error('Failed to send branch email:', err));
+                } else if (branch?.id) {
+                    // Fallback: Find all users with BRANCH_ADMIN role in this branch
+                    prisma.user.findMany({
+                        where: { branchId: branch.id, role: 'BRANCH_ADMIN' },
+                        select: { email: true, firstName: true }
+                    }).then(admins => {
+                        admins.forEach(admin => {
+                            sendBranchAdminCourseApprovalEmail(admin.email, admin.firstName, instructorName, course.name)
+                                .catch(err => console.error('Failed to send branch admin email:', err));
+                        });
+                    });
+                }
+            } else if (creator && creator.role === 'BRANCH_ADMIN') {
+                // Notify only the Branch Admin (creator)
+                if (creator.email) {
+                    sendCourseStatusEmail(creator.email, creator.firstName, course.name, 'APPROVED', remarks)
+                        .catch(err => console.error('Failed to send branch admin approval email:', err));
+                }
+            } else {
+                // Default: Notify creator
+                if (creator?.email) {
+                    sendCourseStatusEmail(creator.email, creator.firstName, course.name, 'APPROVED', remarks)
+                        .catch(err => console.error('Failed to send creator approval email:', err));
+                }
+            }
+        } else if (status === 'REJECTED') {
+            const creator = course.creator;
+            const branch = course.branch;
+
+            if (creator && creator.role === 'INSTRUCTOR') {
+                // 1. Notify Instructor
+                if (creator.email) {
+                    sendCourseStatusEmail(creator.email, creator.firstName, course.name, 'REJECTED', remarks)
+                        .catch(err => console.error('Failed to send instructor rejection email:', err));
+                }
+
+                // 2. Notify Branch Admin
+                const instructorName = `${creator.firstName} ${creator.lastName || ''}`.trim();
+                if (branch?.email) {
+                    sendBranchAdminCourseRejectionEmail(branch.email, 'Branch Admin', instructorName, course.name, remarks)
+                        .catch(err => console.error('Failed to send branch rejection email:', err));
+                } else if (branch?.id) {
+                    // Fallback: Find all users with BRANCH_ADMIN role in this branch
+                    prisma.user.findMany({
+                        where: { branchId: branch.id, role: 'BRANCH_ADMIN' },
+                        select: { email: true, firstName: true }
+                    }).then(admins => {
+                        admins.forEach(admin => {
+                            sendBranchAdminCourseRejectionEmail(admin.email, admin.firstName, instructorName, course.name, remarks)
+                                .catch(err => console.error('Failed to send branch admin rejection email:', err));
+                        });
+                    });
+                }
+            } else {
+                // For Branch Admin or other roles, only notify the creator
+                if (creator && creator.email) {
+                    sendCourseStatusEmail(creator.email, creator.firstName, course.name, 'REJECTED', remarks)
+                        .catch(err => console.error('Failed to send rejection email:', err));
+                }
+            }
         }
 
         return result;

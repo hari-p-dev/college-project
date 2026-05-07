@@ -385,9 +385,69 @@ export async function sendLoginOtpEmail(toEmail: string, otp: string, name: stri
 }
 
 /**
+ * Sends a notification to the branch admin when an instructor's course is approved
+ */
+export async function sendBranchAdminCourseApprovalEmail(
+  toEmail: string,
+  adminName: string,
+  instructorName: string,
+  courseName: string
+) {
+  const mailOptions = {
+    from: `"Learn2Drive Academy" <${env.SMTP_USER}>`,
+    to: toEmail,
+    subject: `Course Approved in Your Branch: ${courseName}`,
+    html: `
+      <div style="font-family: sans-serif; padding: 20px;">
+        <h2>Branch Course Update</h2>
+        <p>Hello ${adminName},</p>
+        <p>This is to inform you that <strong>${instructorName}</strong> and their course <strong>${courseName}</strong> has been approved of your branch instructor.</p>
+        <p>The course is now live for student enrollment in your branch.</p>
+        <p>Best regards,<br/>Learn2Drive Team</p>
+      </div>
+    `,
+  };
+  await transporter.sendMail(mailOptions);
+}
+
+/**
+ * Sends a notification to the branch admin when an instructor's course is rejected
+ */
+export async function sendBranchAdminCourseRejectionEmail(
+  toEmail: string,
+  adminName: string,
+  instructorName: string,
+  courseName: string,
+  remarks?: string
+) {
+  const mailOptions = {
+    from: `"Learn2Drive Academy" <${env.SMTP_USER}>`,
+    to: toEmail,
+    subject: `Course Rejected in Your Branch: ${courseName}`,
+    html: `
+      <div style="font-family: sans-serif; padding: 20px;">
+        <h2>Branch Course Update</h2>
+        <p>Hello ${adminName},</p>
+        <p>This is to inform you that the course <strong>${courseName}</strong> submitted by <strong>${instructorName}</strong> has been <strong>rejected</strong>.</p>
+        ${remarks ? `<p><strong>Reason for rejection:</strong> ${remarks}</p>` : ''}
+        <p>The instructor has been notified to address the feedback and resubmit.</p>
+        <p>Best regards,<br/>Learn2Drive Team</p>
+      </div>
+    `,
+  };
+  await transporter.sendMail(mailOptions);
+}
+
+/**
  * Sends course approval/rejection email
  */
-export async function sendCourseStatusEmail(toEmail: string, instructorName: string, courseName: string, status: 'APPROVED' | 'REJECTED', remarks?: string) {
+export async function sendCourseStatusEmail(
+  toEmail: string,
+  instructorName: string,
+  courseName: string,
+  status: 'APPROVED' | 'REJECTED',
+  remarks?: string
+) {
   const isApproved = status === 'APPROVED';
   const mailOptions = {
     from: `"Learn2Drive Academy" <${env.SMTP_USER}>`,
