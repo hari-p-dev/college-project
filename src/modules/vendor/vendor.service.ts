@@ -5,6 +5,14 @@ import { VendorRepository } from './vendor.repository';
 import { sendAdminNotification, sendVendorWelcomeEmail } from '../../shared/utils/mailer';
 import prisma from '../../db/prisma';
 import stripe from '../../shared/stripe/stripe.client';
+import logger from '../../shared/utils/logger';
+
+interface BranchInput {
+  id?: string;
+  branchName: string;
+  managerName?: string;
+  address: string;
+}
 
 const repo = new VendorRepository();
 
@@ -14,7 +22,7 @@ export class VendorService {
     description?: string; operatingHours?: string;
     vendorUserName: string; vendorUserEmail: string; vendorUserPhone?: string; password: string;
     websiteUrl?: string; facebookUrl?: string; instagramUrl?: string; whatsappNumber?: string;
-    branches?: { branchName: string; managerName?: string; address: string }[];
+    branches?: BranchInput[];
   }) {
     const {
       vendorName, vendorEmail, vendorPhone, vendorAddress,
@@ -30,7 +38,7 @@ export class VendorService {
     const lastName = rest.join(' ') || firstName;
     const hashedPassword = await hashPassword(password);
 
-    const vendorData: any = {
+    const vendorData: Record<string, unknown> & { branches?: unknown } = {
       name: vendorName, email: vendorEmail, phone: vendorPhone, street: vendorAddress,
       city: '', state: '', zip: '', employees: 1, status: TenantStatus.PENDING,
       description, operatingHours, websiteUrl, facebookUrl, instagramUrl, whatsappNumber
@@ -54,10 +62,10 @@ export class VendorService {
       email: vendorUserEmail,
       phone: vendorUserPhone,
       vendorName: vendorName
-    }).catch(err => console.error('Failed to send admin notification for vendor:', err));
+    }).catch(err => logger.error(`Failed to send admin notification for vendor: ${err.message}`));
 
     // Notify Vendor Admin
-    sendVendorWelcomeEmail(vendorUserEmail, vendorUserName, vendorName).catch(err => console.error('Failed to send vendor welcome email:', err));
+    sendVendorWelcomeEmail(vendorUserEmail, vendorUserName, vendorName).catch(err => logger.error(`Failed to send vendor welcome email: ${err.message}`));
 
     return result;
   }
@@ -125,7 +133,22 @@ export class VendorService {
     return repo.findInstructorsByTenant(tenantId, branchId);
   }
 
-  async updateProfile(userId: string, data: any) {
+  async updateProfile(userId: string, data: {
+    firstName?: string;
+    lastName?: string;
+    phone?: string;
+    tenant?: {
+      name?: string;
+      street?: string;
+      description?: string;
+      operatingHours?: string;
+      websiteUrl?: string;
+      facebookUrl?: string;
+      instagramUrl?: string;
+      whatsappNumber?: string;
+      branches?: BranchInput[];
+    };
+  }) {
     const user = await repo.findUserById(userId);
     if (!user) throw Object.assign(new Error(ERROR_MESSAGES.VENDOR_USER_NOT_FOUND), { status: 404 });
 
@@ -147,7 +170,7 @@ export class VendorService {
           branches
         } = tenant;
 
-        const tenantUpdateData: any = {
+        const tenantUpdateData: Record<string, unknown> = {
           name, street, description, operatingHours,
           websiteUrl, facebookUrl, instagramUrl, whatsappNumber
         };
@@ -168,9 +191,9 @@ export class VendorService {
             ...tenantUpdateData,
             branches: branches ? {
               deleteMany: {
-                id: { notIn: branches.filter((b: any) => b.id).map((b: any) => b.id) }
+                id: { notIn: branches.filter((b: BranchInput) => b.id).map((b: BranchInput) => b.id as string) }
               },
-              update: branches.filter((b: any) => b.id).map((b: any) => ({
+              update: branches.filter((b: BranchInput) => b.id).map((b: BranchInput) => ({
                 where: { id: b.id },
                 data: {
                   branchName: b.branchName,
@@ -178,7 +201,7 @@ export class VendorService {
                   address: b.address,
                 }
               })),
-              create: branches.filter((b: any) => !b.id).map((b: any) => ({
+              create: branches.filter((b: BranchInput) => !b.id).map((b: BranchInput) => ({
                 branchName: b.branchName,
                 managerName: b.managerName,
                 address: b.address,
