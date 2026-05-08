@@ -1,13 +1,29 @@
 import { Router, Request, Response } from 'express';
+import multer from 'multer';
+import path from 'path';
+import fs from 'fs';
+import { v4 as uuidv4 } from 'uuid';
 import { authJwt, requireRole } from '../../shared/middleware/authJwt';
-import { ROLES } from '../../shared/constants';
-import { getPresignedUploadUrl, getPresignedStreamUrl, convertPptxToSlides } from '../../shared/utils/s3';
+import { ROLES } from '../../shared/constants/index';
+import { getPresignedUploadUrl, getPresignedStreamUrl, convertPptxToSlides, uploadToS3, convertFileToSlides } from '../../shared/utils/s3';
 import { asyncHandler, success } from '../../shared/utils/response';
 import { z } from 'zod';
 import { validate } from '../../shared/middleware/validate';
 
 const router = Router();
-console.log('[UPLOAD ROUTES] module loaded');
+
+// Multer setup
+const storage = multer.diskStorage({
+  destination: (_req, _file, cb) => {
+    const uploadDir = path.join(process.cwd(), 'uploads', 'tmp');
+    if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
+    cb(null, uploadDir);
+  },
+  filename: (_req, file, cb) => {
+    cb(null, `${uuidv4()}${path.extname(file.originalname)}`);
+  }
+});
+const upload = multer({ storage });
 
 const presignSchema = z.object({
   filename: z.string().min(1),
@@ -15,11 +31,39 @@ const presignSchema = z.object({
   folder: z.string().optional(),
 });
 
-// Vendor requests a pre-signed URL to upload directly to S3
+// Direct PPT Upload & Convert via Multer
+router.post(
+  '/ppt',
+  authJwt,
+  requireRole(ROLES.VENDOR, ROLES.SUPER_ADMIN, ROLES.BRANCH_ADMIN, ROLES.INSTRUCTOR),
+  upload.single('file'),
+  asyncHandler(async (req: Request, res: Response) => {
+    if (!req.file) return res.status(400).json({ success: false, message: 'No file uploaded' });
+    
+    const localPath = req.file.path;
+    const originalName = req.file.originalname;
+    const fileKey = `courses/${req.file.filename}`;
+    
+    try {
+      // 1. Upload original to S3
+      await uploadToS3(localPath, fileKey, req.file.mimetype);
+      
+      // 2. Convert to slides
+      const slideKeys = await convertFileToSlides(localPath, fileKey);
+      
+      res.json(success({ fileKey, originalName, slideKeys }, 'PPT uploaded and processed'));
+    } finally {
+      // Clean up local file
+      if (fs.existsSync(localPath)) fs.unlinkSync(localPath);
+    }
+  })
+);
+
+// Vendor/Staff requests a pre-signed URL to upload directly to S3
 router.post(
   '/presign',
   authJwt,
-  requireRole(ROLES.VENDOR),
+  requireRole(ROLES.VENDOR, ROLES.SUPER_ADMIN, ROLES.BRANCH_ADMIN, ROLES.INSTRUCTOR),
   validate(presignSchema),
   asyncHandler(async (req: Request, res: Response) => {
     const { filename, mimetype, folder } = req.body;
@@ -32,10 +76,8 @@ router.post(
 router.get(
   '/stream/:fileKey',
   asyncHandler(async (req: Request, res: Response) => {
-    console.log('[STREAM] hit, fileKey:', req.params.fileKey, 'auth header:', req.headers.authorization ? 'present' : 'absent');
     const fileKey = decodeURIComponent(req.params.fileKey as string);
     const url = await getPresignedStreamUrl(fileKey);
-    console.log('[STREAM] success, url length:', url?.length);
     res.json(success({ url }, 'Stream URL generated'));
   })
 );
@@ -44,7 +86,7 @@ router.get(
 router.post(
   '/ppt-convert',
   authJwt,
-  requireRole(ROLES.VENDOR),
+  requireRole(ROLES.VENDOR, ROLES.SUPER_ADMIN, ROLES.BRANCH_ADMIN, ROLES.INSTRUCTOR),
   asyncHandler(async (req: Request, res: Response) => {
     const { fileKey } = req.body;
     if (!fileKey) return res.status(400).json({ success: false, message: 'fileKey required' });

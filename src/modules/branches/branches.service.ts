@@ -1,0 +1,116 @@
+import { BranchesRepository } from './branches.repository';
+import { UserStatus, TenantStatus } from '@prisma/client';
+import prisma from '../../db/prisma';
+import { hashPassword, generateTempPassword } from '../../shared/utils/crypto';
+import { ROLES } from '../../shared/constants/index';
+
+const repo = new BranchesRepository();
+
+export class BranchesService {
+    async create(data: { 
+        tenantId: string, 
+        branchName: string, 
+        managerName?: string, 
+        address: string,
+        phone?: string,
+        email?: string,
+        adminEmail: string,
+        adminPassword?: string 
+    }) {
+        const { adminEmail, adminPassword, tenantId, ...branchData } = data;
+
+        // Check if admin email already exists
+        const existingUser = await prisma.user.findUnique({ where: { email: adminEmail } });
+        if (existingUser) {
+            throw Object.assign(new Error('Email already in use by another admin or user'), { status: 400 }) as any;
+        }
+
+        // Hash password (generate random one if not provided)
+        const hashedPassword = await hashPassword(adminPassword || generateTempPassword(12));
+
+        // Transaction to create branch and its admin
+        return prisma.$transaction(async (tx) => {
+            const branch = await tx.branch.create({
+                data: {
+                    ...branchData,
+                    tenant: { connect: { id: tenantId } },
+                    status: TenantStatus.PENDING
+                }
+            });
+
+            await tx.user.create({
+                data: {
+                    email: adminEmail,
+                    password: hashedPassword,
+                    role: ROLES.BRANCH_ADMIN,
+                    firstName: branchData.managerName || branchData.branchName,
+                    lastName: 'Admin',
+                    tenant: { connect: { id: tenantId } },
+                    branch: { connect: { id: branch.id } },
+                    status: UserStatus.PENDING,
+                    isVerified: false
+                }
+            });
+
+            return branch;
+        }, { timeout: 30000 });
+    }
+
+    async getAll(tenantId: string) {
+        return repo.findAll({ tenantId });
+    }
+
+    async getById(id: string, tenantId: string) {
+        const branch = await repo.findById(id);
+        if (!branch || branch.tenantId !== tenantId) {
+            throw Object.assign(new Error('Branch not found'), { status: 404 }) as any;
+        }
+        return branch;
+    }
+
+    async update(id: string, tenantId: string, data: any) {
+        const { adminEmail, ...branchData } = data;
+        await this.getById(id, tenantId);
+
+        return prisma.$transaction(async (tx) => {
+            // 1. Update branch details
+            const branch = await tx.branch.update({
+                where: { id },
+                data: branchData
+            });
+
+            // 2. If adminEmail is provided, update the BRANCH_ADMIN user
+            if (adminEmail) {
+                // Find current branch admin
+                const currentAdmin = await tx.user.findFirst({
+                    where: {
+                        branchId: id,
+                        role: ROLES.BRANCH_ADMIN
+                    }
+                });
+
+                if (currentAdmin) {
+                    // If email is different, check availability
+                    if (currentAdmin.email !== adminEmail) {
+                        const existing = await tx.user.findUnique({ where: { email: adminEmail } });
+                        if (existing) {
+                            throw Object.assign(new Error('New admin email is already in use'), { status: 400 }) as any;
+                        }
+                    }
+
+                    await tx.user.update({
+                        where: { id: currentAdmin.id },
+                        data: { email: adminEmail }
+                    });
+                }
+            }
+
+            return branch;
+        });
+    }
+
+    async delete(id: string, tenantId: string) {
+        await this.getById(id, tenantId);
+        return repo.delete(id);
+    }
+}

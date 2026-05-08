@@ -3,6 +3,8 @@ export interface TokenPayload {
   email: string;
   role: string;
   tenantId?: string;
+  branchId?: string;
+  departmentId?: string;
 }
 
 declare global {
@@ -10,6 +12,7 @@ declare global {
     interface Request {
       user?: TokenPayload;
       tenantId?: string;
+      departmentId?: string;
     }
   }
 }

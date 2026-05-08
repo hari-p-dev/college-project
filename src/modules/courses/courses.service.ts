@@ -1,27 +1,187 @@
+import { CourseStatus, EnrollmentStatus, UserRole } from '@prisma/client';
 import { CoursesRepository, CreateCourseData } from './courses.repository';
 import prisma from '../../db/prisma';
+import { sendCourseStatusEmail, sendBranchAdminCourseApprovalEmail, sendBranchAdminCourseRejectionEmail } from '../../shared/utils/mailer';
 
 const repo = new CoursesRepository();
 
 export class CoursesService {
     async create(data: CreateCourseData) {
-        // Business logic or validation can go here
+        if (!data.createdBy) {
+            throw Object.assign(new Error('Course creator (createdBy) is required'), { status: 400 });
+        }
+        // Business logic: If created by an INSTRUCTOR, status must be PENDING
+        // (This should be enforced by the controller passing the user context)
         return repo.create(data);
     }
 
-    async getAll(filters: { tenantId?: string; isActive?: boolean } = {}) {
-        return repo.findAll(filters);
+    async getAll(filters: { tenantId?: string; branchId?: string; isActive?: boolean; status?: CourseStatus | 'ALL'; eligibility?: import('@prisma/client').Eligibility; createdBy?: string } = {}) {
+        // If status is not provided and it's a student/guest view, default to APPROVED
+        const finalFilters = { ...filters };
+        if (finalFilters.status === 'ALL') {
+            delete finalFilters.status;
+        } else if (!finalFilters.status && finalFilters.isActive === true) {
+            finalFilters.status = CourseStatus.APPROVED;
+        }
+        
+        const courses = await repo.findAll(finalFilters as any);
+        
+        // Add enrollment counts
+        const counts = await prisma.enrollment.groupBy({
+            by: ['courseId'],
+            where: { courseId: { in: courses.map(c => c.id) }, status: { in: [EnrollmentStatus.ACTIVE, EnrollmentStatus.PENDING] } },
+            _count: true
+        });
+        const countMap = Object.fromEntries(counts.map(c => [c.courseId, c._count]));
+
+        return courses.map(c => ({
+            ...c,
+            enrollmentCount: countMap[c.id] || 0,
+            isFull: c.maxStudents ? (countMap[c.id] || 0) >= c.maxStudents : false
+        }));
     }
 
     async getVendorCourses(tenantId: string) {
-        return repo.findAll({ tenantId, isActive: true });
+        // Vendors should see all their courses regardless of approval status
+        const courses = await repo.findAll({ tenantId, isActive: true });
+        
+        const counts = await prisma.enrollment.groupBy({
+            by: ['courseId'],
+            where: { courseId: { in: courses.map(c => c.id) }, status: { in: [EnrollmentStatus.ACTIVE, EnrollmentStatus.PENDING] } },
+            _count: true
+        });
+        const countMap = Object.fromEntries(counts.map(c => [c.courseId, c._count]));
+
+        return courses.map(c => ({
+            ...c,
+            enrollmentCount: countMap[c.id] || 0,
+            isFull: c.maxStudents ? (countMap[c.id] || 0) >= c.maxStudents : false,
+            fillRate: c.maxStudents ? ((countMap[c.id] || 0) / c.maxStudents) * 100 : 0
+        }));
+    }
+
+    async approveStatus(id: string, tenantId: string | null, status: 'APPROVED' | 'REJECTED', remarks?: string, branchId?: string | null) {
+        const course = await prisma.course.findUnique({
+            where: { id },
+            include: { creator: true, branch: true }
+        });
+
+        if (!course) {
+            throw Object.assign(new Error('Course not found'), { status: 404 });
+        }
+
+        // Only enforce tenantId check if the reviewer is NOT a Super Admin (tenantId is provided)
+        if (tenantId !== null && course.tenantId !== tenantId) {
+            throw Object.assign(new Error('Forbidden: Not authorized to review this course'), { status: 403 });
+        }
+
+        // If Branch Admin, ensure course belongs to their branch
+        if (branchId && course.branchId !== branchId) {
+            throw Object.assign(new Error('Forbidden: Not authorized to review courses outside your branch'), { status: 403 });
+        }
+
+        const result = await repo.update(id, { 
+            status, 
+            rejectionRemarks: remarks,
+            isActive: true // Keep active even if rejected so instructor can see/edit
+        });
+
+        // Notify relevant parties
+        if (status === CourseStatus.APPROVED) {
+            const creator = course.creator;
+            const branch = course.branch;
+
+            if (creator && creator.role === UserRole.INSTRUCTOR) {
+                // 1. Notify Instructor
+                if (creator.email) {
+                    sendCourseStatusEmail(creator.email, creator.firstName, course.name, 'APPROVED', remarks)
+                        .catch(err => console.error('Failed to send instructor approval email:', err));
+                }
+
+                // 2. Notify Branch Admin (via Branch Email or Branch Admin Users)
+                const instructorName = `${creator.firstName} ${creator.lastName || ''}`.trim();
+                if (branch?.email) {
+                    sendBranchAdminCourseApprovalEmail(branch.email, 'Branch Admin', instructorName, course.name)
+                        .catch(err => console.error('Failed to send branch email:', err));
+                } else if (branch?.id) {
+                    // Fallback: Find all users with BRANCH_ADMIN role in this branch
+                    prisma.user.findMany({
+                        where: { branchId: branch.id, role: UserRole.BRANCH_ADMIN },
+                        select: { email: true, firstName: true }
+                    }).then(admins => {
+                        admins.forEach(admin => {
+                            sendBranchAdminCourseApprovalEmail(admin.email, admin.firstName, instructorName, course.name)
+                                .catch(err => console.error('Failed to send branch admin email:', err));
+                        });
+                    });
+                }
+            } else if (creator && creator.role === UserRole.BRANCH_ADMIN) {
+                // Notify only the Branch Admin (creator)
+                if (creator.email) {
+                    sendCourseStatusEmail(creator.email, creator.firstName, course.name, 'APPROVED', remarks)
+                        .catch(err => console.error('Failed to send branch admin approval email:', err));
+                }
+            } else {
+                // Default: Notify creator
+                if (creator?.email) {
+                    sendCourseStatusEmail(creator.email, creator.firstName, course.name, 'APPROVED', remarks)
+                        .catch(err => console.error('Failed to send creator approval email:', err));
+                }
+            }
+        } else if (status === CourseStatus.REJECTED) {
+            const creator = course.creator;
+            const branch = course.branch;
+
+            if (creator && creator.role === UserRole.INSTRUCTOR) {
+                // 1. Notify Instructor
+                if (creator.email) {
+                    sendCourseStatusEmail(creator.email, creator.firstName, course.name, 'REJECTED', remarks)
+                        .catch(err => console.error('Failed to send instructor rejection email:', err));
+                }
+
+                // 2. Notify Branch Admin
+                const instructorName = `${creator.firstName} ${creator.lastName || ''}`.trim();
+                if (branch?.email) {
+                    sendBranchAdminCourseRejectionEmail(branch.email, 'Branch Admin', instructorName, course.name, remarks)
+                        .catch(err => console.error('Failed to send branch rejection email:', err));
+                } else if (branch?.id) {
+                    // Fallback: Find all users with BRANCH_ADMIN role in this branch
+                    prisma.user.findMany({
+                        where: { branchId: branch.id, role: UserRole.BRANCH_ADMIN },
+                        select: { email: true, firstName: true }
+                    }).then(admins => {
+                        admins.forEach(admin => {
+                            sendBranchAdminCourseRejectionEmail(admin.email, admin.firstName, instructorName, course.name, remarks)
+                                .catch(err => console.error('Failed to send branch admin rejection email:', err));
+                        });
+                    });
+                }
+            } else {
+                // For Branch Admin or other roles, only notify the creator
+                if (creator && creator.email) {
+                    sendCourseStatusEmail(creator.email, creator.firstName, course.name, 'REJECTED', remarks)
+                        .catch(err => console.error('Failed to send rejection email:', err));
+                }
+            }
+        }
+
+        return result;
     }
 
     async getById(id: string) {
-        return repo.findById(id);
+        const course = await repo.findById(id);
+        const enrollmentCount = await prisma.enrollment.count({
+            where: { courseId: id, status: { in: [EnrollmentStatus.ACTIVE, EnrollmentStatus.PENDING] } }
+        });
+        return {
+            ...course,
+            enrollmentCount,
+            isFull: course.maxStudents ? enrollmentCount >= course.maxStudents : false,
+            fillRate: course.maxStudents ? (enrollmentCount / course.maxStudents) * 100 : 0
+        };
     }
 
-    async update(id: string, tenantId: string, data: Partial<CreateCourseData>) {
+    async update(id: string, tenantId: string, data: any) {
         const existing = await repo.findById(id);
         if (!existing) throw Object.assign(new Error('Course not found'), { status: 404 });
         
@@ -29,7 +189,7 @@ export class CoursesService {
         if (tenantId && existing.tenantId !== tenantId) {
             throw Object.assign(new Error('Forbidden: Not authorized to update this course'), { status: 403 });
         }
-        return repo.update(id, data as Omit<CreateCourseData, 'tenantId'>);
+        return repo.update(id, data);
     }
 
     async delete(id: string, tenantId: string) {

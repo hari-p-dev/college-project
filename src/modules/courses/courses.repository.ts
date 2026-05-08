@@ -1,4 +1,4 @@
-import { LessonType } from '@prisma/client';
+import { LessonType, Prisma, CourseStatus, Eligibility } from '@prisma/client';
 import prisma from '../../db/prisma';
 
 export interface CreateCourseData {
@@ -13,6 +13,17 @@ export interface CreateCourseData {
     categoryLabel: string;
     thumbnail?: string;
     schedule?: string;
+    branchId?: string;
+    departmentId?: string;
+    createdBy?: string;
+    eligibility?: Eligibility;
+    status?: CourseStatus;
+    isActive?: boolean;
+    rejectionRemarks?: string;
+    durationDays?: number;
+    minAge?: number;
+    maxStudents?: number;
+    trainingMode?: import('@prisma/client').TrainingMode;
     chapters: {
         title: string;
         order: number;
@@ -40,6 +51,8 @@ export class CoursesRepository {
             const course = await tx.course.create({
                 data: {
                     tenantId: data.tenantId,
+                    branchId: data.branchId,
+                    departmentId: data.departmentId,
                     name: data.name,
                     content: data.content,
                     fee: data.fee,
@@ -50,6 +63,13 @@ export class CoursesRepository {
                     categoryLabel: data.categoryLabel,
                     thumbnail: data.thumbnail,
                     schedule: data.schedule,
+                    status: data.status,
+                    eligibility: data.eligibility,
+                    durationDays: data.durationDays,
+                    minAge: data.minAge,
+                    maxStudents: data.maxStudents,
+                    trainingMode: data.trainingMode,
+                    createdBy: data.createdBy,
                     chapters: {
                         create: data.chapters.map((chapter) => ({
                             title: chapter.title,
@@ -69,15 +89,15 @@ export class CoursesRepository {
                                                     question: q.question,
                                                     options: q.options,
                                                     correctAnswer: q.correctAnswer,
-                                                })),
-                                            },
-                                        }
-                                    } : undefined,
+                                                        })),
+                                                    },
+                                                }
+                                            } : undefined,
+                                        })),
+                                    },
                                 })),
                             },
-                        })),
-                    },
-                },
+                } as any,
                 include: {
                     chapters: {
                         include: {
@@ -98,13 +118,17 @@ export class CoursesRepository {
         }, { timeout: 30000 });
     }
 
-    async findAll(filters: { tenantId?: string; isActive?: boolean } = {}) {
-        const where: import('@prisma/client').Prisma.CourseWhereInput = {};
+    async findAll(filters: { 
+        tenantId?: string; 
+        branchId?: string; 
+        isActive?: boolean; 
+        status?: CourseStatus;
+        eligibility?: Eligibility;
+        createdBy?: string;
+    } = {}) {
+        const where: Prisma.CourseWhereInput = {};
         
         // Strict tenant filtering:
-        // 1. If tenantId is explicitly provided (guid), use it.
-        // 2. If it's an empty string or null, block results (prevents bypass).
-        // 3. If it's undefined, we skip the filter (public browse).
         if (filters.tenantId !== undefined) {
             where.tenantId = filters.tenantId || 'BLOCK_ALL_TENANTS';
         }
@@ -113,12 +137,34 @@ export class CoursesRepository {
             where.isActive = filters.isActive;
         }
 
+        if (filters.branchId) {
+            where.branchId = filters.branchId;
+        }
+
+        if (filters.status) {
+            where.status = filters.status;
+        }
+
+        if (filters.eligibility) {
+            where.eligibility = filters.eligibility;
+        }
+
+        if (filters.createdBy) {
+            where.createdBy = filters.createdBy;
+        }
+
         const courses = await prisma.course.findMany({
             where,
             include: {
                 tenant: {
                     select: {
                         name: true,
+                    }
+                },
+                creator: {
+                    select: {
+                        firstName: true,
+                        lastName: true
                     }
                 }
             },
@@ -129,49 +175,63 @@ export class CoursesRepository {
         return courses;
     }
 
-    async update(id: string, data: Omit<CreateCourseData, 'tenantId'>) {
+    async update(id: string, data: any) {
         return prisma.$transaction(async (tx) => {
-            if (data.chapters) await tx.chapter.deleteMany({ where: { courseId: id } });
+            const { chapters, ...rest } = data;
+
+            // 1. Delete all existing chapters (and their lessons/mcqs/questions via cascade)
+            if (chapters) {
+                await tx.chapter.deleteMany({ where: { courseId: id } });
+            }
+
+            // 2. Perform the update
             return tx.course.update({
                 where: { id },
                 data: {
-                    name: data.name,
-                    content: data.content,
-                    fee: data.fee,
-                    duration: data.duration,
-                    category: data.category,
-                    subcategory: data.subcategory,
-                    categoryGroup: data.categoryGroup,
-                    categoryLabel: data.categoryLabel,
-                    thumbnail: data.thumbnail,
-                    schedule: data.schedule,
-                    ...(data.chapters && {
-                        chapters: {
-                            create: data.chapters.map((chapter) => ({
-                                title: chapter.title,
-                                order: chapter.order,
-                                lessons: {
-                                    create: chapter.lessons.map((lesson) => ({
-                                        title: lesson.title,
-                                        content: lesson.content,
-                                        type: lesson.type,
-                                        contentUrl: lesson.contentUrl,
-                                        order: lesson.order,
-                                        ...(lesson.mcq && {
-                                            mcq: {
-                                                create: {
-                                                    title: lesson.mcq.title,
-                                                    questions: { create: lesson.mcq.questions },
-                                                },
+                    ...rest,
+                    chapters: chapters ? {
+                        create: chapters.map((chapter: any) => ({
+                            title: chapter.title,
+                            order: chapter.order,
+                            lessons: {
+                                create: (chapter.lessons || []).map((lesson: any) => ({
+                                    title: lesson.title,
+                                    content: lesson.content,
+                                    type: lesson.type,
+                                    contentUrl: lesson.contentUrl,
+                                    order: lesson.order,
+                                    mcq: lesson.mcq ? {
+                                        create: {
+                                            title: lesson.mcq.title,
+                                            questions: {
+                                                create: (lesson.mcq.questions || []).map((q: any) => ({
+                                                    question: q.question,
+                                                    options: q.options,
+                                                    correctAnswer: q.correctAnswer,
+                                                })),
                                             },
-                                        }),
-                                    })),
-                                },
-                            })),
-                        },
-                    }),
+                                        }
+                                    } : undefined,
+                                })),
+                            },
+                        })),
+                    } : undefined,
                 },
-                include: { chapters: { include: { lessons: { include: { mcq: { include: { questions: true } } } } } } },
+                include: {
+                    chapters: {
+                        include: {
+                            lessons: {
+                                include: {
+                                    mcq: {
+                                        include: {
+                                            questions: true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             });
         }, { timeout: 30000 });
     }

@@ -5,8 +5,8 @@ import { env } from '../../shared/config/env';
 const repo = new SalesRepository();
 
 export class SalesService {
-    async getSalesData(tenantId: string) {
-        const enrollments = await repo.findEnrolledStudents(tenantId);
+    async getSalesData(tenantId: string, branchId?: string) {
+        const enrollments = await repo.findEnrolledStudents(tenantId, branchId);
         
         const salesData = enrollments.map((en: any) => {
             const payment = en.student.payments?.find((p: any) => 

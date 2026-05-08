@@ -3,9 +3,25 @@ export const BCRYPT_ROUNDS = 10;
 export const ROLES = {
   SUPER_ADMIN: 'SUPER_ADMIN',
   VENDOR: 'VENDOR',
+  BRANCH_ADMIN: 'BRANCH_ADMIN',
   INSTRUCTOR: 'INSTRUCTOR',
+  TEACHER: 'TEACHER',
+  PARENT: 'PARENT',
   STUDENT: 'STUDENT',
   GUEST_STUDENT: 'GUEST_STUDENT',
+} as const;
+
+export const COURSE_STATUS = {
+  PENDING: 'PENDING',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+} as const;
+
+export const ELIGIBILITY = {
+  STUDENT_ONLY: 'STUDENT_ONLY',
+  PARENT_ONLY: 'PARENT_ONLY',
+  TEACHER_ONLY: 'TEACHER_ONLY',
+  ALL: 'ALL',
 } as const;
 
 export const VENDOR_STATUS = {
@@ -14,6 +30,19 @@ export const VENDOR_STATUS = {
   INACTIVE: 'INACTIVE',
   REJECTED: 'REJECTED',
   SUSPENDED: 'SUSPENDED',
+} as const;
+
+export const USER_STATUS = {
+  PENDING: 'PENDING',
+  ACTIVE: 'ACTIVE',
+  INACTIVE: 'INACTIVE',
+  REJECTED: 'REJECTED',
+  SUSPENDED: 'SUSPENDED',
+} as const;
+
+export const DEPARTMENT_STATUS = {
+  ACTIVE: 'ACTIVE',
+  INACTIVE: 'INACTIVE',
 } as const;
 
 export const VENDOR_STATUS_ERRORS: Record<string, string> = {
@@ -25,7 +54,7 @@ export const VENDOR_STATUS_ERRORS: Record<string, string> = {
 export const ERROR_MESSAGES = {
   INVALID_CREDENTIALS: 'Invalid email or password. Please try again.',
   VENDOR_NOT_FOUND: 'Vendor not found',
-  VENDOR_EMAIL_EXISTS: 'Vendor email already registered',
+  VENDOR_EMAIL_EXISTS: 'Admin email already registered',
   VENDOR_USER_EMAIL_EXISTS: 'Vendor user email already registered',
   EMAIL_EXISTS: 'Email already registered',
   VENDOR_USER_NOT_FOUND: 'Vendor user not found',

@@ -7,15 +7,17 @@ const service = new CoursesService();
 
 export class CoursesController {
     createCourse = asyncHandler(async (req: Request, res: Response) => {
-        const { tenantId: userTenantId } = (req as any).user;
-        // For VENDOR/ADMIN, use their tenantId.
-        const tenantId = userTenantId;
+        const { tenantId, userId, role } = req.user!;
 
-        const { name, content, fee, duration, category, subcategory, schedule, materials, mcqs, thumbnailUrl, chapters: chaptersFromBody } = req.body;
+        const { 
+            name, content, fee, duration, category, subcategory, schedule, materials, 
+            mcqs, thumbnailUrl, chapters: chaptersFromBody, eligibility,
+            durationDays, minAge, maxStudents, trainingMode, departmentId
+        } = req.body;
 
         const { group, label } = CoursesService.getCategoryMetadata(category);
 
-        // Use pre-built chapters from the frontend if provided, otherwise build from materials/mcqs
+        // ... (builtChapters logic) ...
         const builtChapters = chaptersFromBody ?? [
             {
                 title: 'Course Content',
@@ -51,6 +53,8 @@ export class CoursesController {
 
         const courseData = {
             tenantId,
+            branchId: req.user!.branchId || null,
+            departmentId: departmentId || req.user!.departmentId || null,
             name,
             content,
             fee: parseFloat(fee),
@@ -62,33 +66,85 @@ export class CoursesController {
             categoryLabel: label,
             thumbnail: thumbnailUrl,
             chapters: builtChapters,
+            eligibility: eligibility || 'ALL',
+            durationDays: durationDays ? parseInt(durationDays) : null,
+            minAge: minAge ? parseInt(minAge) : null,
+            maxStudents: maxStudents ? parseInt(maxStudents) : null,
+            trainingMode: trainingMode || 'ONLINE',
+            createdBy: userId,
+            status: (role === 'INSTRUCTOR' || role === 'BRANCH_ADMIN') ? 'PENDING' : 'APPROVED'
         };
 
-        const course = await service.create(courseData);
+        const course = await service.create(courseData as any);
         return res.status(201).json(success(course, 'Course created successfully'));
     });
 
-    getAllCourses = asyncHandler(async (req: Request, res: Response) => {
-        const user = (req as any).user;
-        let tenantId = req.query.tenantId as string;
+    reviewCourse = asyncHandler(async (req: Request, res: Response) => {
+        const { tenantId, role, branchId } = req.user!;
+        const { id } = req.params;
+        const { status, remarks } = req.body;
 
-        // Security: Validate the incoming tenantId format to prevent NoSQL/Query injection
+        if (!['APPROVED', 'REJECTED'].includes(status)) {
+            throw Object.assign(new Error('Invalid status. Must be APPROVED or REJECTED'), { status: 400 });
+        }
+
+        // If SUPER_ADMIN, we don't restrict by tenantId or branchId (pass null)
+        const reviewerTenantId = role === 'SUPER_ADMIN' ? null : tenantId;
+        const reviewerBranchId = (role === 'SUPER_ADMIN' || role === 'VENDOR' || role === 'ADMIN') ? null : branchId;
+
+        const course = await service.approveStatus(id as string, reviewerTenantId ?? null, status as any, remarks as string, reviewerBranchId ?? null);
+        
+        return res.json(success(course, `Course ${status.toLowerCase()} successfully`));
+    });
+
+    getAllCourses = asyncHandler(async (req: Request, res: Response) => {
+        const user = req.user;
+        let tenantId = req.query.tenantId as string;
+        let branchId = req.query.branchId as string;
+        const status = req.query.status as any;
+
+        // Security: Validate the incoming tenantId format
         if (tenantId && typeof tenantId !== 'string') {
             throw Object.assign(new Error('Invalid tenant ID format'), { status: 400 });
         }
 
-        // Security: Force vendor's own tenant by default if they are logged in and haven't requested a specific tenant catalog
-        // This ensures admin-facing pages (Rosters, Dashboard, Admin Course List) remain isolated.
+        // Security: Force vendor's own tenant
         if (user && user.role === 'VENDOR' && user.tenantId && !tenantId) {
             tenantId = user.tenantId;
         }
 
-        const courses = await service.getAll({ tenantId, isActive: true });
+        let createdBy = undefined;
+        let isActive = true;
+
+        // Security: Branch Admins see all in their branch if branchId is specified (Admin Console)
+        // Otherwise, they only see their own created courses (Courses section)
+        if (user && user.role === 'BRANCH_ADMIN') {
+            if (req.query.branchId) {
+                // Admin Console view - Force their own branch
+                branchId = user.branchId!;
+            } else {
+                // Personal Courses view - Restrict to their own creations
+                createdBy = user.userId;
+            }
+        }
+
+        // Security: Instructors ONLY see their own courses
+        if (user && user.role === 'INSTRUCTOR') {
+            createdBy = user.userId;
+            // Instructors should see their own courses even if they are PENDING or REJECTED
+            // unless they are specifically looking at public APPROVED courses.
+            // However, we should STILL only show active (non-deleted) courses.
+            if (status === 'ALL') {
+                isActive = true;
+            }
+        }
+
+        const courses = await service.getAll({ tenantId, branchId, isActive, status, createdBy });
         return res.json(success(courses, 'Courses retrieved successfully'));
     });
 
     getMyCourses = asyncHandler(async (req: Request, res: Response) => {
-        const { tenantId } = (req as any).user;
+        const { tenantId } = req.user!;
         if (!tenantId) throw Object.assign(new Error('Tenant access required'), { status: 403 });
         const courses = await service.getVendorCourses(tenantId);
         return res.json(success(courses, 'My courses retrieved successfully'));
@@ -102,7 +158,7 @@ export class CoursesController {
         }
 
         // Security: Strip sensitive MCQ data for students/guests
-        const user = (req as any).user;
+        const user = req.user;
         const isStudent = user && (user.role === 'STUDENT' || user.role === 'GUEST_STUDENT');
         const isPrivileged = user && (user.role === 'VENDOR' || user.role === 'ADMIN' || user.role === 'SUPER_ADMIN');
 
@@ -200,14 +256,24 @@ export class CoursesController {
 
     updateCourse = asyncHandler(async (req: Request, res: Response) => {
         const id = req.params.id as string;
-        const tenantId = (req as any).user.tenantId;
-        const { name, content, fee, duration, category, subcategory, schedule, materials, mcqs, thumbnailUrl, chapters: chaptersFromBody } = req.body;
+        const tenantId = req.user!.tenantId!;
+        const { 
+            name, content, fee, duration, category, subcategory, schedule, 
+            materials, mcqs, thumbnailUrl, chapters: chaptersFromBody, eligibility,
+            durationDays, minAge, maxStudents, trainingMode, departmentId
+        } = req.body;
 
         const updateData: any = {};
         if (name) updateData.name = name;
         if (content) updateData.content = content;
         if (fee) updateData.fee = parseFloat(fee);
         if (duration) updateData.duration = duration;
+        if (eligibility) updateData.eligibility = eligibility;
+        if (durationDays !== undefined) updateData.durationDays = durationDays ? parseInt(durationDays) : null;
+        if (minAge !== undefined) updateData.minAge = minAge ? parseInt(minAge) : null;
+        if (maxStudents !== undefined) updateData.maxStudents = maxStudents ? parseInt(maxStudents) : null;
+        if (trainingMode) updateData.trainingMode = trainingMode;
+        if (departmentId) updateData.departmentId = departmentId;
         if (category) {
             updateData.category = category;
             const { group, label } = CoursesService.getCategoryMetadata(category);
@@ -256,13 +322,21 @@ export class CoursesController {
             ].filter((c: any) => c.lessons.length > 0);
         }
 
+        // Security/Business Logic: If an Instructor or Branch Admin updates a course, 
+        // reset status to PENDING and clear rejection remarks for a fresh review.
+        const user = req.user!;
+        if (user.role === 'INSTRUCTOR' || user.role === 'BRANCH_ADMIN') {
+            updateData.status = 'PENDING';
+            updateData.rejectionRemarks = null;
+        }
+
         const course = await service.update(id, tenantId, updateData);
         return res.json(success(course, 'Course updated successfully'));
     });
 
     deleteCourse = asyncHandler(async (req: Request, res: Response) => {
         const id = req.params.id as string;
-        const tenantId = (req as any).user.tenantId;
+        const tenantId = req.user!.tenantId!;
         await service.delete(id, tenantId);
         return res.json(success(null, 'Course deleted successfully'));
     });

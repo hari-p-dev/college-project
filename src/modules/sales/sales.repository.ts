@@ -1,9 +1,13 @@
 import prisma from '../../db/prisma';
 
 export class SalesRepository {
-    async findEnrolledStudents(tenantId: string) {
+    async findEnrolledStudents(tenantId: string, branchId?: string) {
+        const where: any = { tenantId };
+        if (branchId) {
+            where.course = { branchId };
+        }
         return prisma.enrollment.findMany({
-            where: { tenantId },
+            where,
             include: {
                 student: {
                     include: {
