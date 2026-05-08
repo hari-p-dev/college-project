@@ -1,0 +1,20 @@
+import { Router } from 'express';
+import { InstructorController } from './instructor.controller';
+import { authJwt, requireRole, requireActiveSubscription, requireActiveBranch } from '../../shared/middleware/authJwt';
+import { ROLES } from '../../shared/constants';
+
+const router = Router();
+const ctrl = new InstructorController();
+
+router.post('/login', ctrl.login);
+
+router.use(authJwt);
+router.use(requireActiveSubscription);
+router.use(requireActiveBranch);
+router.use(requireRole(ROLES.INSTRUCTOR, ROLES.VENDOR, ROLES.SUPER_ADMIN, ROLES.BRANCH_ADMIN));
+
+router.get('/stats', ctrl.getDashboardStats);
+router.get('/department/staff', ctrl.getDepartmentStaff);
+router.post('/create', ctrl.createInstructor);
+
+export default router;

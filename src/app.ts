@@ -11,9 +11,12 @@ import rosterRoutes from './modules/roster/roster.routes';
 import enrollmentsRoutes from './modules/enrollments/enrollments.routes';
 import paymentsRoutes from './modules/payments/payments.routes';
 import uploadRoutes from './modules/upload/upload.routes';
+import salesRoutes from './modules/sales/sales.routes';
+import departmentsRoutes from './modules/departments/departments.routes';
+import instructorRoutes from './modules/instructor/instructor.routes';
 import authRoutes from './modules/auth/auth.routes';
 import noteRoutes from './modules/notes/note.routes';
-import salesRoutes from './modules/sales/sales.routes';
+import branchesRoutes from './modules/branches/branches.routes';
 import { errorHandler } from './shared/middleware/errorHandler';
 import path from 'path';
 
@@ -79,6 +82,9 @@ app.use('/api/upload', uploadRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/notes', noteRoutes);
 app.use('/api/sales', salesRoutes);
+app.use('/api/departments', departmentsRoutes);
+app.use('/api/instructor', instructorRoutes);
+app.use('/api/branches', branchesRoutes);
 
 // Global error handler
 app.use(errorHandler);

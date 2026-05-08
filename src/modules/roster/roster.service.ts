@@ -8,7 +8,7 @@ export class RosterService {
         tenantId: string;
         courseId: string;
         name: string;
-        branchName?: string;
+        branchId?: string;
         startDate?: string;
         endDate?: string;
         schedules: { days: string[]; startTime: string; endTime: string }[];

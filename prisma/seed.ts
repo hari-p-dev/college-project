@@ -4,8 +4,6 @@ import { hashPassword } from '../src/shared/utils/crypto';
 const prisma = new PrismaClient();
 
 async function main() {
-  console.log('🌱 Seeding database...');
-
   const email = process.env.SEED_SUPER_ADMIN_EMAIL;
   const password = process.env.SEED_SUPER_ADMIN_PASSWORD;
   if (!email) throw new Error('SEED_SUPER_ADMIN_EMAIL is required in .env');
@@ -24,7 +22,6 @@ async function main() {
     },
   });
 
-  console.log('✅ Super Admin created:', superAdmin.email);
 }
 
 main()

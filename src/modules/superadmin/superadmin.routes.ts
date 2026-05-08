@@ -30,4 +30,14 @@ router.get('/subscriptions', authJwt, requireRole(ROLES.SUPER_ADMIN), ctrl.getSu
 // Permanently delete a vendor and all associated data
 router.delete('/vendors/:id', authJwt, requireRole(ROLES.SUPER_ADMIN), ctrl.deleteVendor);
 
+// Course Approvals
+router.get('/courses/pending', authJwt, requireRole(ROLES.SUPER_ADMIN), ctrl.getPendingCourses);
+
+// Branch Approvals
+router.get('/branches/pending', authJwt, requireRole(ROLES.SUPER_ADMIN), ctrl.getPendingBranches);
+router.get('/branches', authJwt, requireRole(ROLES.SUPER_ADMIN), ctrl.getAllBranches);
+router.post('/branches/:id/approve', authJwt, requireRole(ROLES.SUPER_ADMIN), ctrl.approveBranch);
+router.post('/branches/:id/reject', authJwt, requireRole(ROLES.SUPER_ADMIN), ctrl.rejectBranch);
+router.patch('/branches/:id/status', authJwt, requireRole(ROLES.SUPER_ADMIN), ctrl.updateBranchStatus);
+
 export default router;

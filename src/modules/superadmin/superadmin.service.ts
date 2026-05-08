@@ -1,7 +1,8 @@
-import { comparePassword, signToken } from '../../shared/utils/crypto';
+import { TenantStatus, UserRole, UserStatus } from '@prisma/client';
+import { comparePassword, signToken, hashPassword, generateTempPassword } from '../../shared/utils/crypto';
 import { ROLES, VENDOR_STATUS, ERROR_MESSAGES } from '../../shared/constants';
 import { SuperAdminRepository } from './superadmin.repository';
-import { sendVendorApprovalEmail, sendVendorRejectionEmail, sendVendorSubscriptionReminder } from '../../shared/utils/mailer';
+import { sendVendorApprovalEmail, sendVendorRejectionEmail, sendVendorSubscriptionReminder, sendBranchCredentialsEmail } from '../../shared/utils/mailer';
 import stripe from '../../shared/stripe/stripe.client';
 import prisma from '../../db/prisma';
 
@@ -10,10 +11,19 @@ const repo = new SuperAdminRepository();
 export class SuperAdminService {
   async login(email: string, password: string) {
     const user = await repo.findUserByEmail(email);
-    if (!user || user.role !== ROLES.SUPER_ADMIN) throw Object.assign(new Error(ERROR_MESSAGES.INVALID_CREDENTIALS), { status: 401 });
+    
+    if (!user) {
+      throw Object.assign(new Error(ERROR_MESSAGES.INVALID_CREDENTIALS), { status: 401 });
+    }
+
+    if (user.role !== ROLES.SUPER_ADMIN) {
+      throw Object.assign(new Error(ERROR_MESSAGES.INVALID_CREDENTIALS), { status: 401 });
+    }
 
     const valid = await comparePassword(password, user.password);
-    if (!valid) throw Object.assign(new Error(ERROR_MESSAGES.INVALID_CREDENTIALS), { status: 401 });
+    if (!valid) {
+      throw Object.assign(new Error(ERROR_MESSAGES.INVALID_CREDENTIALS), { status: 401 });
+    }
 
     const token = signToken({ userId: user.id, email: user.email, role: user.role });
 
@@ -193,7 +203,7 @@ export class SuperAdminService {
     if (!Object.values(VENDOR_STATUS).includes(status as any)) {
       throw Object.assign(new Error('Invalid vendor status'), { status: 400 });
     }
-    return repo.updateVendor(id, { status });
+    return repo.updateVendor(id, { status: status as TenantStatus });
   }
 
   /**
@@ -410,5 +420,146 @@ export class SuperAdminService {
     });
 
     return { portalUrl: portalSession.url };
+  }
+  async getPendingCourses() {
+    return prisma.course.findMany({
+      where: { status: 'PENDING' },
+      include: {
+        tenant: {
+          select: { name: true }
+        }
+      },
+      orderBy: { createdAt: 'desc' }
+    });
+  }
+
+  async getPendingBranches() {
+    return prisma.branch.findMany({
+      where: { status: TenantStatus.PENDING },
+      include: {
+        tenant: {
+          select: { name: true, email: true }
+        },
+        users: {
+          where: { role: UserRole.BRANCH_ADMIN },
+          select: { email: true }
+        }
+      },
+      orderBy: { createdAt: 'desc' }
+    });
+  }
+
+  async approveBranch(id: string) {
+    const branch = await prisma.branch.findUnique({
+      where: { id },
+      include: { 
+        tenant: true,
+        users: { where: { role: 'BRANCH_ADMIN' } }
+      }
+    });
+
+    if (!branch) throw Object.assign(new Error('Branch not found'), { status: 404 });
+    const branchAdmin = branch.users[0];
+
+    // Validate branch admin email
+    if (!branchAdmin || !branchAdmin.email || !branchAdmin.email.includes('@')) {
+      throw Object.assign(new Error('Cannot approve branch: Branch administrator must have a valid email address'), { status: 400 });
+    }
+
+    // Generate secure 8-digit password
+    const rawPassword = generateTempPassword(12);
+    const hashedPassword = await hashPassword(rawPassword);
+
+    return prisma.$transaction(async (tx) => {
+      // 1. Update Branch status
+      const updatedBranch = await tx.branch.update({
+        where: { id },
+        data: { status: TenantStatus.ACTIVE }
+      });
+
+      // 2. Update Branch Admin User
+      if (branchAdmin) {
+        await tx.user.update({
+          where: { id: branchAdmin.id },
+          data: {
+            password: hashedPassword,
+            status: UserStatus.ACTIVE,
+            isVerified: true,
+            requiresPasswordReset: true
+          }
+        });
+
+        // 3. Send Credentials Email
+        sendBranchCredentialsEmail(branchAdmin.email, branchAdmin.firstName, branch.branchName, rawPassword)
+          .catch(err => console.error('Failed to send branch credentials email:', err));
+      }
+
+      return updatedBranch;
+    }, { timeout: 30000 });
+  }
+
+  async rejectBranch(id: string, rejectionRemarks?: string) {
+    const branch = await prisma.branch.findUnique({
+      where: { id },
+      include: { 
+        users: { where: { role: 'BRANCH_ADMIN' } }
+      }
+    });
+
+    if (!branch) {
+      throw Object.assign(new Error('Branch not found'), { status: 404 }) as any;
+    }
+
+    const branchAdmin = branch.users[0];
+
+    // Send rejection email if admin exists
+    if (branchAdmin) {
+      const { sendBranchRejectionEmail } = await import('../../shared/utils/mailer');
+      await sendBranchRejectionEmail(branchAdmin.email, branchAdmin.firstName, branch.branchName, rejectionRemarks);
+    }
+
+    // Update the branch status to REJECTED instead of deleting to maintain history
+    return prisma.$transaction(async (tx) => {
+      if (branchAdmin) {
+        await tx.user.update({ 
+          where: { id: branchAdmin.id },
+          data: { status: UserStatus.REJECTED }
+        });
+      }
+      return tx.branch.update({ 
+        where: { id },
+        data: { 
+          status: TenantStatus.REJECTED,
+          rejectionRemarks
+        }
+      });
+    });
+  }
+
+  async getAllBranches() {
+    return prisma.branch.findMany({
+      include: {
+        tenant: {
+          select: { name: true, email: true }
+        },
+        users: {
+          where: { role: UserRole.BRANCH_ADMIN },
+          select: { email: true }
+        }
+      },
+      orderBy: { createdAt: 'desc' }
+    });
+  }
+
+  async updateBranchStatus(id: string, status: string) {
+    const allowedStatuses = ['ACTIVE', 'PENDING', 'INACTIVE', 'REJECTED'];
+    if (!allowedStatuses.includes(status)) {
+      throw Object.assign(new Error('Invalid branch status'), { status: 400 });
+    }
+
+    return prisma.branch.update({
+      where: { id },
+      data: { status: status as TenantStatus }
+    });
   }
 }

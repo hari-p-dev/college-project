@@ -6,8 +6,10 @@ const service = new SalesService();
 export class SalesController {
     async getSales(req: Request, res: Response) {
         try {
-            const tenantId = (req as any).user.tenantId;
-            const data = await service.getSalesData(tenantId);
+            const user = (req as any).user;
+            const tenantId = user.tenantId;
+            const branchId = user.role === 'BRANCH_ADMIN' ? user.branchId : undefined;
+            const data = await service.getSalesData(tenantId, branchId);
             res.json({ success: true, data });
         } catch (err: any) {
             res.status(err.status || 500).json({ success: false, error: err.message });

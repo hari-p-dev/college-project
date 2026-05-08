@@ -1,0 +1,41 @@
+import { Request, Response } from 'express';
+import { InstructorService } from './instructor.service';
+import { asyncHandler, success } from '../../shared/utils/response';
+
+const service = new InstructorService();
+
+export class InstructorController {
+  getDashboardStats = asyncHandler(async (req: Request, res: Response) => {
+    const { userId, tenantId } = (req as any).user;
+    const stats = await service.getStats(userId, tenantId);
+    return res.json(success(stats, 'Instructor stats retrieved successfully'));
+  });
+
+  getDepartmentStaff = asyncHandler(async (req: Request, res: Response) => {
+    const { departmentId } = (req as any).user;
+    if (!departmentId) {
+        return res.json(success([], 'No department assigned'));
+    }
+    const staff = await service.getMyDepartmentStaff(departmentId);
+    return res.json(success(staff, 'Department staff retrieved successfully'));
+  });
+
+  createInstructor = asyncHandler(async (req: Request, res: Response) => {
+    const { tenantId, branchId, role } = (req as any).user;
+    
+    // If Branch Admin, force their own branchId
+    const effectiveBranchId = role === 'BRANCH_ADMIN' ? branchId : req.body.branchId;
+    
+    const instructor = await service.createInstructor({ 
+        ...req.body, 
+        tenantId, 
+        branchId: effectiveBranchId 
+    });
+    return res.status(201).json(success(instructor, 'Instructor created successfully'));
+  });
+
+  login = asyncHandler(async (req: Request, res: Response) => {
+    const result = await service.login(req.body);
+    return res.json(success(result, 'Instructor logged in successfully'));
+  });
+}

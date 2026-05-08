@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { VendorController } from './vendor.controller';
-import { authJwt, requireActiveSubscription } from '../../shared/middleware/authJwt';
+import { authJwt, requireRole, requireActiveSubscription } from '../../shared/middleware/authJwt';
 import { validate } from '../../shared/middleware/validate';
 import { vendorRegisterSchema, vendorLoginSchema, vendorUpdateProfileSchema } from './vendor.validation';
 
@@ -11,10 +11,10 @@ const ctrl = new VendorController();
 router.post('/register', validate(vendorRegisterSchema), ctrl.register);
 router.post('/login', validate(vendorLoginSchema), ctrl.login);
 
-// Billing routes — auth required but NO subscription gate (vendors need this even when blocked)
-router.get('/billing/portal', authJwt, ctrl.getBillingPortal);
-router.get('/billing/checkout', authJwt, ctrl.getCheckoutUrl);
-router.get('/billing/verify', authJwt, ctrl.verifySession);
+// Billing routes — auth + role required but NO subscription gate (vendors need this even when blocked)
+router.get('/billing/portal', authJwt, requireRole('VENDOR'), ctrl.getBillingPortal);
+router.get('/billing/checkout', authJwt, requireRole('VENDOR'), ctrl.getCheckoutUrl);
+router.get('/billing/verify', authJwt, requireRole('VENDOR'), ctrl.verifySession);
 
 // Protected routes — requires auth AND active subscription
 router.get('/profile', authJwt, requireActiveSubscription, ctrl.getProfile);

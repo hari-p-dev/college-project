@@ -12,7 +12,7 @@ model Tenant {
   name                 String
   email                String       @unique
   phone                String
-  employees            String
+  employees            String       // Changed from Int to String to support ranges like "1-10", "10-50"
   state                String
   street               String
   city                 String
@@ -38,6 +38,7 @@ model Tenant {
   rosters              Roster[]
   students             Student[]
   users                User[]
+  departments          Department[]
 
   @@index([status])
   @@index([email])
@@ -45,17 +46,51 @@ model Tenant {
 }
 
 model Branch {
-  id          String   @id @default(uuid())
+  id          String       @id @default(uuid())
   tenantId    String
   branchName  String
   managerName String?
   address     String
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  phone       String?      // Added for production readiness
+  email       String?      // Added for production readiness
+  status      TenantStatus @default(PENDING)
+  rejectionRemarks String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  departments Department[]
+
+  courses     Course[]
+  rosters     Roster[]
+  students    Student[]
+  users       User[]
 
   @@index([tenantId])
+  @@index([status])
   @@map("branches")
+}
+
+model Department {
+  id          String   @id @default(uuid())
+  branchId    String
+  tenantId    String
+  branch      Branch   @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  deptCode    String   // Removed @unique to make it unique per tenant instead
+  managerName String
+  phone       String?
+  email       String?
+  location    String
+  status      DepartmentStatus @default(ACTIVE)
+  users       User[]
+  courses     Course[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([tenantId, deptCode]) // Enforce uniqueness within a tenant
+  @@index([branchId])
+  @@index([tenantId])
+  @@map("departments")
 }
 
 model User {
@@ -67,17 +102,27 @@ model User {
   lastName        String
   phone           String?
   tenantId        String?
+  status          UserStatus      @default(ACTIVE)
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
   isVerified      Boolean         @default(false)
   verificationOtp String?
+  otpExpiresAt    DateTime?       // Added to support OTP expiration for production security
+  requiresPasswordReset Boolean @default(false)
+  branchId        String?
+  branch          Branch?         @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  departmentId    String?
+  department      Department?     @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   rosterSections  RosterSection[]
   sessions        Session[]
   studentProfile  Student?
   tenant          Tenant?         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  createdCourses  Course[]        @relation("CourseCreator")
 
   @@index([email])
   @@index([tenantId, role])
+  @@index([branchId])
+  @@index([departmentId])
   @@map("users")
 }
 
@@ -98,6 +143,8 @@ model Student {
   studentNotes      String?
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
+  branchId          String?
+  branch            Branch?            @relation(fields: [branchId], references: [id], onDelete: SetNull)
   enrollments       Enrollment[]
   lessonCompletions LessonCompletion[]
   mcqSubmissions    McqSubmission[]
@@ -108,6 +155,7 @@ model Student {
 
   @@index([tenantId])
   @@index([userId])
+  @@index([branchId])
   @@map("students")
 }
 
@@ -127,14 +175,31 @@ model Course {
   duration      String
   subcategory   String
   schedule      String?
-  chapters      Chapter[]
-  tenant        Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  enrollments   Enrollment[]
-  payments      Payment[]
-  rosters       Roster[]
+  branchId         String?
+  branch           Branch?          @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  departmentId     String?
+  department       Department?      @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  chapters         Chapter[]
+  tenant           Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  enrollments      Enrollment[]
+  payments         Payment[]
+  rosters          Roster[]
+  status           CourseStatus     @default(PENDING)
+  rejectionRemarks String?
+  eligibility      Eligibility      @default(ALL)
+  durationDays     Int?             // Course duration in days
+  minAge           Int?             // Minimum age for enrollment
+  maxAge           Int?             // Maximum age for enrollment
+  maxStudents      Int?             // Number of students eligible for enrolling
+  trainingMode     TrainingMode     @default(ONLINE) // Mode of training: Offline, Online, Hybrid
+  createdBy        String?
+  creator          User?            @relation("CourseCreator", fields: [createdBy], references: [id])
 
   @@index([tenantId, isActive])
   @@index([category])
+  @@index([branchId])
+  @@index([departmentId])
+  @@index([status])
   @@map("courses")
 }
 
@@ -255,6 +320,7 @@ model Enrollment {
   student         Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
   tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
+  @@unique([studentId, courseId, status]) // Prevent duplicate active enrollments
   @@index([tenantId, studentId])
   @@index([courseId])
   @@index([status])
@@ -302,7 +368,8 @@ model Roster {
   tenantId   String
   courseId   String
   name       String
-  branchName String?
+  branchId   String?
+  branch     Branch?          @relation(fields: [branchId], references: [id], onDelete: SetNull)
   status     RosterStatus     @default(ACTIVE)
   startDate  DateTime?
   endDate    DateTime?
@@ -315,6 +382,7 @@ model Roster {
 
   @@index([tenantId])
   @@index([courseId])
+  @@index([branchId])
   @@map("rosters")
 }
 
@@ -348,6 +416,19 @@ model RosterSection {
   @@map("roster_sections")
 }
 
+enum UserStatus {
+  PENDING
+  ACTIVE
+  INACTIVE
+  REJECTED
+  SUSPENDED
+}
+
+enum DepartmentStatus {
+  ACTIVE
+  INACTIVE
+}
+
 enum RosterStatus {
   ACTIVE
   COMPLETED
@@ -364,9 +445,25 @@ enum TenantStatus {
 enum UserRole {
   SUPER_ADMIN
   VENDOR
+  BRANCH_ADMIN
   INSTRUCTOR
+  TEACHER      // Future Feature
+  PARENT       // Future Feature
   STUDENT
   GUEST_STUDENT
+}
+
+enum CourseStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum Eligibility {
+  STUDENT_ONLY
+  PARENT_ONLY
+  TEACHER_ONLY
+  ALL
 }
 
 enum LessonType {
@@ -377,10 +474,18 @@ enum LessonType {
 }
 
 enum EnrollmentStatus {
+  PENDING
   ACTIVE
   COMPLETED
   EXPIRED
   CANCELLED
+  WAITLISTED
+}
+
+enum TrainingMode {
+  ONLINE
+  OFFLINE
+  HYBRID
 }
 
 enum PaymentStatus {

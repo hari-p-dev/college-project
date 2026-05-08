@@ -310,3 +310,340 @@ export async function sendVendorSubscriptionReminder(details: {
   };
   await transporter.sendMail(mailOptions);
 }
+
+/**
+ * Sends branch admin credentials after approval
+ */
+export async function sendBranchCredentialsEmail(toEmail: string, adminName: string, branchName: string, password: string) {
+  const mailOptions = {
+    from: `"Learn2Drive Academy" <${env.SMTP_USER}>`,
+    to: toEmail,
+    subject: 'Branch Account Approved — Login Credentials',
+    html: `
+      <div style="font-family: sans-serif; padding: 20px;">
+        <h2>Branch Approved!</h2>
+        <p>Hello ${adminName},</p>
+        <p>Your branch <strong>${branchName}</strong> has been approved. You can now log in to the Branch Admin dashboard using the credentials below:</p>
+        <div style="background: #f4f4f4; padding: 15px; border-radius: 8px; margin: 20px 0;">
+          <p><strong>Email:</strong> ${toEmail}</p>
+          <p><strong>Password:</strong> <code style="background: #fff; padding: 2px 5px; border: 1px solid #ccc;">${password}</code></p>
+        </div>
+        <p>For security reasons, please change your password after your first login.</p>
+        <p><a href="${process.env.FRONTEND_URL}/branch/login" style="background: #1e3a5f; color: white; padding: 10px 20px; text-decoration: none; border-radius: 5px;">Login Now</a></p>
+      </div>
+    `,
+  };
+  await transporter.sendMail(mailOptions);
+}
+
+/**
+ * Sends a rejection notification to a branch admin
+ */
+export async function sendBranchRejectionEmail(toEmail: string, adminName: string, branchName: string, remarks?: string) {
+  const mailOptions = {
+    from: `"Learn2Drive Academy" <${env.SMTP_USER}>`,
+    to: toEmail,
+    subject: 'Update Regarding Your Branch Registration',
+    html: `
+      <div style="font-family: sans-serif; padding: 20px;">
+        <h2>Branch Registration Update</h2>
+        <p>Hello ${adminName},</p>
+        <p>Regarding your registration for the branch: <strong>${branchName}</strong>.</p>
+        <p>Unfortunately, your application could not be approved at this time.</p>
+        ${remarks ? `<p><strong>Reason/Feedback:</strong> ${remarks}</p>` : ''}
+        <p>If you have any questions, please contact your school administrator.</p>
+        <p>Best regards,<br/>Learn2Drive Team</p>
+      </div>
+    `,
+  };
+  await transporter.sendMail(mailOptions);
+}
+
+
+/**
+ * Sends a 6-digit OTP for branch admin login
+ */
+export async function sendLoginOtpEmail(toEmail: string, otp: string, name: string) {
+  const mailOptions = {
+    from: `"Learn2Drive Academy" <${env.SMTP_USER}>`,
+    to: toEmail,
+    subject: 'Login Verification Code — Learn2Drive Academy',
+    html: `
+      <div style="font-family: sans-serif; padding: 20px;">
+        <h2>Login Verification</h2>
+        <p>Hello ${name},</p>
+        <p>Use the 6-digit code below to complete your login:</p>
+        <div style="background: #f0f4ff; border: 2px dashed #4f76c8; border-radius: 10px; padding: 18px; text-align: center; width: 200px; margin: 20px 0;">
+          <span style="font-size: 32px; font-weight: bold; letter-spacing: 5px; color: #1e3a5f;">${otp}</span>
+        </div>
+        <p>This code will expire in 10 minutes.</p>
+        <p>If you didn't attempt to login, please secure your account.</p>
+      </div>
+    `,
+  };
+  await transporter.sendMail(mailOptions);
+}
+
+/**
+ * Sends a notification to the branch admin when an instructor's course is approved
+ */
+export async function sendBranchAdminCourseApprovalEmail(
+  toEmail: string,
+  adminName: string,
+  instructorName: string,
+  courseName: string
+) {
+  const mailOptions = {
+    from: `"Learn2Drive Academy" <${env.SMTP_USER}>`,
+    to: toEmail,
+    subject: `Course Approved in Your Branch: ${courseName}`,
+    html: `
+      <div style="font-family: sans-serif; padding: 20px;">
+        <h2>Branch Course Update</h2>
+        <p>Hello ${adminName},</p>
+        <p>This is to inform you that <strong>${instructorName}</strong> and their course <strong>${courseName}</strong> has been approved of your branch instructor.</p>
+        <p>The course is now live for student enrollment in your branch.</p>
+        <p>Best regards,<br/>Learn2Drive Team</p>
+      </div>
+    `,
+  };
+  await transporter.sendMail(mailOptions);
+}
+
+/**
+ * Sends a notification to the branch admin when an instructor's course is rejected
+ */
+export async function sendBranchAdminCourseRejectionEmail(
+  toEmail: string,
+  adminName: string,
+  instructorName: string,
+  courseName: string,
+  remarks?: string
+) {
+  const mailOptions = {
+    from: `"Learn2Drive Academy" <${env.SMTP_USER}>`,
+    to: toEmail,
+    subject: `Course Rejected in Your Branch: ${courseName}`,
+    html: `
+      <div style="font-family: sans-serif; padding: 20px;">
+        <h2>Branch Course Update</h2>
+        <p>Hello ${adminName},</p>
+        <p>This is to inform you that the course <strong>${courseName}</strong> submitted by <strong>${instructorName}</strong> has been <strong>rejected</strong>.</p>
+        ${remarks ? `<p><strong>Reason for rejection:</strong> ${remarks}</p>` : ''}
+        <p>The instructor has been notified to address the feedback and resubmit.</p>
+        <p>Best regards,<br/>Learn2Drive Team</p>
+      </div>
+    `,
+  };
+  await transporter.sendMail(mailOptions);
+}
+
+/**
+ * Sends course approval/rejection email
+ */
+export async function sendCourseStatusEmail(
+  toEmail: string,
+  instructorName: string,
+  courseName: string,
+  status: 'APPROVED' | 'REJECTED',
+  remarks?: string
+) {
+  const isApproved = status === 'APPROVED';
+  const mailOptions = {
+    from: `"Learn2Drive Academy" <${env.SMTP_USER}>`,
+    to: toEmail,
+    subject: `Course ${isApproved ? 'Approved' : 'Rejected'}: ${courseName}`,
+    html: `
+      <div style="font-family: sans-serif; padding: 20px;">
+        <h2>Course ${isApproved ? 'Approved! 🎉' : 'Update'}</h2>
+        <p>Hello ${instructorName},</p>
+        <p>Your course <strong>${courseName}</strong> has been <strong>${status.toLowerCase()}</strong>.</p>
+        ${!isApproved && remarks ? `<p><strong>Feedback:</strong> ${remarks}</p>` : ''}
+        ${isApproved ? '<p>Your course is now live and visible to students for enrollment.</p>' : '<p>Please address the feedback and resubmit for approval.</p>'}
+        <p>Best regards,<br/>Learn2Drive Team</p>
+      </div>
+    `,
+  };
+  await transporter.sendMail(mailOptions);
+}
+/**
+ * Sends an auto-generated password to a user
+ */
+export async function sendNewPasswordEmail(toEmail: string, name: string, newPassword: string) {
+  const mailOptions = {
+    from: `"Learn2Drive Academy" <${env.SMTP_USER}>`,
+    to: toEmail,
+    subject: 'Your New Password — Learn2Drive Academy',
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #eee; border-radius: 12px; overflow: hidden;">
+        <div style="background: #1e3a5f; padding: 30px; text-align: center;">
+          <h1 style="color: #fff; margin: 0;">Learn2Drive Academy</h1>
+        </div>
+        <div style="padding: 40px;">
+          <h2 style="color: #1e3a5f;">Your Password has been Reset</h2>
+          <p>Hi <strong>${name}</strong>,</p>
+          <p>We received a request to reset your password. We've generated a new, temporary password for you:</p>
+          
+          <div style="text-align: center; margin: 30px 0;">
+            <div style="background: #f4f7fb; border: 1px solid #e2e8f0; padding: 20px; border-radius: 8px; font-family: monospace; font-size: 24px; font-weight: bold; color: #1e3a5f; display: inline-block;">
+              ${newPassword}
+            </div>
+          </div>
+          
+          <p>You can use this password to log in to your account. For your security, we recommend changing this password immediately after logging in.</p>
+          
+          <div style="text-align: center; margin: 30px 0;">
+            <a href="http://localhost:3000/login" style="background: #c83d18; color: #fff; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">
+              Login to Dashboard
+            </a>
+          </div>
+          
+          <p style="color: #666; font-size: 14px;">If you didn't request a password reset, please contact support immediately.</p>
+          <p>Best regards,<br/>The Learn2Drive Team</p>
+        </div>
+        <div style="background: #f9f9f9; padding: 20px; text-align: center; font-size: 12px; color: #999;">
+          &copy; ${new Date().getFullYear()} Learn2Drive Academy. All rights reserved.
+        </div>
+      </div>
+    `,
+  };
+
+  await transporter.sendMail(mailOptions);
+}
+
+/**
+ * Sends a confirmation email after a successful password reset
+ */
+export async function sendPasswordResetSuccessEmail(toEmail: string, name: string, role?: string) {
+  let loginPath = '/login';
+  if (role === 'BRANCH_ADMIN') loginPath = '/branch/login';
+  else if (role === 'INSTRUCTOR') loginPath = '/instructor/login';
+  else if (role === 'VENDOR' || role === 'SUPER_ADMIN') loginPath = '/admin/login';
+
+  const mailOptions = {
+    from: `"Learn2Drive Academy" <${env.SMTP_USER}>`,
+    to: toEmail,
+    subject: 'Password Updated Successfully — Learn2Drive Academy',
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #eee; border-radius: 12px; overflow: hidden;">
+        <div style="background: #1e3a5f; padding: 30px; text-align: center;">
+          <h1 style="color: #fff; margin: 0;">Learn2Drive Academy</h1>
+        </div>
+        <div style="padding: 40px;">
+          <h2 style="color: #1e3a5f; text-align: center;">Security Update</h2>
+          <p>Hi <strong>${name}</strong>,</p>
+          <p>This email is to confirm that your account password has been successfully updated.</p>
+          
+          <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 20px; margin: 24px 0; text-align: center;">
+             <p style="color: #166534; font-weight: bold; margin: 0;">Password Reset Complete</p>
+          </div>
+
+          <p>If you made this change, you can safely ignore this email. You can now use your new password to log in to your dashboard.</p>
+          
+          <div style="text-align: center; margin: 30px 0;">
+            <a href="${process.env.FRONTEND_URL || 'http://localhost:5173'}${loginPath}" style="background: #c83d18; color: #fff; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">
+              Login to Dashboard
+            </a>
+          </div>
+          
+          <p style="color: #666; font-size: 14px;"><strong>Important:</strong> If you did NOT authorize this change, please contact our security team immediately at <a href="mailto:support@learn2drive.com">support@learn2drive.com</a>.</p>
+          <p>Best regards,<br/>The Learn2Drive Team</p>
+        </div>
+        <div style="background: #f9f9f9; padding: 20px; text-align: center; font-size: 12px; color: #999;">
+          &copy; ${new Date().getFullYear()} Learn2Drive Academy. All rights reserved.
+        </div>
+      </div>
+    `,
+  };
+
+  await transporter.sendMail(mailOptions);
+}
+
+/**
+ * Sends an invitation email to a new instructor with temporary credentials
+ */
+export async function sendInstructorInvitation(toEmail: string, name: string, tempPassword: string) {
+  const loginUrl = `${process.env.FRONTEND_URL || 'http://localhost:5173'}/instructor/login`;
+  
+  const mailOptions = {
+    from: `"Learn2Drive Academy" <${env.SMTP_USER}>`,
+    to: toEmail,
+    subject: 'Welcome to the Team! — Your Instructor Credentials',
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #eee; border-radius: 12px; overflow: hidden;">
+        <div style="background: #c83d18; padding: 30px; text-align: center;">
+          <h1 style="color: #fff; margin: 0;">Learn2Drive Academy</h1>
+        </div>
+        <div style="padding: 40px;">
+          <h2 style="color: #1e3a5f;">Welcome to the Team, ${name}!</h2>
+          <p>You have been added as an instructor at Learn2Drive Academy. Your account has been created successfully.</p>
+          <p>Please use the temporary credentials below to log in to your dashboard:</p>
+          
+          <div style="background: #f4f7fb; border: 1px solid #e2e8f0; padding: 20px; border-radius: 12px; margin: 24px 0;">
+            <p style="margin: 0 0 8px; color: #64748b; font-size: 13px; font-weight: bold; text-transform: uppercase;">Email Address</p>
+            <p style="margin: 0 0 16px; color: #1e293b; font-weight: bold;">${toEmail}</p>
+            <p style="margin: 0 0 8px; color: #64748b; font-size: 13px; font-weight: bold; text-transform: uppercase;">Temporary Password</p>
+            <p style="margin: 0; color: #c83d18; font-family: monospace; font-size: 20px; font-weight: bold;">${tempPassword}</p>
+          </div>
+          
+          <div style="text-align: center; margin: 30px 0;">
+            <a href="${loginUrl}" style="background: #1e3a5f; color: #fff; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">
+              Login to Instructor Dashboard
+            </a>
+          </div>
+          
+          <p style="color: #64748b; font-size: 14px;">For your security, we recommend changing your password after your first login.</p>
+          <p>Best regards,<br/>The Learn2Drive Team</p>
+        </div>
+        <div style="background: #f9f9f9; padding: 20px; text-align: center; font-size: 12px; color: #9ca3af; border-top: 1px solid #eee;">
+          &copy; ${new Date().getFullYear()} Learn2Drive Academy. All rights reserved.
+        </div>
+      </div>
+    `,
+  };
+
+  await transporter.sendMail(mailOptions);
+}
+/**
+ * Sends an enrollment expiry reminder email to a student
+ */
+export async function sendEnrollmentExpiryReminder(details: {
+  toEmail: string;
+  studentName: string;
+  courseName: string;
+  daysRemaining: number;
+  expiryDate: Date;
+}) {
+  const mailOptions = {
+    from: `"Learn2Drive Academy" <${env.SMTP_USER}>`,
+    to: details.toEmail,
+    subject: `Action Required: Your access to ${details.courseName} expires in ${details.daysRemaining} days`,
+    html: `
+      <div style="font-family: Arial, sans-serif; color: #333; max-width: 600px; margin: 0 auto; border: 1px solid #eee; border-radius: 12px; overflow: hidden;">
+        <div style="background: #1e3a5f; padding: 30px; text-align: center;">
+          <h1 style="color: #fff; margin: 0;">Learn2Drive Academy</h1>
+        </div>
+        <div style="padding: 40px;">
+          <h2 style="color: #c83d18;">Access Expiring Soon</h2>
+          <p>Hi <strong>${details.studentName}</strong>, admin</p>
+          <p>This is a friendly reminder that your enrollment for <strong>${details.courseName}</strong> is set to expire on <strong>${details.expiryDate.toLocaleDateString()}</strong>.</p>
+          <p>You have <strong>${details.daysRemaining} days remaining</strong> to complete your lessons and assessments.</p>
+          
+          <div style="text-align: center; margin: 30px 0;">
+            <a href="${process.env.FRONTEND_URL || 'http://localhost:5173'}/student/dashboard" style="background: #c83d18; color: #fff; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">
+              Continue Learning Now
+            </a>
+          </div>
+          
+          <p style="color: #666; font-size: 14px;">Once your access expires, you will no longer be able to access the course content. We recommend completing your remaining lessons as soon as possible.</p>
+          <p>Best regards,<br/>The Learn2Drive Team</p>
+        </div>
+        <div style="background: #f9f9f9; padding: 20px; text-align: center; font-size: 12px; color: #999;">
+          &copy; ${new Date().getFullYear()} Learn2Drive Academy. All rights reserved.
+        </div>
+      </div>
+    `,
+  };
+
+  await transporter.sendMail(mailOptions);
+}

@@ -12,6 +12,12 @@ export const createCourseSchema = z.object({
   chapters: z.array(z.any()).optional(),
   materials: z.array(z.any()).optional(),
   mcqs: z.array(z.any()).optional(),
+  eligibility: z.string().optional(),
+  departmentId: z.string().optional(),
+  durationDays: z.union([z.number(), z.string()]).optional().nullable(),
+  minAge: z.union([z.number(), z.string()]).optional().nullable(),
+  maxStudents: z.union([z.number(), z.string()]).optional().nullable(),
+  trainingMode: z.string().optional(),
 });
 
 export const updateCourseSchema = createCourseSchema.partial();
