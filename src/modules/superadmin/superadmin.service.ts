@@ -10,26 +10,21 @@ const repo = new SuperAdminRepository();
 
 export class SuperAdminService {
   async login(email: string, password: string) {
-    console.log(`[SuperAdminService] Attempting login for: ${email}`);
     const user = await repo.findUserByEmail(email);
     
     if (!user) {
-      console.log(`[SuperAdminService] User not found: ${email}`);
       throw Object.assign(new Error(ERROR_MESSAGES.INVALID_CREDENTIALS), { status: 401 });
     }
 
     if (user.role !== ROLES.SUPER_ADMIN) {
-      console.log(`[SuperAdminService] User role mismatch: ${user.role} !== ${ROLES.SUPER_ADMIN}`);
       throw Object.assign(new Error(ERROR_MESSAGES.INVALID_CREDENTIALS), { status: 401 });
     }
 
     const valid = await comparePassword(password, user.password);
     if (!valid) {
-      console.log(`[SuperAdminService] Password comparison failed for: ${email}`);
       throw Object.assign(new Error(ERROR_MESSAGES.INVALID_CREDENTIALS), { status: 401 });
     }
 
-    console.log(`[SuperAdminService] Login successful for: ${email}`);
     const token = signToken({ userId: user.id, email: user.email, role: user.role });
 
     return { token, user: { id: user.id, email: user.email, role: user.role, name: `${user.firstName} ${user.lastName}` } };

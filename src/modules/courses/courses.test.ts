@@ -88,16 +88,10 @@ describe('Courses Module', () => {
                 thumbnailUrl: 'https://example.com/thumb.png'
             };
 
-            console.log('Testing POST /api/courses with payload:', JSON.stringify(payload, null, 2));
-            console.log('Using token:', token ? 'Token exists' : 'Token is missing');
-
             const res = await request(app)
                 .post('/api/courses')
                 .set('Authorization', `Bearer ${token}`)
                 .send(payload);
-
-            console.log('POST /api/courses response status:', res.status);
-            console.log('POST /api/courses response body:', JSON.stringify(res.body, null, 2));
 
             if (res.status !== 201) {
                 console.error('Create course failed:', res.body);

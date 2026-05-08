@@ -11,7 +11,6 @@ import { z } from 'zod';
 import { validate } from '../../shared/middleware/validate';
 
 const router = Router();
-console.log('[UPLOAD ROUTES] module loaded');
 
 // Multer setup
 const storage = multer.diskStorage({
@@ -77,10 +76,8 @@ router.post(
 router.get(
   '/stream/:fileKey',
   asyncHandler(async (req: Request, res: Response) => {
-    console.log('[STREAM] hit, fileKey:', req.params.fileKey, 'auth header:', req.headers.authorization ? 'present' : 'absent');
     const fileKey = decodeURIComponent(req.params.fileKey as string);
     const url = await getPresignedStreamUrl(fileKey);
-    console.log('[STREAM] success, url length:', url?.length);
     res.json(success({ url }, 'Stream URL generated'));
   })
 );

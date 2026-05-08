@@ -74,15 +74,11 @@ export class VendorService {
     const user = await repo.findUserByEmail(email);
     const allowedRoles = [ROLES.VENDOR, ROLES.BRANCH_ADMIN, ROLES.INSTRUCTOR];
     
-    console.log(`[Login Debug] Email: ${email}, User Found: ${!!user}, Role: ${user?.role}`);
-
     if (!user || !allowedRoles.includes(user.role as any)) {
-      console.log(`[Login Debug] Role check failed or user not found. Role: ${user?.role}`);
       throw Object.assign(new Error(ERROR_MESSAGES.INVALID_CREDENTIALS), { status: 401 });
     }
  
     const valid = await comparePassword(password, user.password);
-    console.log(`[Login Debug] Password comparison: ${valid}`);
     
     if (!valid) throw Object.assign(new Error(ERROR_MESSAGES.INVALID_CREDENTIALS), { status: 401 });
  
