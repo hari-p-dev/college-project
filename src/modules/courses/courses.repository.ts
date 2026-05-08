@@ -23,7 +23,7 @@ export interface CreateCourseData {
     durationDays?: number;
     minAge?: number;
     maxStudents?: number;
-    trainingMode?: any; // TrainingMode enum
+    trainingMode?: import('@prisma/client').TrainingMode;
     chapters: {
         title: string;
         order: number;
@@ -175,64 +175,12 @@ export class CoursesRepository {
         return courses;
     }
 
-    async update(id: string, data: Omit<CreateCourseData, 'tenantId'>) {
+    async update(id: string, data: Prisma.CourseUpdateInput) {
         return prisma.$transaction(async (tx) => {
             if (data.chapters) await tx.chapter.deleteMany({ where: { courseId: id } });
             return tx.course.update({
                 where: { id },
-                data: {
-                    name: data.name,
-                    content: data.content,
-                    fee: data.fee,
-                    duration: data.duration,
-                    category: data.category,
-                    subcategory: data.subcategory,
-                    categoryGroup: data.categoryGroup,
-                    categoryLabel: data.categoryLabel,
-                    thumbnail: data.thumbnail,
-                    schedule: data.schedule,
-                    branchId: data.branchId,
-                    departmentId: data.departmentId,
-                    status: data.status,
-                    isActive: data.isActive,
-                    rejectionRemarks: data.rejectionRemarks,
-                    eligibility: data.eligibility,
-                    durationDays: data.durationDays,
-                    minAge: data.minAge,
-                    maxStudents: data.maxStudents,
-                    trainingMode: data.trainingMode,
-                    ...(data.chapters && {
-                        chapters: {
-                            create: data.chapters.map((chapter) => ({
-                                title: chapter.title,
-                                order: chapter.order,
-                                lessons: {
-                                    create: chapter.lessons.map((lesson) => ({
-                                        title: lesson.title,
-                                        content: lesson.content,
-                                        type: lesson.type,
-                                        contentUrl: lesson.contentUrl,
-                                        order: lesson.order,
-                                        ...(lesson.mcq && {
-                                            mcq: {
-                                                create: {
-                                                    title: lesson.mcq.title,
-                                                    questions: {
-                                                        create: lesson.mcq.questions.map((q) => ({
-                                                            question: q.question,
-                                                            options: q.options,
-                                                            correctAnswer: q.correctAnswer,
-                                                        })),
-                                                    },
-                                                },
-                                            },
-                                        }),
-                                    })),
-                                },
-                            })),
-                        },
-                    }),
-                } as any,
+                data,
                 include: { chapters: { include: { lessons: { include: { mcq: { include: { questions: true } } } } } } },
             });
         }, { timeout: 30000 });

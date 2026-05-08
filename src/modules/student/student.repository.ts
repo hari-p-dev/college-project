@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import prisma from '../../db/prisma';
 
 export class StudentRepository {
@@ -37,14 +38,29 @@ export class StudentRepository {
     });
   }
 
-  createUserAndStudent(userData: object, studentData: object, enrollmentData?: object, paymentData?: object) {
+  createUserAndStudent(userData: Prisma.UserCreateInput, studentData: Prisma.StudentCreateWithoutUserInput, enrollmentData?: Prisma.EnrollmentCreateWithoutStudentInput, paymentData?: Prisma.PaymentCreateWithoutStudentInput) {
     return prisma.$transaction(async (tx) => {
-      const user = await tx.user.create({ data: userData as any });
-      const student = await tx.student.create({ data: { ...(studentData as any), userId: user.id } });
+      const user = await tx.user.create({ data: userData });
+      const student = await tx.student.create({ 
+        data: { 
+          ...studentData, 
+          user: { connect: { id: user.id } } 
+        } 
+      });
 
       if (enrollmentData && paymentData) {
-        await tx.enrollment.create({ data: { ...(enrollmentData as any), studentId: student.id } });
-        await tx.payment.create({ data: { ...(paymentData as any), studentId: student.id } });
+        await tx.enrollment.create({ 
+          data: { 
+            ...enrollmentData, 
+            student: { connect: { id: student.id } }
+          } 
+        });
+        await tx.payment.create({ 
+          data: { 
+            ...paymentData, 
+            student: { connect: { id: student.id } }
+          } 
+        });
       }
 
       return { user, student };
@@ -65,7 +81,7 @@ export class StudentRepository {
               tenant: {
                 include: {
                   rosters: {
-                    where: { status: 'COMPLETED' },
+                    where: { status: 'COMPLETED' as any },
                     include: {
                       course: { select: { name: true } },
                       sections: {
@@ -119,7 +135,7 @@ export class StudentRepository {
     }
   }
 
-  async submitMcq(studentId: string, lessonId: string, score: number, total: number, passed: boolean, answers: any) {
+  async submitMcq(studentId: string, lessonId: string, score: number, total: number, passed: boolean, answers: Prisma.InputJsonValue) {
     try {
       return await prisma.mcqSubmission.create({
         data: {
@@ -150,7 +166,7 @@ export class StudentRepository {
     });
   }
 
-  updateUser(id: string, data: any) {
+  updateUser(id: string, data: Prisma.UserUpdateInput) {
     return prisma.user.update({ where: { id }, data });
   }
 

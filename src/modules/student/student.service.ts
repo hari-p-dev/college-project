@@ -4,6 +4,7 @@ import { StudentRepository } from './student.repository';
 import { sendOtpEmail, sendAdminNotification } from '../../shared/utils/mailer';
 import { CoursesService } from '../courses/courses.service';
 import prisma from '../../db/prisma';
+import { UserRole, EnrollmentStatus, Prisma } from '@prisma/client';
 
 const repo = new StudentRepository();
 const coursesService = new CoursesService();
@@ -76,18 +77,22 @@ export class StudentService {
     if (targetCourse) {
       // Build enrollment and payment
       enrollmentData = {
-        tenantId: targetVendorId,
-        courseId: targetCourse.id,
-        status: 'ACTIVE',
+        tenant: { connect: { id: targetVendorId } },
+        course: { connect: { id: targetCourse.id } },
+        status: 'ACTIVE' as any,
         progress: 0,
-        expirationDate: new Date(Date.now() + (targetCourse.durationDays || 90) * 86400000),
+        expirationDate: (() => {
+          const days = targetCourse.durationDays || 90;
+          console.log(`[REGISTRATION_ENROLL] Course ${targetCourse.id} durationDays: ${targetCourse.durationDays}, using: ${days}`);
+          return new Date(Date.now() + days * 86400000);
+        })(),
       };
 
       paymentData = {
-        tenantId: targetVendorId,
-        courseId: targetCourse.id,
+        tenant: { connect: { id: targetVendorId } },
+        course: { connect: { id: targetCourse.id } },
         amount: targetCourse.fee,
-        status: isPayLater ? 'PENDING' : 'COMPLETED',
+        status: (isPayLater ? 'PENDING' : 'COMPLETED') as any,
         paymentMethod: isPayLater ? 'pay_later' : 'credit_card',
         paidAt: isPayLater ? null : new Date(),
       };
@@ -97,9 +102,9 @@ export class StudentService {
     const otpExpiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
 
     const result = await repo.createUserAndStudent(
-      { firstName, lastName, email, phone, password: hashedPassword, role: userRole, tenantId: targetVendorId || null, verificationOtp, otpExpiresAt, isVerified: process.env.NODE_ENV === 'test' },
+      { firstName, lastName, email, phone, password: hashedPassword, role: userRole as UserRole, tenant: targetVendorId ? { connect: { id: targetVendorId } } : undefined, verificationOtp, otpExpiresAt, isVerified: process.env.NODE_ENV === 'test' },
       {
-        tenantId: targetVendorId || null,
+        tenant: targetVendorId ? { connect: { id: targetVendorId } } : undefined,
         middleName,
         dateOfBirth: dateOfBirth ? new Date(dateOfBirth) : new Date(),
         gender: gender || '',
@@ -304,7 +309,7 @@ export class StudentService {
     return repo.completeLesson(studentId, lessonId);
   }
 
-  async submitMcq(userId: string, lessonId: string, data: { answers: any }) {
+  async submitMcq(userId: string, lessonId: string, data: { answers: Prisma.InputJsonValue }) {
     const user = await repo.findUserById(userId);
     if (!user || !user.studentProfile) {
       throw Object.assign(new Error(ERROR_MESSAGES.STUDENT_PROFILE_NOT_FOUND), { status: 404 });
@@ -327,8 +332,6 @@ export class StudentService {
     const courseId = mcq.lesson.chapter.courseId;
 
     // SECURE: Verify payment status first.
-    // Note: GUEST_STUDENT users are blocked at the route level (requireRole(STUDENT) only).
-    // This handles STUDENT users who chose Pay Later and have not yet completed payment.
     const isPaid = await coursesService.isCoursePaid(studentId, courseId);
     if (!isPaid) {
       throw Object.assign(new Error("MCQ submission requires a completed payment. If you selected Pay Later, please complete your payment to unlock assessments."), { status: 403 });
@@ -338,7 +341,7 @@ export class StudentService {
       where: { 
         studentId, 
         courseId, 
-        status: { in: ['ACTIVE', 'COMPLETED'] as any } 
+        status: { in: [EnrollmentStatus.ACTIVE, EnrollmentStatus.COMPLETED] } 
       }
     });
 
@@ -348,10 +351,9 @@ export class StudentService {
 
     let score = 0;
     const total = mcq.questions.length;
+    const answers = data.answers as Record<string, number>;
     mcq.questions.forEach((q) => {
-      // Use Question ID as the key for student's answer instead of array index.
-      // This protects against non-deterministic ordering from the database.
-      const studentAnswer = data.answers[q.id];
+      const studentAnswer = answers[q.id];
       if (studentAnswer !== undefined && studentAnswer === q.correctAnswer) {
         score++;
       }

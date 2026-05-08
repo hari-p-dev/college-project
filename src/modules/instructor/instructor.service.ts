@@ -1,15 +1,15 @@
 import prisma from '../../db/prisma';
-import { UserStatus } from '@prisma/client';
+import { UserStatus, CourseStatus, UserRole } from '@prisma/client';
 import { comparePassword, hashPassword, signToken, generateTempPassword } from '../../shared/utils/crypto';
-import { ROLES, ERROR_MESSAGES } from '../../shared/constants/index';
+import { ERROR_MESSAGES } from '../../shared/constants/index';
 import { sendInstructorInvitation } from '../../shared/utils/mailer';
 
 export class InstructorService {
   async getStats(instructorId: string, tenantId: string) {
     const [courseCount, pendingCourses, approvedCourses] = await Promise.all([
-      prisma.course.count({ where: { createdBy: instructorId, tenantId } } as any),
-      prisma.course.count({ where: { createdBy: instructorId, tenantId, status: 'PENDING' } } as any),
-      prisma.course.count({ where: { createdBy: instructorId, tenantId, status: 'APPROVED' } } as any),
+      prisma.course.count({ where: { createdBy: instructorId, tenantId } }),
+      prisma.course.count({ where: { createdBy: instructorId, tenantId, status: CourseStatus.PENDING } }),
+      prisma.course.count({ where: { createdBy: instructorId, tenantId, status: CourseStatus.APPROVED } }),
     ]);
 
     // Get enrollment count for courses created by this instructor
@@ -42,7 +42,7 @@ export class InstructorService {
         email: true,
         role: true,
         status: true,
-      } as any
+      }
     });
   }
 
@@ -50,7 +50,7 @@ export class InstructorService {
     // Check if user already exists
     const existingUser = await prisma.user.findUnique({ where: { email: data.email } });
     if (existingUser) {
-        throw Object.assign(new Error(ERROR_MESSAGES.EMAIL_EXISTS), { status: 400 }) as any;
+        throw Object.assign(new Error(ERROR_MESSAGES.EMAIL_EXISTS), { status: 400 });
     }
 
     let fName = data.firstName || '';
@@ -71,10 +71,10 @@ export class InstructorService {
         firstName: fName,
         lastName: lName,
         password: hashedPassword,
-        role: ROLES.INSTRUCTOR,
-        branchId: data.branchId,
-        departmentId: data.departmentId,
-        tenantId: data.tenantId,
+        role: UserRole.INSTRUCTOR,
+        branch: { connect: { id: data.branchId } },
+        department: { connect: { id: data.departmentId } },
+        tenant: { connect: { id: data.tenantId } },
         status: UserStatus.ACTIVE,
         isVerified: true
       }
@@ -95,14 +95,14 @@ export class InstructorService {
     const user = await prisma.user.findFirst({
         where: { 
             email: data.email, 
-            role: ROLES.INSTRUCTOR
+            role: UserRole.INSTRUCTOR
         }
     });
     
-    if (!user) throw Object.assign(new Error('Instructor account not found'), { status: 401 }) as any;
+    if (!user) throw Object.assign(new Error('Instructor account not found'), { status: 401 });
     
     const valid = await comparePassword(data.password, user.password);
-    if (!valid) throw Object.assign(new Error('Invalid password'), { status: 401 }) as any;
+    if (!valid) throw Object.assign(new Error('Invalid password'), { status: 401 });
     
     const token = signToken({ 
         userId: user.id, 

@@ -1,6 +1,6 @@
-import { TenantStatus } from '@prisma/client';
+import { TenantStatus, UserRole, Prisma } from '@prisma/client';
 import { hashPassword, comparePassword, signToken } from '../../shared/utils/crypto';
-import { ROLES, VENDOR_STATUS_ERRORS, ERROR_MESSAGES } from '../../shared/constants';
+import { VENDOR_STATUS_ERRORS, ERROR_MESSAGES } from '../../shared/constants';
 import { VendorRepository } from './vendor.repository';
 import { sendAdminNotification, sendVendorWelcomeEmail } from '../../shared/utils/mailer';
 import prisma from '../../db/prisma';
@@ -20,14 +20,14 @@ export class VendorService {
   async register(body: {
     vendorName: string; vendorEmail: string; vendorPhone: string; vendorAddress: string;
     description?: string; operatingHours?: string;
-    vendorUserName: string; vendorUserEmail: string; vendorUserPhone?: string; password: string;
+    vendorUserName: string; vendorUserEmail: string; vendorUserUserPhone?: string; password: string;
     websiteUrl?: string; facebookUrl?: string; instagramUrl?: string; whatsappNumber?: string;
     branches?: BranchInput[];
   }) {
     const {
       vendorName, vendorEmail, vendorPhone, vendorAddress,
       description, operatingHours,
-      vendorUserName, vendorUserEmail, vendorUserPhone, password,
+      vendorUserName, vendorUserEmail, vendorUserUserPhone, password,
       websiteUrl, facebookUrl, instagramUrl, whatsappNumber, branches
     } = body;
 
@@ -38,21 +38,21 @@ export class VendorService {
     const lastName = rest.join(' ') || firstName;
     const hashedPassword = await hashPassword(password);
 
-    const vendorData: Record<string, unknown> & { branches?: unknown } = {
+    const vendorData: Prisma.TenantCreateInput = {
       name: vendorName, email: vendorEmail, phone: vendorPhone, street: vendorAddress,
-      city: '', state: '', zip: '', employees: 1, status: TenantStatus.PENDING,
+      city: '', state: '', zip: '', employees: '1', status: TenantStatus.PENDING,
       description, operatingHours, websiteUrl, facebookUrl, instagramUrl, whatsappNumber
     };
 
     if (branches && branches.length > 0) {
       vendorData.branches = {
-        create: branches,
+        create: branches as any, // BranchInput matches mostly, but Prisma types are strict
       };
     }
 
     const result = await repo.createVendor(
       vendorData,
-      { firstName, lastName, email: vendorUserEmail, phone: vendorUserPhone, password: hashedPassword, role: ROLES.VENDOR, isVerified: true }
+      { firstName, lastName, email: vendorUserEmail, phone: vendorUserUserPhone, password: hashedPassword, role: UserRole.VENDOR, isVerified: true }
     );
 
     // Notify Super Admin
@@ -60,7 +60,7 @@ export class VendorService {
       type: 'Vendor',
       name: vendorUserName,
       email: vendorUserEmail,
-      phone: vendorUserPhone,
+      phone: vendorUserUserPhone,
       vendorName: vendorName
     }).catch(err => logger.error(`Failed to send admin notification for vendor: ${err.message}`));
 
@@ -72,9 +72,9 @@ export class VendorService {
 
   async login(email: string, password: string) {
     const user = await repo.findUserByEmail(email);
-    const allowedRoles = [ROLES.VENDOR, ROLES.BRANCH_ADMIN, ROLES.INSTRUCTOR];
+    const allowedRoles: UserRole[] = [UserRole.VENDOR, UserRole.BRANCH_ADMIN, UserRole.INSTRUCTOR];
     
-    if (!user || !allowedRoles.includes(user.role as any)) {
+    if (!user || !allowedRoles.includes(user.role as UserRole)) {
       throw Object.assign(new Error(ERROR_MESSAGES.INVALID_CREDENTIALS), { status: 401 });
     }
  
@@ -86,7 +86,7 @@ export class VendorService {
     if (vendorStatus && VENDOR_STATUS_ERRORS[vendorStatus]) throw Object.assign(new Error(VENDOR_STATUS_ERRORS[vendorStatus]), { status: 403 });
 
     // Branch Admin status check
-    if (user.role === ROLES.BRANCH_ADMIN) {
+    if (user.role === UserRole.BRANCH_ADMIN) {
       if (!user.branch || user.branch.status !== 'ACTIVE') {
         throw Object.assign(new Error('Access restricted: Your branch is not active.'), { status: 403 });
       }
@@ -109,7 +109,7 @@ export class VendorService {
         role: user.role, 
         tenantId: user.tenantId,
         branchId: user.branchId,
-        requiresPasswordReset: (user as any).requiresPasswordReset
+        requiresPasswordReset: user.requiresPasswordReset
       },
       vendor: user.tenant,
     };
@@ -166,15 +166,15 @@ export class VendorService {
           branches
         } = tenant;
 
-        const tenantUpdateData: Record<string, unknown> = {
+        const tenantUpdateData: Prisma.TenantUpdateInput = {
           name, street, description, operatingHours,
           websiteUrl, facebookUrl, instagramUrl, whatsappNumber
         };
 
         if (branches) {
-          const validBranches = await tx.branch.findMany({ where: { tenantId: (user as any).tenantId }, select: { id: true } });
-          const validBranchIds = new Set(validBranches.map((b: any) => b.id));
-          const invalidBranches = branches.filter((b: any) => b.id && !validBranchIds.has(b.id));
+          const validBranches = await tx.branch.findMany({ where: { tenantId: user.tenantId }, select: { id: true } });
+          const validBranchIds = new Set(validBranches.map(b => b.id));
+          const invalidBranches = branches.filter(b => b.id && !validBranchIds.has(b.id));
           
           if (invalidBranches.length > 0) {
             throw Object.assign(new Error('Forbidden: Unauthorized branch modification'), { status: 403 });
@@ -182,7 +182,7 @@ export class VendorService {
         }
 
         updatedTenant = await tx.tenant.update({
-          where: { id: (user as any).tenantId },
+          where: { id: user.tenantId },
           data: {
             ...tenantUpdateData,
             branches: branches ? {

@@ -1,3 +1,4 @@
+import { Prisma, UserRole } from '@prisma/client';
 import prisma from '../../db/prisma';
 
 export class VendorRepository {
@@ -32,7 +33,7 @@ export class VendorRepository {
               branches: true
             } 
           },
-        } as any,
+        },
       });
       if (!user) {
         throw Object.assign(new Error('User not found'), { status: 404 });
@@ -44,16 +45,16 @@ export class VendorRepository {
     }
   }
 
-  createVendor(vendorData: object, userData: object) {
+  createVendor(vendorData: Prisma.TenantCreateInput, userData: Prisma.UserCreateInput) {
     return prisma.$transaction(async (tx) => {
-      const vendor = await tx.tenant.create({ data: vendorData as any });
-      const user = await tx.user.create({ data: { ...(userData as any), tenantId: vendor.id } });
+      const vendor = await tx.tenant.create({ data: vendorData });
+      const user = await tx.user.create({ data: { ...userData, tenant: { connect: { id: vendor.id } } } });
       return { vendor, user };
     });
   }
 
   async getDashboardData(tenantId: string, branchId?: string) {
-    const filter: any = { tenantId };
+    const filter: Prisma.StudentWhereInput & Prisma.CourseWhereInput & Prisma.RosterWhereInput = { tenantId };
     if (branchId) filter.branchId = branchId;
 
     const [studentsCount, coursesCount, rostersCount, totalRevenue] = await Promise.all([
@@ -72,7 +73,7 @@ export class VendorRepository {
     ]);
 
     const recentRosters = await prisma.roster.findMany({
-      where: filter,
+      where: filter as Prisma.RosterWhereInput,
       take: 5,
       orderBy: { createdAt: 'desc' },
       include: {
@@ -96,7 +97,7 @@ export class VendorRepository {
     return prisma.user.findMany({
       where: {
         tenantId,
-        role: 'INSTRUCTOR',
+        role: UserRole.INSTRUCTOR,
         ...(branchId ? { branchId } : {})
       },
       select: {
@@ -114,45 +115,18 @@ export class VendorRepository {
     });
   }
 
-  updateUser(id: string, data: any) {
-    const { firstName, lastName, phone } = data;
-    const updateData: any = {};
-    if (firstName !== undefined) updateData.firstName = firstName;
-    if (lastName !== undefined) updateData.lastName = lastName;
-    if (phone !== undefined) updateData.phone = phone;
-
+  updateUser(id: string, data: Prisma.UserUpdateInput) {
     return prisma.user.update({
       where: { id },
-      data: updateData,
+      data,
     });
   }
 
-  async updateTenant(id: string, data: any) {
+  async updateTenant(id: string, data: Prisma.TenantUpdateInput) {
     try {
-      const {
-        name, phone, employees, state, street, city, zip,
-        description, facebookUrl, instagramUrl, operatingHours,
-        websiteUrl, whatsappNumber
-      } = data;
-
-      const updateData: any = {};
-      if (name !== undefined) updateData.name = name;
-      if (phone !== undefined) updateData.phone = phone;
-      if (employees !== undefined) updateData.employees = employees;
-      if (state !== undefined) updateData.state = state;
-      if (street !== undefined) updateData.street = street;
-      if (city !== undefined) updateData.city = city;
-      if (zip !== undefined) updateData.zip = zip;
-      if (description !== undefined) updateData.description = description;
-      if (facebookUrl !== undefined) updateData.facebookUrl = facebookUrl;
-      if (instagramUrl !== undefined) updateData.instagramUrl = instagramUrl;
-      if (operatingHours !== undefined) updateData.operatingHours = operatingHours;
-      if (websiteUrl !== undefined) updateData.websiteUrl = websiteUrl;
-      if (whatsappNumber !== undefined) updateData.whatsappNumber = whatsappNumber;
-
       return await prisma.tenant.update({
         where: { id },
-        data: updateData,
+        data,
       });
     } catch {
       throw Object.assign(new Error('Failed to update tenant profile'), { status: 500 });

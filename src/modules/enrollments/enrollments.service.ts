@@ -87,6 +87,7 @@ export class EnrollmentsService {
         // 4. Create enrollment and payment in transaction
         return prisma.$transaction(async (tx) => {
             const days = course.durationDays || 90; // Default to 90 days if not set
+            console.log(`[ENROLLMENT] Creating enrollment for course ${course.id}. Duration days: ${course.durationDays}, using: ${days}`);
             const expirationDate = new Date(Date.now() + days * 86400000);
 
             const enrollment = await tx.enrollment.create({

@@ -7,9 +7,7 @@ const service = new CoursesService();
 
 export class CoursesController {
     createCourse = asyncHandler(async (req: Request, res: Response) => {
-        const { tenantId: userTenantId, userId, role } = (req as any).user as { tenantId: string; userId: string; role: string };
-        // For VENDOR/ADMIN, use their tenantId.
-        const tenantId = userTenantId;
+        const { tenantId, userId, role } = req.user!;
 
         const { 
             name, content, fee, duration, category, subcategory, schedule, materials, 
@@ -55,8 +53,8 @@ export class CoursesController {
 
         const courseData = {
             tenantId,
-            branchId: (req as any).user.branchId || null,
-            departmentId: departmentId || (req as any).user.departmentId || null,
+            branchId: req.user!.branchId || null,
+            departmentId: departmentId || req.user!.departmentId || null,
             name,
             content,
             fee: parseFloat(fee),
@@ -82,7 +80,7 @@ export class CoursesController {
     });
 
     reviewCourse = asyncHandler(async (req: Request, res: Response) => {
-        const { tenantId, role, branchId } = (req as any).user as { tenantId: string; role: string; branchId?: string };
+        const { tenantId, role, branchId } = req.user!;
         const { id } = req.params;
         const { status, remarks } = req.body;
 
@@ -94,16 +92,16 @@ export class CoursesController {
         const reviewerTenantId = role === 'SUPER_ADMIN' ? null : tenantId;
         const reviewerBranchId = (role === 'SUPER_ADMIN' || role === 'VENDOR' || role === 'ADMIN') ? null : branchId;
 
-        const course = await service.approveStatus(id as string, reviewerTenantId, status as any, remarks as string, reviewerBranchId);
+        const course = await service.approveStatus(id as string, reviewerTenantId ?? null, status as any, remarks as string, reviewerBranchId ?? null);
         
         return res.json(success(course, `Course ${status.toLowerCase()} successfully`));
     });
 
     getAllCourses = asyncHandler(async (req: Request, res: Response) => {
-        const user = (req as any).user;
+        const user = req.user;
         let tenantId = req.query.tenantId as string;
         let branchId = req.query.branchId as string;
-        const status = req.query.status as string;
+        const status = req.query.status as any;
 
         // Security: Validate the incoming tenantId format
         if (tenantId && typeof tenantId !== 'string') {
@@ -123,7 +121,7 @@ export class CoursesController {
         if (user && user.role === 'BRANCH_ADMIN') {
             if (req.query.branchId) {
                 // Admin Console view - Force their own branch
-                branchId = user.branchId;
+                branchId = user.branchId!;
             } else {
                 // Personal Courses view - Restrict to their own creations
                 createdBy = user.userId;
@@ -146,7 +144,7 @@ export class CoursesController {
     });
 
     getMyCourses = asyncHandler(async (req: Request, res: Response) => {
-        const { tenantId } = (req as any).user;
+        const { tenantId } = req.user!;
         if (!tenantId) throw Object.assign(new Error('Tenant access required'), { status: 403 });
         const courses = await service.getVendorCourses(tenantId);
         return res.json(success(courses, 'My courses retrieved successfully'));
@@ -160,7 +158,7 @@ export class CoursesController {
         }
 
         // Security: Strip sensitive MCQ data for students/guests
-        const user = (req as any).user;
+        const user = req.user;
         const isStudent = user && (user.role === 'STUDENT' || user.role === 'GUEST_STUDENT');
         const isPrivileged = user && (user.role === 'VENDOR' || user.role === 'ADMIN' || user.role === 'SUPER_ADMIN');
 
@@ -258,7 +256,7 @@ export class CoursesController {
 
     updateCourse = asyncHandler(async (req: Request, res: Response) => {
         const id = req.params.id as string;
-        const tenantId = (req as any).user.tenantId;
+        const tenantId = req.user!.tenantId!;
         const { 
             name, content, fee, duration, category, subcategory, schedule, 
             materials, mcqs, thumbnailUrl, chapters: chaptersFromBody, eligibility,
@@ -326,7 +324,7 @@ export class CoursesController {
 
         // Security/Business Logic: If an Instructor or Branch Admin updates a course, 
         // reset status to PENDING and clear rejection remarks for a fresh review.
-        const user = (req as any).user;
+        const user = req.user!;
         if (user.role === 'INSTRUCTOR' || user.role === 'BRANCH_ADMIN') {
             updateData.status = 'PENDING';
             updateData.rejectionRemarks = null;
@@ -338,7 +336,7 @@ export class CoursesController {
 
     deleteCourse = asyncHandler(async (req: Request, res: Response) => {
         const id = req.params.id as string;
-        const tenantId = (req as any).user.tenantId;
+        const tenantId = req.user!.tenantId!;
         await service.delete(id, tenantId);
         return res.json(success(null, 'Course deleted successfully'));
     });

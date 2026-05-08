@@ -203,7 +203,7 @@ export class SuperAdminService {
     if (!Object.values(VENDOR_STATUS).includes(status as any)) {
       throw Object.assign(new Error('Invalid vendor status'), { status: 400 });
     }
-    return repo.updateVendor(id, { status });
+    return repo.updateVendor(id, { status: status as TenantStatus });
   }
 
   /**

@@ -1,3 +1,4 @@
+import { CourseStatus, EnrollmentStatus, UserRole, Prisma } from '@prisma/client';
 import { CoursesRepository, CreateCourseData } from './courses.repository';
 import prisma from '../../db/prisma';
 import { sendCourseStatusEmail, sendBranchAdminCourseApprovalEmail, sendBranchAdminCourseRejectionEmail } from '../../shared/utils/mailer';
@@ -14,21 +15,21 @@ export class CoursesService {
         return repo.create(data);
     }
 
-    async getAll(filters: { tenantId?: string; branchId?: string; isActive?: boolean; status?: any; eligibility?: any; createdBy?: string } = {}) {
+    async getAll(filters: { tenantId?: string; branchId?: string; isActive?: boolean; status?: CourseStatus | 'ALL'; eligibility?: import('@prisma/client').Eligibility; createdBy?: string } = {}) {
         // If status is not provided and it's a student/guest view, default to APPROVED
         const finalFilters = { ...filters };
         if (finalFilters.status === 'ALL') {
             delete finalFilters.status;
         } else if (!finalFilters.status && finalFilters.isActive === true) {
-            finalFilters.status = 'APPROVED';
+            finalFilters.status = CourseStatus.APPROVED;
         }
         
-        const courses = await repo.findAll(finalFilters);
+        const courses = await repo.findAll(finalFilters as any);
         
         // Add enrollment counts
         const counts = await prisma.enrollment.groupBy({
             by: ['courseId'],
-            where: { courseId: { in: courses.map(c => c.id) }, status: { in: ['ACTIVE', 'PENDING'] as any } },
+            where: { courseId: { in: courses.map(c => c.id) }, status: { in: [EnrollmentStatus.ACTIVE, EnrollmentStatus.PENDING] } },
             _count: true
         });
         const countMap = Object.fromEntries(counts.map(c => [c.courseId, c._count]));
@@ -46,7 +47,7 @@ export class CoursesService {
         
         const counts = await prisma.enrollment.groupBy({
             by: ['courseId'],
-            where: { courseId: { in: courses.map(c => c.id) }, status: { in: ['ACTIVE', 'PENDING'] as any } },
+            where: { courseId: { in: courses.map(c => c.id) }, status: { in: [EnrollmentStatus.ACTIVE, EnrollmentStatus.PENDING] } },
             _count: true
         });
         const countMap = Object.fromEntries(counts.map(c => [c.courseId, c._count]));
@@ -80,17 +81,17 @@ export class CoursesService {
         }
 
         const result = await repo.update(id, { 
-            status: status as any, 
+            status, 
             rejectionRemarks: remarks,
             isActive: true // Keep active even if rejected so instructor can see/edit
-        } as any);
+        });
 
         // Notify relevant parties
-        if (status === 'APPROVED') {
+        if (status === CourseStatus.APPROVED) {
             const creator = course.creator;
             const branch = course.branch;
 
-            if (creator && creator.role === 'INSTRUCTOR') {
+            if (creator && creator.role === UserRole.INSTRUCTOR) {
                 // 1. Notify Instructor
                 if (creator.email) {
                     sendCourseStatusEmail(creator.email, creator.firstName, course.name, 'APPROVED', remarks)
@@ -105,7 +106,7 @@ export class CoursesService {
                 } else if (branch?.id) {
                     // Fallback: Find all users with BRANCH_ADMIN role in this branch
                     prisma.user.findMany({
-                        where: { branchId: branch.id, role: 'BRANCH_ADMIN' },
+                        where: { branchId: branch.id, role: UserRole.BRANCH_ADMIN },
                         select: { email: true, firstName: true }
                     }).then(admins => {
                         admins.forEach(admin => {
@@ -114,7 +115,7 @@ export class CoursesService {
                         });
                     });
                 }
-            } else if (creator && creator.role === 'BRANCH_ADMIN') {
+            } else if (creator && creator.role === UserRole.BRANCH_ADMIN) {
                 // Notify only the Branch Admin (creator)
                 if (creator.email) {
                     sendCourseStatusEmail(creator.email, creator.firstName, course.name, 'APPROVED', remarks)
@@ -127,11 +128,11 @@ export class CoursesService {
                         .catch(err => console.error('Failed to send creator approval email:', err));
                 }
             }
-        } else if (status === 'REJECTED') {
+        } else if (status === CourseStatus.REJECTED) {
             const creator = course.creator;
             const branch = course.branch;
 
-            if (creator && creator.role === 'INSTRUCTOR') {
+            if (creator && creator.role === UserRole.INSTRUCTOR) {
                 // 1. Notify Instructor
                 if (creator.email) {
                     sendCourseStatusEmail(creator.email, creator.firstName, course.name, 'REJECTED', remarks)
@@ -146,7 +147,7 @@ export class CoursesService {
                 } else if (branch?.id) {
                     // Fallback: Find all users with BRANCH_ADMIN role in this branch
                     prisma.user.findMany({
-                        where: { branchId: branch.id, role: 'BRANCH_ADMIN' },
+                        where: { branchId: branch.id, role: UserRole.BRANCH_ADMIN },
                         select: { email: true, firstName: true }
                     }).then(admins => {
                         admins.forEach(admin => {
@@ -170,7 +171,7 @@ export class CoursesService {
     async getById(id: string) {
         const course = await repo.findById(id);
         const enrollmentCount = await prisma.enrollment.count({
-            where: { courseId: id, status: { in: ['ACTIVE', 'PENDING'] as any } }
+            where: { courseId: id, status: { in: [EnrollmentStatus.ACTIVE, EnrollmentStatus.PENDING] } }
         });
         return {
             ...course,
@@ -188,7 +189,7 @@ export class CoursesService {
         if (tenantId && existing.tenantId !== tenantId) {
             throw Object.assign(new Error('Forbidden: Not authorized to update this course'), { status: 403 });
         }
-        return repo.update(id, data as Omit<CreateCourseData, 'tenantId'>);
+        return repo.update(id, data as Prisma.CourseUpdateInput);
     }
 
     async delete(id: string, tenantId: string) {

@@ -114,8 +114,8 @@ export class PaymentsService {
             });
         } else {
             // Create enrollment + payment record if not yet enrolled
-            const expirationDate = new Date();
-            expirationDate.setFullYear(expirationDate.getFullYear() + 1);
+            const days = course.durationDays || 90;
+            const expirationDate = new Date(Date.now() + days * 86400000);
 
             // Upsert enrollment
             const existingEnrollment = await prisma.enrollment.findFirst({

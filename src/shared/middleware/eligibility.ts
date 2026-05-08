@@ -27,7 +27,7 @@ export const requireEligibility = async (req: Request, res: Response, next: Next
 
     if (eligibility === 'ALL') {
       isEligible = true;
-    } else if (eligibility === 'STUDENT_ONLY' && role === ROLES.STUDENT) {
+    } else if (eligibility === 'STUDENT_ONLY' && (role === ROLES.STUDENT || role === ROLES.GUEST_STUDENT)) {
       isEligible = true;
     } else if (eligibility === 'PARENT_ONLY' && role === ROLES.PARENT) {
       isEligible = true;

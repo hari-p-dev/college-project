@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import prisma from '../../db/prisma';
 
 export class RosterRepository {
@@ -12,7 +13,7 @@ export class RosterRepository {
         sections: { sectionName: string; instructorId?: string; instructorName?: string }[];
     }) {
         const { sections, schedules, ...rosterData } = data;
-        return await (prisma as any).roster.create({
+        return await prisma.roster.create({
             data: {
                 ...rosterData,
                 schedules: {
@@ -43,7 +44,7 @@ export class RosterRepository {
 
     async findRostersByTenant(tenantId: string, startDate?: Date, endDate?: Date) {
         if (!tenantId) return [];
-        const where: any = { tenantId };
+        const where: Prisma.RosterWhereInput = { tenantId };
         if (startDate && endDate) {
             where.OR = [
                 {
@@ -57,7 +58,7 @@ export class RosterRepository {
             ];
         }
 
-        return await (prisma as any).roster.findMany({
+        return await prisma.roster.findMany({
             where,
             include: {
                 course: true,
@@ -79,7 +80,7 @@ export class RosterRepository {
     }
 
     async findRosterById(id: string) {
-        return await (prisma as any).roster.findUnique({
+        return await prisma.roster.findUnique({
             where: { id },
             include: {
                 course: true,
@@ -102,7 +103,7 @@ export class RosterRepository {
     async updateRoster(id: string, data: any) {
         const { sections, schedules, ...rosterData } = data;
 
-        const updateData: any = { ...rosterData };
+        const updateData: Prisma.RosterUpdateInput = { ...rosterData };
 
         if (schedules) {
             if (schedules.length === 0) {
@@ -121,7 +122,7 @@ export class RosterRepository {
             };
         }
 
-        return await (prisma as any).roster.update({
+        return await prisma.roster.update({
             where: { id },
             data: updateData,
             include: {
@@ -143,12 +144,12 @@ export class RosterRepository {
     }
 
     async deleteRoster(id: string) {
-        return await (prisma as any).roster.delete({ where: { id } });
+        return await prisma.roster.delete({ where: { id } });
     }
 
     async findRostersForStudent(tenantId: string | undefined, userId: string, startDate?: Date, endDate?: Date) {
         // 1. Get student's enrolled courses
-        const student = await (prisma as any).student.findUnique({
+        const student = await prisma.student.findUnique({
             where: { userId },
             include: {
                 enrollments: {
@@ -169,10 +170,10 @@ export class RosterRepository {
         const enrolledTenantIds = [...new Set(student.enrollments.map((e: any) => e.tenantId))];
 
         // 2. Build query
-        const where: any = {
+        const where: Prisma.RosterWhereInput = {
             tenantId: tenantId ? tenantId : { in: enrolledTenantIds },
             courseId: { in: courseIds },
-            status: { in: ['ACTIVE', 'COMPLETED'] }
+            status: { in: ['ACTIVE', 'COMPLETED'] as any }
         };
 
         if (startDate && endDate) {
@@ -188,7 +189,7 @@ export class RosterRepository {
             ];
         }
 
-        return await (prisma as any).roster.findMany({
+        return await prisma.roster.findMany({
             where,
             include: {
                 course: true,
