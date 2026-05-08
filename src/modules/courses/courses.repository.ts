@@ -20,6 +20,10 @@ export interface CreateCourseData {
     status?: CourseStatus;
     isActive?: boolean;
     rejectionRemarks?: string;
+    durationDays?: number;
+    minAge?: number;
+    maxStudents?: number;
+    trainingMode?: any; // TrainingMode enum
     chapters: {
         title: string;
         order: number;
@@ -61,6 +65,10 @@ export class CoursesRepository {
                     schedule: data.schedule,
                     status: data.status,
                     eligibility: data.eligibility,
+                    durationDays: data.durationDays,
+                    minAge: data.minAge,
+                    maxStudents: data.maxStudents,
+                    trainingMode: data.trainingMode,
                     createdBy: data.createdBy,
                     chapters: {
                         create: data.chapters.map((chapter) => ({
@@ -189,6 +197,10 @@ export class CoursesRepository {
                     isActive: data.isActive,
                     rejectionRemarks: data.rejectionRemarks,
                     eligibility: data.eligibility,
+                    durationDays: data.durationDays,
+                    minAge: data.minAge,
+                    maxStudents: data.maxStudents,
+                    trainingMode: data.trainingMode,
                     ...(data.chapters && {
                         chapters: {
                             create: data.chapters.map((chapter) => ({

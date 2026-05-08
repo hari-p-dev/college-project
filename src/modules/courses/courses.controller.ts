@@ -11,11 +11,15 @@ export class CoursesController {
         // For VENDOR/ADMIN, use their tenantId.
         const tenantId = userTenantId;
 
-        const { name, content, fee, duration, category, subcategory, schedule, materials, mcqs, thumbnailUrl, chapters: chaptersFromBody, eligibility } = req.body;
+        const { 
+            name, content, fee, duration, category, subcategory, schedule, materials, 
+            mcqs, thumbnailUrl, chapters: chaptersFromBody, eligibility,
+            durationDays, minAge, maxStudents, trainingMode, departmentId
+        } = req.body;
 
         const { group, label } = CoursesService.getCategoryMetadata(category);
 
-        // Use pre-built chapters from the frontend if provided, otherwise build from materials/mcqs
+        // ... (builtChapters logic) ...
         const builtChapters = chaptersFromBody ?? [
             {
                 title: 'Course Content',
@@ -52,7 +56,7 @@ export class CoursesController {
         const courseData = {
             tenantId,
             branchId: (req as any).user.branchId || null,
-            departmentId: (req as any).user.departmentId || null,
+            departmentId: departmentId || (req as any).user.departmentId || null,
             name,
             content,
             fee: parseFloat(fee),
@@ -65,6 +69,10 @@ export class CoursesController {
             thumbnail: thumbnailUrl,
             chapters: builtChapters,
             eligibility: eligibility || 'ALL',
+            durationDays: durationDays ? parseInt(durationDays) : null,
+            minAge: minAge ? parseInt(minAge) : null,
+            maxStudents: maxStudents ? parseInt(maxStudents) : null,
+            trainingMode: trainingMode || 'ONLINE',
             createdBy: userId,
             status: (role === 'INSTRUCTOR' || role === 'BRANCH_ADMIN') ? 'PENDING' : 'APPROVED'
         };
@@ -251,7 +259,11 @@ export class CoursesController {
     updateCourse = asyncHandler(async (req: Request, res: Response) => {
         const id = req.params.id as string;
         const tenantId = (req as any).user.tenantId;
-        const { name, content, fee, duration, category, subcategory, schedule, materials, mcqs, thumbnailUrl, chapters: chaptersFromBody, eligibility } = req.body;
+        const { 
+            name, content, fee, duration, category, subcategory, schedule, 
+            materials, mcqs, thumbnailUrl, chapters: chaptersFromBody, eligibility,
+            durationDays, minAge, maxStudents, trainingMode, departmentId
+        } = req.body;
 
         const updateData: any = {};
         if (name) updateData.name = name;
@@ -259,6 +271,11 @@ export class CoursesController {
         if (fee) updateData.fee = parseFloat(fee);
         if (duration) updateData.duration = duration;
         if (eligibility) updateData.eligibility = eligibility;
+        if (durationDays !== undefined) updateData.durationDays = durationDays ? parseInt(durationDays) : null;
+        if (minAge !== undefined) updateData.minAge = minAge ? parseInt(minAge) : null;
+        if (maxStudents !== undefined) updateData.maxStudents = maxStudents ? parseInt(maxStudents) : null;
+        if (trainingMode) updateData.trainingMode = trainingMode;
+        if (departmentId) updateData.departmentId = departmentId;
         if (category) {
             updateData.category = category;
             const { group, label } = CoursesService.getCategoryMetadata(category);

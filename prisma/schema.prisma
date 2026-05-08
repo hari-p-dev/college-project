@@ -187,6 +187,11 @@ model Course {
   status           CourseStatus     @default(PENDING)
   rejectionRemarks String?
   eligibility      Eligibility      @default(ALL)
+  durationDays     Int?             // Course duration in days
+  minAge           Int?             // Minimum age for enrollment
+  maxAge           Int?             // Maximum age for enrollment
+  maxStudents      Int?             // Number of students eligible for enrolling
+  trainingMode     TrainingMode     @default(ONLINE) // Mode of training: Offline, Online, Hybrid
   createdBy        String?
   creator          User?            @relation("CourseCreator", fields: [createdBy], references: [id])
 
@@ -474,6 +479,13 @@ enum EnrollmentStatus {
   COMPLETED
   EXPIRED
   CANCELLED
+  WAITLISTED
+}
+
+enum TrainingMode {
+  ONLINE
+  OFFLINE
+  HYBRID
 }
 
 enum PaymentStatus {

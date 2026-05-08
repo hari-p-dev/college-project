@@ -45,6 +45,24 @@ export class StudentService {
     }
 
     if (await repo.findUserByEmail(email)) throw Object.assign(new Error(ERROR_MESSAGES.EMAIL_EXISTS), { status: 409 });
+    
+    // 2.5 Age Gate Enforcement for Course Registration
+    if (targetCourse && targetCourse.minAge && dateOfBirth) {
+      const birthDate = new Date(dateOfBirth);
+      const today = new Date();
+      let age = today.getFullYear() - birthDate.getFullYear();
+      const m = today.getMonth() - birthDate.getMonth();
+      if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+        age--;
+      }
+
+      if (age < targetCourse.minAge) {
+        throw Object.assign(
+          new Error(`You must be at least ${targetCourse.minAge} years old to register for this course.`),
+          { status: 403 }
+        );
+      }
+    }
 
     const [firstName, ...rest] = name.trim().split(' ');
     const lastName = rest.join(' ') || firstName;
@@ -62,7 +80,7 @@ export class StudentService {
         courseId: targetCourse.id,
         status: 'ACTIVE',
         progress: 0,
-        expirationDate: new Date(new Date().setFullYear(new Date().getFullYear() + 1)),
+        expirationDate: new Date(Date.now() + (targetCourse.durationDays || 90) * 86400000),
       };
 
       paymentData = {
@@ -209,7 +227,8 @@ export class StudentService {
         duration: course.duration || 'Self-paced',
         categoryGroup: course.categoryGroup,
         isPaid: payment?.status === 'COMPLETED',
-        role: payment?.status === 'COMPLETED' ? ROLES.STUDENT : ROLES.GUEST_STUDENT
+        role: payment?.status === 'COMPLETED' ? ROLES.STUDENT : ROLES.GUEST_STUDENT,
+        expirationDate: enrollment.expirationDate.toISOString()
       };
     }));
 

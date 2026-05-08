@@ -604,3 +604,46 @@ export async function sendInstructorInvitation(toEmail: string, name: string, te
 
   await transporter.sendMail(mailOptions);
 }
+/**
+ * Sends an enrollment expiry reminder email to a student
+ */
+export async function sendEnrollmentExpiryReminder(details: {
+  toEmail: string;
+  studentName: string;
+  courseName: string;
+  daysRemaining: number;
+  expiryDate: Date;
+}) {
+  const mailOptions = {
+    from: `"Learn2Drive Academy" <${env.SMTP_USER}>`,
+    to: details.toEmail,
+    subject: `Action Required: Your access to ${details.courseName} expires in ${details.daysRemaining} days`,
+    html: `
+      <div style="font-family: Arial, sans-serif; color: #333; max-width: 600px; margin: 0 auto; border: 1px solid #eee; border-radius: 12px; overflow: hidden;">
+        <div style="background: #1e3a5f; padding: 30px; text-align: center;">
+          <h1 style="color: #fff; margin: 0;">Learn2Drive Academy</h1>
+        </div>
+        <div style="padding: 40px;">
+          <h2 style="color: #c83d18;">Access Expiring Soon</h2>
+          <p>Hi <strong>${details.studentName}</strong>, admin</p>
+          <p>This is a friendly reminder that your enrollment for <strong>${details.courseName}</strong> is set to expire on <strong>${details.expiryDate.toLocaleDateString()}</strong>.</p>
+          <p>You have <strong>${details.daysRemaining} days remaining</strong> to complete your lessons and assessments.</p>
+          
+          <div style="text-align: center; margin: 30px 0;">
+            <a href="${process.env.FRONTEND_URL || 'http://localhost:5173'}/student/dashboard" style="background: #c83d18; color: #fff; padding: 14px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block;">
+              Continue Learning Now
+            </a>
+          </div>
+          
+          <p style="color: #666; font-size: 14px;">Once your access expires, you will no longer be able to access the course content. We recommend completing your remaining lessons as soon as possible.</p>
+          <p>Best regards,<br/>The Learn2Drive Team</p>
+        </div>
+        <div style="background: #f9f9f9; padding: 20px; text-align: center; font-size: 12px; color: #999;">
+          &copy; ${new Date().getFullYear()} Learn2Drive Academy. All rights reserved.
+        </div>
+      </div>
+    `,
+  };
+
+  await transporter.sendMail(mailOptions);
+}

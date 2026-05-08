@@ -25,6 +25,24 @@ export class EnrollmentsService {
             throw Object.assign(new Error('Course not found'), { status: 404 });
         }
 
+        // 2.5 Age Gate Enforcement
+        if (course.minAge && student.dateOfBirth) {
+            const birthDate = new Date(student.dateOfBirth);
+            const today = new Date();
+            let age = today.getFullYear() - birthDate.getFullYear();
+            const m = today.getMonth() - birthDate.getMonth();
+            if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+                age--;
+            }
+
+            if (age < course.minAge) {
+                throw Object.assign(
+                    new Error(`You must be at least ${course.minAge} years old to enroll in this course.`),
+                    { status: 403 }
+                );
+            }
+        }
+
         if (course.fee === null || course.fee === undefined || course.fee < 0) {
             throw Object.assign(new Error('Invalid course fee. Please contact support.'), { status: 400 });
         }
@@ -40,10 +58,36 @@ export class EnrollmentsService {
             return { enrollment: existing, payment, message: 'Already enrolled' };
         }
 
+        // 3.5 Capacity Check & Waitlist
+        if (course.maxStudents) {
+            const activeCount = await prisma.enrollment.count({
+                where: { courseId, status: { in: ['ACTIVE', 'PENDING'] as any } }
+            });
+
+            if (activeCount >= course.maxStudents) {
+                // Automatically add to waitlist if full
+                const enrollment = await prisma.enrollment.create({
+                    data: {
+                        tenantId: course.tenantId,
+                        studentId: student.id,
+                        courseId: course.id,
+                        status: 'WAITLISTED' as any,
+                        progress: 0,
+                        expirationDate: new Date(), // Placeholder until enrolled
+                    }
+                });
+                return { 
+                    enrollment, 
+                    message: 'This course is currently full. You have been added to the waitlist.',
+                    isWaitlisted: true 
+                };
+            }
+        }
+
         // 4. Create enrollment and payment in transaction
         return prisma.$transaction(async (tx) => {
-            const expirationDate = new Date();
-            expirationDate.setFullYear(expirationDate.getFullYear() + 1);
+            const days = course.durationDays || 90; // Default to 90 days if not set
+            const expirationDate = new Date(Date.now() + days * 86400000);
 
             const enrollment = await tx.enrollment.create({
                 data: {
