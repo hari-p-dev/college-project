@@ -1,4 +1,4 @@
-import { CourseStatus, EnrollmentStatus, UserRole, Prisma } from '@prisma/client';
+import { CourseStatus, EnrollmentStatus, UserRole } from '@prisma/client';
 import { CoursesRepository, CreateCourseData } from './courses.repository';
 import prisma from '../../db/prisma';
 import { sendCourseStatusEmail, sendBranchAdminCourseApprovalEmail, sendBranchAdminCourseRejectionEmail } from '../../shared/utils/mailer';
@@ -181,7 +181,7 @@ export class CoursesService {
         };
     }
 
-    async update(id: string, tenantId: string, data: Partial<CreateCourseData>) {
+    async update(id: string, tenantId: string, data: any) {
         const existing = await repo.findById(id);
         if (!existing) throw Object.assign(new Error('Course not found'), { status: 404 });
         
@@ -189,7 +189,7 @@ export class CoursesService {
         if (tenantId && existing.tenantId !== tenantId) {
             throw Object.assign(new Error('Forbidden: Not authorized to update this course'), { status: 403 });
         }
-        return repo.update(id, data as Prisma.CourseUpdateInput);
+        return repo.update(id, data);
     }
 
     async delete(id: string, tenantId: string) {

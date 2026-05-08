@@ -175,13 +175,63 @@ export class CoursesRepository {
         return courses;
     }
 
-    async update(id: string, data: Prisma.CourseUpdateInput) {
+    async update(id: string, data: any) {
         return prisma.$transaction(async (tx) => {
-            if (data.chapters) await tx.chapter.deleteMany({ where: { courseId: id } });
+            const { chapters, ...rest } = data;
+
+            // 1. Delete all existing chapters (and their lessons/mcqs/questions via cascade)
+            if (chapters) {
+                await tx.chapter.deleteMany({ where: { courseId: id } });
+            }
+
+            // 2. Perform the update
             return tx.course.update({
                 where: { id },
-                data,
-                include: { chapters: { include: { lessons: { include: { mcq: { include: { questions: true } } } } } } },
+                data: {
+                    ...rest,
+                    chapters: chapters ? {
+                        create: chapters.map((chapter: any) => ({
+                            title: chapter.title,
+                            order: chapter.order,
+                            lessons: {
+                                create: (chapter.lessons || []).map((lesson: any) => ({
+                                    title: lesson.title,
+                                    content: lesson.content,
+                                    type: lesson.type,
+                                    contentUrl: lesson.contentUrl,
+                                    order: lesson.order,
+                                    mcq: lesson.mcq ? {
+                                        create: {
+                                            title: lesson.mcq.title,
+                                            questions: {
+                                                create: (lesson.mcq.questions || []).map((q: any) => ({
+                                                    question: q.question,
+                                                    options: q.options,
+                                                    correctAnswer: q.correctAnswer,
+                                                })),
+                                            },
+                                        }
+                                    } : undefined,
+                                })),
+                            },
+                        })),
+                    } : undefined,
+                },
+                include: {
+                    chapters: {
+                        include: {
+                            lessons: {
+                                include: {
+                                    mcq: {
+                                        include: {
+                                            questions: true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             });
         }, { timeout: 30000 });
     }
