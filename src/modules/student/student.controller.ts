@@ -83,4 +83,9 @@ export class StudentController {
     const records = await repo.getCompletions(student.id, courseId);
     res.json(success(records.map((r: any) => r.lessonId)));
   });
+
+  getCertificates = asyncHandler(async (req: Request, res: Response) => {
+    const data = await service.getCertificates(req.user!.userId);
+    res.json(success(data));
+  });
 }

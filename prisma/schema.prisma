@@ -31,6 +31,8 @@ model Tenant {
   stripeCustomerId     String?
   stripeSubscriptionId String?
   subscriptionStatus   String?
+  logoUrl              String?      // School logo URL for certificates
+  certificateSignatureName String?  // Name that appears on the certificate signature line
   branches             Branch[]
   courses              Course[]
   enrollments          Enrollment[]
