@@ -384,4 +384,82 @@ export class StudentService {
   async updateProfile(userId: string, data: any) {
     return repo.updateStudentProfile(userId, data);
   }
+
+  async getCertificates(userId: string) {
+    const user = await repo.findUserById(userId) as any;
+    if (!user || !user.studentProfile) {
+      throw Object.assign(new Error(ERROR_MESSAGES.STUDENT_PROFILE_NOT_FOUND), { status: 404 });
+    }
+    const studentId = user.studentProfile.id;
+    const studentName = `${user.firstName} ${user.lastName}`;
+
+    // Find all active/completed enrollments for this student
+    const enrollments = await prisma.enrollment.findMany({
+      where: {
+        studentId,
+        status: { in: ['ACTIVE', 'COMPLETED'] as any[] },
+      },
+      include: {
+        course: {
+          include: {
+            tenant: true,
+            chapters: {
+              include: {
+                lessons: {
+                  where: { type: 'MCQ' },
+                  include: { mcqSubmissions: { where: { studentId } } },
+                  orderBy: { order: 'asc' },
+                },
+              },
+              orderBy: { order: 'asc' },
+            },
+          },
+        },
+      },
+    });
+
+    const certificates = [];
+
+    for (const enrollment of enrollments) {
+      const course = enrollment.course as any;
+
+      // Collect all MCQ lessons across all chapters (in order)
+      const allMcqLessons = course.chapters
+        .flatMap((ch: any) => ch.lessons)
+        .filter((l: any) => l.type === 'MCQ');
+
+      if (allMcqLessons.length === 0) continue; // No MCQ in this course
+
+      // The final MCQ is the last MCQ lesson
+      const finalMcqLesson = allMcqLessons[allMcqLessons.length - 1];
+
+      // Check if the student passed this final MCQ
+      const passedSubmission = finalMcqLesson.mcqSubmissions.find(
+        (s: any) => s.passed === true
+      );
+
+      if (!passedSubmission) continue; // Not yet passed the final exam
+
+      // Generate a deterministic certificate number
+      const hash = Buffer.from(`${studentId}-${course.id}`).toString('base64').replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(0, 8);
+      const year = passedSubmission.createdAt.getFullYear();
+      const certNumber = `L2D-${year}-${hash}`;
+
+      certificates.push({
+        id: `${studentId}-${course.id}`,
+        courseName: course.name,
+        issueDate: passedSubmission.createdAt.toISOString(),
+        certificateNumber: certNumber,
+        studentName,
+        score: passedSubmission.score,
+        total: passedSubmission.total,
+        // Tenant branding
+        companyName: course.tenant.name,
+        logoUrl: course.tenant.logoUrl || null,
+        signatureName: course.tenant.certificateSignatureName || course.tenant.name,
+      });
+    }
+
+    return certificates;
+  }
 }
