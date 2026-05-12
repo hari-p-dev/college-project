@@ -47,7 +47,7 @@ export class InstructorController {
   });
 
   resetPassword = asyncHandler(async (req: Request, res: Response) => {
-    const { id } = req.params;
+    const id = req.params.id as string;
     const { password } = req.body;
     if (!password) throw Object.assign(new Error('Password is required'), { status: 400 });
     await service.resetPassword(id, password);
