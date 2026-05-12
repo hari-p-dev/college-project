@@ -25,8 +25,8 @@ export class VendorController {
     const { tenantId, branchId, role } = req.user!;
     if (!tenantId) throw Object.assign(new Error('Tenant access required'), { status: 403 });
     
-    // If Branch Admin, force their own branchId
-    const effectiveBranchId = role === 'BRANCH_ADMIN' ? branchId : branchId;
+    // If Branch Admin, force their own branchId. If Vendor, use query branchId or null for global.
+    const effectiveBranchId = role === 'BRANCH_ADMIN' ? branchId : (req.query.branchId as string);
     
     const data = await service.getDashboard(tenantId, effectiveBranchId);
     res.json(success(data));
@@ -36,8 +36,8 @@ export class VendorController {
     const { tenantId, branchId, role } = req.user!;
     if (!tenantId) throw Object.assign(new Error('Tenant access required'), { status: 403 });
     
-    // If Branch Admin, force their own branchId
-    const effectiveBranchId = role === 'BRANCH_ADMIN' ? branchId : (req.query.branchId as string || branchId);
+    // If Branch Admin, force their own branchId. If Vendor, only filter if branchId is in query.
+    const effectiveBranchId = role === 'BRANCH_ADMIN' ? branchId : (req.query.branchId as string);
     
     const data = await service.getInstructors(tenantId, effectiveBranchId);
     res.json(success(data));

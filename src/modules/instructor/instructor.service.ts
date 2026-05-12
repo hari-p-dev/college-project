@@ -46,9 +46,10 @@ export class InstructorService {
     });
   }
 
-  async createInstructor(data: { email: string, name?: string, firstName?: string, lastName?: string, branchId: string, departmentId: string, tenantId: string, password?: string }) {
+  async createInstructor(data: { email: string, name?: string, firstName?: string, lastName?: string, branchId: string, departmentId: string, tenantId: string, password?: string, createdBy?: string }) {
+    const email = data.email.toLowerCase().trim();
     // Check if user already exists
-    const existingUser = await prisma.user.findUnique({ where: { email: data.email } });
+    const existingUser = await prisma.user.findUnique({ where: { email } });
     if (existingUser) {
         throw Object.assign(new Error(ERROR_MESSAGES.EMAIL_EXISTS), { status: 400 });
     }
@@ -67,7 +68,7 @@ export class InstructorService {
     
     const instructor = await prisma.user.create({
       data: {
-        email: data.email,
+        email,
         firstName: fName,
         lastName: lName,
         password: hashedPassword,
@@ -76,8 +77,9 @@ export class InstructorService {
         department: { connect: { id: data.departmentId } },
         tenant: { connect: { id: data.tenantId } },
         status: UserStatus.ACTIVE,
-        isVerified: true
-      }
+        isVerified: true,
+        createdBy: data.createdBy
+      } as any
     });
 
     // Send invitation email
@@ -94,7 +96,7 @@ export class InstructorService {
     // Find instructor by email directly
     const user = await prisma.user.findFirst({
         where: { 
-            email: data.email, 
+            email: { equals: data.email, mode: 'insensitive' }, 
             role: UserRole.INSTRUCTOR
         }
     });
@@ -125,5 +127,17 @@ export class InstructorService {
             departmentId: user.departmentId
         }
     };
+  }
+
+  async updateInstructor(id: string, data: { firstName?: string, lastName?: string, email?: string, branchId?: string, departmentId?: string }) {
+    return prisma.user.update({
+      where: { id },
+      data: {
+        ...data,
+        email: data.email?.toLowerCase().trim(),
+        branchId: data.branchId,
+        departmentId: data.departmentId
+      }
+    });
   }
 }

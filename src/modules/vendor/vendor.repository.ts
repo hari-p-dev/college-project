@@ -7,8 +7,8 @@ export class VendorRepository {
   }
 
   findUserByEmail(email: string) {
-    return prisma.user.findUnique({ 
-      where: { email }, 
+    return prisma.user.findFirst({ 
+      where: { email: { equals: email, mode: 'insensitive' } }, 
       include: { 
         tenant: true,
         branch: true

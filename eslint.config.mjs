@@ -17,6 +17,7 @@ export default [
         setTimeout: 'readonly',
         clearInterval: 'readonly',
         clearTimeout: 'readonly',
+        Buffer: 'readonly',
       },
     },
     plugins: { '@typescript-eslint': tsPlugin },

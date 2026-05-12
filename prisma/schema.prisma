@@ -4,7 +4,6 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 model Tenant {
@@ -113,6 +112,7 @@ model User {
   requiresPasswordReset Boolean @default(false)
   branchId        String?
   branch          Branch?         @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  createdBy       String?
   departmentId    String?
   department      Department?     @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   rosterSections  RosterSection[]

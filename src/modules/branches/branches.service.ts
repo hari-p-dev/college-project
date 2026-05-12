@@ -17,7 +17,8 @@ export class BranchesService {
         adminEmail: string,
         adminPassword?: string 
     }) {
-        const { adminEmail, adminPassword, tenantId, ...branchData } = data;
+        const { adminEmail: rawAdminEmail, adminPassword, tenantId, ...branchData } = data;
+        const adminEmail = rawAdminEmail.toLowerCase().trim();
 
         // Check if admin email already exists
         const existingUser = await prisma.user.findUnique({ where: { email: adminEmail } });
@@ -69,7 +70,8 @@ export class BranchesService {
     }
 
     async update(id: string, tenantId: string, data: any) {
-        const { adminEmail, ...branchData } = data;
+        const { adminEmail: rawAdminEmail, ...branchData } = data;
+        const adminEmail = rawAdminEmail?.toLowerCase().trim();
         await this.getById(id, tenantId);
 
         return prisma.$transaction(async (tx) => {

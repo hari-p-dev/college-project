@@ -29,9 +29,16 @@ export class InstructorController {
     const instructor = await service.createInstructor({ 
         ...req.body, 
         tenantId, 
-        branchId: effectiveBranchId 
+        branchId: effectiveBranchId,
+        createdBy: (req as any).user.userId
     });
     return res.status(201).json(success(instructor, 'Instructor created successfully'));
+  });
+
+  updateInstructor = asyncHandler(async (req: Request, res: Response) => {
+    const { id } = req.params;
+    const instructor = await service.updateInstructor(id as string, req.body);
+    return res.json(success(instructor, 'Instructor updated successfully'));
   });
 
   login = asyncHandler(async (req: Request, res: Response) => {

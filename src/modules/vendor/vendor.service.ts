@@ -71,7 +71,8 @@ export class VendorService {
   }
 
   async login(email: string, password: string) {
-    const user = await repo.findUserByEmail(email);
+    const normalizedEmail = email.toLowerCase().trim();
+    const user = await repo.findUserByEmail(normalizedEmail);
     const allowedRoles: UserRole[] = [UserRole.VENDOR, UserRole.BRANCH_ADMIN, UserRole.INSTRUCTOR];
     
     if (!user || !allowedRoles.includes(user.role as UserRole)) {
