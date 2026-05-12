@@ -1,7 +1,6 @@
 import prisma from '../../db/prisma';
 import { UserStatus, CourseStatus, UserRole } from '@prisma/client';
 import { comparePassword, hashPassword, signToken, generateTempPassword } from '../../shared/utils/crypto';
-import { ERROR_MESSAGES } from '../../shared/constants/index';
 import { sendInstructorInvitation } from '../../shared/utils/mailer';
 
 export class InstructorService {
@@ -12,7 +11,6 @@ export class InstructorService {
       prisma.course.count({ where: { createdBy: instructorId, tenantId, status: CourseStatus.APPROVED } }),
     ]);
 
-    // Get enrollment count for courses created by this instructor
     const courses = await prisma.course.findMany({
       where: { createdBy: instructorId, tenantId },
       select: { id: true }
@@ -23,49 +21,57 @@ export class InstructorService {
       where: { courseId: { in: courseIds } }
     });
 
-    return {
-      courseCount,
-      pendingCourses,
-      approvedCourses,
-      enrollmentCount
-    };
+    return { courseCount, pendingCourses, approvedCourses, enrollmentCount };
   }
 
   async getMyDepartmentStaff(departmentId: string) {
     if (!departmentId) return [];
     return prisma.user.findMany({
       where: { departmentId },
-      select: {
-        id: true,
-        firstName: true,
-        lastName: true,
-        email: true,
-        role: true,
-        status: true,
-      }
+      select: { id: true, firstName: true, lastName: true, email: true, role: true, status: true }
     });
   }
 
-  async createInstructor(data: { email: string, name?: string, firstName?: string, lastName?: string, branchId: string, departmentId: string, tenantId: string, password?: string, createdBy?: string }) {
+  async createInstructor(data: {
+    email: string; name?: string; firstName?: string; lastName?: string;
+    branchId: string; departmentId: string; tenantId: string;
+    password?: string; createdBy?: string;
+  }) {
     const email = data.email.toLowerCase().trim();
-    // Check if user already exists
-    const existingUser = await prisma.user.findUnique({ where: { email } });
-    if (existingUser) {
-        throw Object.assign(new Error(ERROR_MESSAGES.EMAIL_EXISTS), { status: 400 });
-    }
 
     let fName = data.firstName || '';
     let lName = data.lastName || '';
-
     if (data.name && !fName) {
-        const parts = data.name.trim().split(' ');
-        fName = parts[0];
-        lName = parts.slice(1).join(' ') || 'Instructor';
+      const parts = data.name.trim().split(' ');
+      fName = parts[0];
+      lName = parts.slice(1).join(' ') || 'Instructor';
     }
 
+    // Check if instructor already exists in this tenant
+    const existingUser = await prisma.user.findFirst({
+      where: { email, role: UserRole.INSTRUCTOR, tenantId: data.tenantId }
+    });
+
+    if (existingUser) {
+      // Check if already assigned to this branch
+      const existingAssignment = await prisma.instructorBranch.findUnique({
+        where: { userId_branchId: { userId: existingUser.id, branchId: data.branchId } }
+      });
+      if (existingAssignment) {
+        throw Object.assign(new Error('Instructor is already assigned to this branch'), { status: 409 });
+      }
+
+      // Assign existing instructor to new branch
+      await prisma.instructorBranch.create({
+        data: { userId: existingUser.id, branchId: data.branchId, departmentId: data.departmentId }
+      });
+      return existingUser;
+    }
+
+    // Create new instructor
     const tempPassword = data.password || generateTempPassword(10);
     const hashedPassword = await hashPassword(tempPassword);
-    
+
     const instructor = await prisma.user.create({
       data: {
         email,
@@ -73,18 +79,23 @@ export class InstructorService {
         lastName: lName,
         password: hashedPassword,
         role: UserRole.INSTRUCTOR,
-        branch: { connect: { id: data.branchId } },
-        department: { connect: { id: data.departmentId } },
-        tenant: { connect: { id: data.tenantId } },
+        tenantId: data.tenantId,
+        branchId: data.branchId,
+        departmentId: data.departmentId,
         status: UserStatus.ACTIVE,
         isVerified: true,
         createdBy: data.createdBy
-      } as any
+      }
+    });
+
+    // Create join table entry (primary branch)
+    await prisma.instructorBranch.create({
+      data: { userId: instructor.id, branchId: data.branchId, departmentId: data.departmentId, isPrimary: true }
     });
 
     // Send invitation email
     try {
-      await sendInstructorInvitation(data.email, `${fName} ${lName}`, tempPassword);
+      await sendInstructorInvitation(email, `${fName} ${lName}`, tempPassword);
     } catch (err) {
       console.error('Failed to send instructor invitation email', err);
     }
@@ -92,52 +103,150 @@ export class InstructorService {
     return instructor;
   }
 
-  async login(data: { email: string, password: string }) {
-    // Find instructor by email directly
+  async login(data: { email: string; password: string; branchId?: string }) {
+    const normalizedEmail = data.email.toLowerCase().trim();
+    
     const user = await prisma.user.findFirst({
-        where: { 
-            email: { equals: data.email, mode: 'insensitive' }, 
-            role: UserRole.INSTRUCTOR
-        }
+      where: { email: { equals: normalizedEmail, mode: 'insensitive' }, role: UserRole.INSTRUCTOR }
     });
-    
-    if (!user) throw Object.assign(new Error('Instructor account not found'), { status: 401 });
-    
+
+    if (!user) {
+      const anyUser = await prisma.user.findFirst({
+        where: { email: { equals: normalizedEmail, mode: 'insensitive' } }
+      });
+      if (anyUser) {
+        throw Object.assign(new Error(`This email is registered as ${anyUser.role}, not as an Instructor`), { status: 401 });
+      }
+      throw Object.assign(new Error('Instructor account not found'), { status: 401 });
+    }
+    if (user.status === UserStatus.INACTIVE || user.status === UserStatus.SUSPENDED) {
+      throw Object.assign(new Error('Your account has been deactivated. Contact your administrator.'), { status: 403 });
+    }
+
     const valid = await comparePassword(data.password, user.password);
     if (!valid) throw Object.assign(new Error('Invalid password'), { status: 401 });
-    
-    const token = signToken({ 
-        userId: user.id, 
-        email: user.email, 
-        role: user.role, 
-        tenantId: user.tenantId,
-        branchId: user.branchId,
-        departmentId: user.departmentId
+
+    // Get all branch assignments
+    let branches = await prisma.instructorBranch.findMany({
+      where: { userId: user.id },
+      include: { branch: { select: { id: true, branchName: true } }, department: { select: { id: true, deptCode: true } } }
     });
-    
+
+    // Auto-migrate: ensure user.branchId has a join table entry
+    if (user.branchId) {
+      const hasBranchEntry = branches.some(b => b.branchId === user.branchId);
+      if (!hasBranchEntry) {
+        await prisma.instructorBranch.create({
+          data: { userId: user.id, branchId: user.branchId, departmentId: user.departmentId, isPrimary: branches.length === 0 }
+        });
+        branches = await prisma.instructorBranch.findMany({
+          where: { userId: user.id },
+          include: { branch: { select: { id: true, branchName: true } }, department: { select: { id: true, deptCode: true } } }
+        });
+      }
+    }
+
+    const branchList = branches.map(b => ({
+      branchId: b.branchId,
+      branchName: b.branch.branchName,
+      departmentId: b.departmentId,
+      deptCode: b.department?.deptCode || null,
+      isPrimary: b.isPrimary
+    }));
+
+    // Multi-branch: if no branchId provided and multiple branches, ask user to pick
+    if (branches.length > 1 && !data.branchId) {
+      return { requiresBranchSelection: true, branches: branchList };
+    }
+
+    // Determine which branch to use
+    let selectedBranch = branches.find(b => b.isPrimary) || branches[0];
+    if (data.branchId) {
+      const found = branches.find(b => b.branchId === data.branchId);
+      if (!found) throw Object.assign(new Error('You are not assigned to this branch'), { status: 403 });
+      selectedBranch = found;
+    }
+
+    const token = signToken({
+      userId: user.id,
+      email: user.email,
+      role: user.role,
+      tenantId: user.tenantId,
+      branchId: selectedBranch?.branchId || user.branchId,
+      departmentId: selectedBranch?.departmentId || user.departmentId
+    });
+
     return {
-        token,
-        user: { 
-            id: user.id, 
-            name: `${user.firstName} ${user.lastName}`, 
-            email: user.email, 
-            role: user.role, 
-            tenantId: user.tenantId,
-            branchId: user.branchId,
-            departmentId: user.departmentId
-        }
+      token,
+      user: {
+        id: user.id,
+        name: `${user.firstName} ${user.lastName}`,
+        email: user.email,
+        role: user.role,
+        tenantId: user.tenantId,
+        branchId: selectedBranch?.branchId || user.branchId,
+        departmentId: selectedBranch?.departmentId || user.departmentId,
+        requiresPasswordReset: user.requiresPasswordReset
+      },
+      branches: branchList
     };
   }
 
-  async updateInstructor(id: string, data: { firstName?: string, lastName?: string, email?: string, branchId?: string, departmentId?: string }) {
-    return prisma.user.update({
-      where: { id },
-      data: {
-        ...data,
-        email: data.email?.toLowerCase().trim(),
-        branchId: data.branchId,
-        departmentId: data.departmentId
+  async updateInstructor(id: string, data: { firstName?: string; lastName?: string; email?: string; branchId?: string; departmentId?: string }) {
+    return prisma.user.update({ where: { id }, data });
+  }
+
+  async getInstructorsByBranch(branchId: string) {
+    const assignments = await prisma.instructorBranch.findMany({
+      where: { branchId },
+      include: {
+        user: { select: { id: true, firstName: true, lastName: true, email: true, phone: true, status: true } },
+        department: { select: { id: true, deptCode: true } }
       }
     });
+    return assignments.map(a => ({
+      ...a.user,
+      departmentId: a.departmentId,
+      deptCode: a.department?.deptCode || null,
+      isPrimary: a.isPrimary,
+      assignedAt: a.assignedAt
+    }));
+  }
+
+  async removeFromBranch(userId: string, branchId: string) {
+    return prisma.instructorBranch.delete({
+      where: { userId_branchId: { userId, branchId } }
+    });
+  }
+
+  async resetPassword(userId: string, newPassword: string) {
+    const hashed = await hashPassword(newPassword);
+    return prisma.user.update({
+      where: { id: userId },
+      data: { password: hashed, requiresPasswordReset: false }
+    });
+  }
+
+  async switchBranch(userId: string, branchId: string) {
+    // Verify the instructor is assigned to this branch
+    const assignment = await prisma.instructorBranch.findUnique({
+      where: { userId_branchId: { userId, branchId } },
+      include: { branch: { select: { id: true, branchName: true } } }
+    });
+    if (!assignment) throw Object.assign(new Error('You are not assigned to this branch'), { status: 403 });
+
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw Object.assign(new Error('User not found'), { status: 404 });
+
+    const token = signToken({
+      userId: user.id,
+      email: user.email,
+      role: user.role,
+      tenantId: user.tenantId,
+      branchId: assignment.branchId,
+      departmentId: assignment.departmentId
+    });
+
+    return { token, branchId: assignment.branchId, branchName: assignment.branch.branchName };
   }
 }

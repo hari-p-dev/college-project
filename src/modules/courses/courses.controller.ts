@@ -128,18 +128,18 @@ export class CoursesController {
             }
         }
 
-        // Security: Instructors ONLY see their own courses
+        // Security: Instructors ONLY see their own courses for the current branch
         if (user && user.role === 'INSTRUCTOR') {
             createdBy = user.userId;
-            // Instructors should see their own courses even if they are PENDING or REJECTED
-            // unless they are specifically looking at public APPROVED courses.
-            // However, we should STILL only show active (non-deleted) courses.
+            branchId = user.branchId!;
+            console.log('[Courses] Instructor filter - userId:', user.userId, 'branchId:', branchId);
             if (status === 'ALL') {
                 isActive = true;
             }
         }
 
         const courses = await service.getAll({ tenantId, branchId, isActive, status, createdBy });
+        console.log('[Courses] Returned', courses.length, 'courses for branchId:', branchId, 'createdBy:', createdBy);
         return res.json(success(courses, 'Courses retrieved successfully'));
     });
 

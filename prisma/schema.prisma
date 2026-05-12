@@ -4,6 +4,7 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+  url      = env("DATABASE_URL")
 }
 
 model Tenant {
@@ -65,6 +66,7 @@ model Branch {
   rosters     Roster[]
   students    Student[]
   users       User[]
+  instructorAssignments InstructorBranch[]
 
   @@index([tenantId])
   @@index([status])
@@ -85,6 +87,7 @@ model Department {
   status      DepartmentStatus @default(ACTIVE)
   users       User[]
   courses     Course[]
+  instructorAssignments InstructorBranch[]
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -120,6 +123,7 @@ model User {
   studentProfile  Student?
   tenant          Tenant?         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   createdCourses  Course[]        @relation("CourseCreator")
+  instructorBranches InstructorBranch[]
 
   @@index([email])
   @@index([tenantId, role])
@@ -416,6 +420,23 @@ model RosterSection {
   @@index([rosterId])
   @@index([instructorId])
   @@map("roster_sections")
+}
+
+model InstructorBranch {
+  id           String      @id @default(uuid())
+  userId       String
+  branchId     String
+  departmentId String?
+  isPrimary    Boolean     @default(false)
+  assignedAt   DateTime    @default(now())
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  branch       Branch      @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, branchId])
+  @@index([userId])
+  @@index([branchId])
+  @@map("instructor_branches")
 }
 
 enum UserStatus {

@@ -551,18 +551,26 @@ export class SuperAdminService {
   }
 
   async getAllBranches() {
-    return prisma.branch.findMany({
-      include: {
-        tenant: {
-          select: { name: true, email: true }
+    console.log('[SuperAdminService] getAllBranches executing prisma query');
+    try {
+      const branches = await prisma.branch.findMany({
+        include: {
+          tenant: {
+            select: { name: true, email: true }
+          },
+          users: {
+            where: { role: 'BRANCH_ADMIN' as any },
+            select: { email: true }
+          }
         },
-        users: {
-          where: { role: UserRole.BRANCH_ADMIN },
-          select: { email: true }
-        }
-      },
-      orderBy: { createdAt: 'desc' }
-    });
+        orderBy: { createdAt: 'desc' }
+      });
+      console.log('[SuperAdminService] getAllBranches prisma query successful');
+      return branches;
+    } catch (err: any) {
+      console.error('[SuperAdminService] getAllBranches prisma error:', err);
+      throw err;
+    }
   }
 
   async updateBranchStatus(id: string, status: string) {

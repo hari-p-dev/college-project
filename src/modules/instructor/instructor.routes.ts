@@ -17,5 +17,7 @@ router.get('/stats', ctrl.getDashboardStats);
 router.get('/department/staff', ctrl.getDepartmentStaff);
 router.post('/create', ctrl.createInstructor);
 router.put('/:id', ctrl.updateInstructor);
+router.post('/:id/reset-password', ctrl.resetPassword);
+router.post('/switch-branch', ctrl.switchBranch);
 
 export default router;

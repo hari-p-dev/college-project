@@ -45,4 +45,20 @@ export class InstructorController {
     const result = await service.login(req.body);
     return res.json(success(result, 'Instructor logged in successfully'));
   });
+
+  resetPassword = asyncHandler(async (req: Request, res: Response) => {
+    const { id } = req.params;
+    const { password } = req.body;
+    if (!password) throw Object.assign(new Error('Password is required'), { status: 400 });
+    await service.resetPassword(id, password);
+    return res.json(success(null, 'Instructor password reset successfully'));
+  });
+
+  switchBranch = asyncHandler(async (req: Request, res: Response) => {
+    const { userId } = (req as any).user;
+    const { branchId } = req.body;
+    if (!branchId) throw Object.assign(new Error('branchId is required'), { status: 400 });
+    const result = await service.switchBranch(userId, branchId);
+    return res.json(success(result, 'Branch switched successfully'));
+  });
 }

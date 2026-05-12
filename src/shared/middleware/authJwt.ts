@@ -6,6 +6,7 @@ import { ERROR_MESSAGES } from '../constants';
 import prisma from '../../db/prisma';
 
 export function authJwt(req: Request, res: Response, next: NextFunction) {
+  console.log(`[AuthMiddleware] authJwt called for ${req.method} ${req.path}`);
   const token = req.headers.authorization?.split(' ')[1];
 
   if (!token) {
@@ -38,6 +39,7 @@ export function optionalAuthJwt(req: Request, res: Response, next: NextFunction)
 
 export function requireRole(...roles: string[]) {
   return (req: Request, res: Response, next: NextFunction) => {
+    console.log(`[AuthMiddleware] requireRole check for ${req.method} ${req.path}. Required: ${roles.join(', ')}. User role: ${req.user?.role}`);
     if (!req.user) {
       res.status(401).json({ success: false, message: ERROR_MESSAGES.AUTH_REQUIRED });
       return;
