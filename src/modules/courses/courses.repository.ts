@@ -161,6 +161,12 @@ export class CoursesRepository {
                         name: true,
                     }
                 },
+                branch: {
+                    select: {
+                        id: true,
+                        branchName: true,
+                    }
+                },
                 creator: {
                     select: {
                         firstName: true,
