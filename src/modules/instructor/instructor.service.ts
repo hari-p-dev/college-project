@@ -35,7 +35,7 @@ export class InstructorService {
   async createInstructor(data: {
     email: string; name?: string; firstName?: string; lastName?: string;
     branchId: string; departmentId: string; tenantId: string;
-    password?: string; createdBy?: string;
+    password?: string; createdBy?: string; phone?: string;
   }) {
     const email = data.email.toLowerCase().trim();
 
@@ -77,6 +77,7 @@ export class InstructorService {
         email,
         firstName: fName,
         lastName: lName,
+        phone: data.phone || null,
         password: hashedPassword,
         role: UserRole.INSTRUCTOR,
         tenantId: data.tenantId,
@@ -192,7 +193,7 @@ export class InstructorService {
     };
   }
 
-  async updateInstructor(id: string, data: { firstName?: string; lastName?: string; email?: string; branchId?: string; departmentId?: string }) {
+  async updateInstructor(id: string, data: { firstName?: string; lastName?: string; email?: string; phone?: string; branchId?: string; departmentId?: string }) {
     return prisma.user.update({ where: { id }, data });
   }
 

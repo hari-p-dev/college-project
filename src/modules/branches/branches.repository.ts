@@ -37,7 +37,7 @@ export class BranchesRepository {
                 },
                 instructorAssignments: {
                     include: {
-                        user: { select: { id: true, firstName: true, lastName: true, email: true, phone: true, status: true } },
+                        user: { select: { id: true, firstName: true, lastName: true, email: true, phone: true, status: true, createdAt: true } },
                         department: { select: { id: true, deptCode: true } }
                     }
                 },

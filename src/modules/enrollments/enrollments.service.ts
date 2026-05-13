@@ -26,7 +26,7 @@ export class EnrollmentsService {
         }
 
         // 2.5 Age Gate Enforcement
-        if (course.minAge && student.dateOfBirth) {
+        if ((course.minAge || course.maxAge) && student.dateOfBirth) {
             const birthDate = new Date(student.dateOfBirth);
             const today = new Date();
             let age = today.getFullYear() - birthDate.getFullYear();
@@ -35,9 +35,16 @@ export class EnrollmentsService {
                 age--;
             }
 
-            if (age < course.minAge) {
+            if (course.minAge && age < course.minAge) {
                 throw Object.assign(
                     new Error(`You must be at least ${course.minAge} years old to enroll in this course.`),
+                    { status: 403 }
+                );
+            }
+
+            if (course.maxAge && age > course.maxAge) {
+                throw Object.assign(
+                    new Error(`This course is only available for students aged ${course.maxAge} or younger.`),
                     { status: 403 }
                 );
             }
