@@ -213,6 +213,36 @@ export class InstructorService {
     }));
   }
 
+  async getBranchStaffForCourse(branchId: string) {
+    // Get instructors from join table
+    const assignments = await prisma.instructorBranch.findMany({
+      where: { branchId },
+      include: { user: { select: { id: true, firstName: true, lastName: true, role: true, status: true } } }
+    });
+    // Also get instructors from legacy users.branchId (not yet in join table)
+    const legacyInstructors = await prisma.user.findMany({
+      where: { branchId, role: UserRole.INSTRUCTOR, status: UserStatus.ACTIVE },
+      select: { id: true, firstName: true, lastName: true, role: true, status: true }
+    });
+    // Get branch admin(s)
+    const branchAdmins = await prisma.user.findMany({
+      where: { branchId, role: UserRole.BRANCH_ADMIN, status: UserStatus.ACTIVE },
+      select: { id: true, firstName: true, lastName: true, role: true, status: true }
+    });
+
+    const joinTableIds = new Set(assignments.map(a => a.user.id));
+    const staff = [
+      ...branchAdmins.map(u => ({ id: u.id, name: `${u.firstName} ${u.lastName}`, role: u.role })),
+      ...assignments
+        .filter(a => a.user.status === UserStatus.ACTIVE)
+        .map(a => ({ id: a.user.id, name: `${a.user.firstName} ${a.user.lastName}`, role: a.user.role })),
+      ...legacyInstructors
+        .filter(u => !joinTableIds.has(u.id))
+        .map(u => ({ id: u.id, name: `${u.firstName} ${u.lastName}`, role: u.role }))
+    ];
+    return staff;
+  }
+
   async removeFromBranch(userId: string, branchId: string) {
     return prisma.instructorBranch.delete({
       where: { userId_branchId: { userId, branchId } }

@@ -12,8 +12,11 @@ export class CoursesController {
         const { 
             name, content, fee, duration, category, subcategory, schedule, materials, 
             mcqs, thumbnailUrl, chapters: chaptersFromBody, eligibility,
-            durationDays, minAge, maxStudents, trainingMode, departmentId
+            durationDays, minAge, maxStudents, trainingMode, departmentId, assignedTo
         } = req.body;
+
+        // Branch Admin can assign course to an instructor or themselves
+        const effectiveCreatedBy = (role === 'BRANCH_ADMIN' && assignedTo) ? assignedTo : userId;
 
         const { group, label } = CoursesService.getCategoryMetadata(category);
 
@@ -71,7 +74,7 @@ export class CoursesController {
             minAge: minAge ? parseInt(minAge) : null,
             maxStudents: maxStudents ? parseInt(maxStudents) : null,
             trainingMode: trainingMode || 'ONLINE',
-            createdBy: userId,
+            createdBy: effectiveCreatedBy,
             status: (role === 'INSTRUCTOR' || role === 'BRANCH_ADMIN') ? 'PENDING' : 'APPROVED'
         };
 

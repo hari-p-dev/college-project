@@ -15,9 +15,10 @@ router.use(requireRole(ROLES.INSTRUCTOR, ROLES.VENDOR, ROLES.SUPER_ADMIN, ROLES.
 
 router.get('/stats', ctrl.getDashboardStats);
 router.get('/department/staff', ctrl.getDepartmentStaff);
+router.get('/branch-staff', ctrl.getBranchStaff);
 router.post('/create', ctrl.createInstructor);
+router.post('/switch-branch', ctrl.switchBranch);
 router.put('/:id', ctrl.updateInstructor);
 router.post('/:id/reset-password', ctrl.resetPassword);
-router.post('/switch-branch', ctrl.switchBranch);
 
 export default router;
