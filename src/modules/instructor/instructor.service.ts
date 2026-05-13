@@ -194,7 +194,21 @@ export class InstructorService {
   }
 
   async updateInstructor(id: string, data: { firstName?: string; lastName?: string; email?: string; phone?: string; branchId?: string; departmentId?: string }) {
-    return prisma.user.update({ where: { id }, data });
+    const { branchId, departmentId, ...userData } = data;
+    console.log('[updateInstructor] id:', id, 'branchId:', branchId, 'departmentId:', departmentId);
+
+    // Update user fields (name, email, phone) — not branchId
+    const updated = await prisma.user.update({ where: { id }, data: { ...userData, departmentId } });
+
+    // Update departmentId in the join table for the specified branch
+    if (departmentId && branchId) {
+      const result = await prisma.instructorBranch.updateMany({
+        where: { userId: id, branchId },
+        data: { departmentId }
+      });
+      console.log('[updateInstructor] join table updated:', result.count, 'rows');
+    }
+    return updated;
   }
 
   async getInstructorsByBranch(branchId: string) {
