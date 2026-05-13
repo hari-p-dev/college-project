@@ -16,7 +16,7 @@ export class DepartmentsRepository {
   async findAll(where: Prisma.DepartmentWhereInput) {
     return prisma.department.findMany({
       where,
-      include: { branch: true, _count: { select: { users: true } } }
+      include: { branch: true, _count: { select: { instructorAssignments: true } } }
     });
   }
 
