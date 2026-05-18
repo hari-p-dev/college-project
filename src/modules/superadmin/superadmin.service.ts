@@ -551,7 +551,6 @@ export class SuperAdminService {
   }
 
   async getAllBranches() {
-    console.log('[SuperAdminService] getAllBranches executing prisma query');
     try {
       const branches = await prisma.branch.findMany({
         include: {
@@ -565,7 +564,6 @@ export class SuperAdminService {
         },
         orderBy: { createdAt: 'desc' }
       });
-      console.log('[SuperAdminService] getAllBranches prisma query successful');
       return branches;
     } catch (err: any) {
       console.error('[SuperAdminService] getAllBranches prisma error:', err);

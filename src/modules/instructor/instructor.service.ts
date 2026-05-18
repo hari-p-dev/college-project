@@ -2,6 +2,7 @@ import prisma from '../../db/prisma';
 import { UserStatus, CourseStatus, UserRole } from '@prisma/client';
 import { comparePassword, hashPassword, signToken, generateTempPassword } from '../../shared/utils/crypto';
 import { sendInstructorInvitation } from '../../shared/utils/mailer';
+import logger from '../../shared/utils/logger';
 
 export class InstructorService {
   async getStats(instructorId: string, tenantId: string) {
@@ -98,7 +99,7 @@ export class InstructorService {
     try {
       await sendInstructorInvitation(email, `${fName} ${lName}`, tempPassword);
     } catch (err) {
-      console.error('Failed to send instructor invitation email', err);
+      logger.error('Failed to send instructor invitation email', err);
     }
 
     return instructor;
@@ -195,18 +196,15 @@ export class InstructorService {
 
   async updateInstructor(id: string, data: { firstName?: string; lastName?: string; email?: string; phone?: string; branchId?: string; departmentId?: string }) {
     const { branchId, departmentId, ...userData } = data;
-    console.log('[updateInstructor] id:', id, 'branchId:', branchId, 'departmentId:', departmentId);
-
     // Update user fields (name, email, phone) — not branchId
     const updated = await prisma.user.update({ where: { id }, data: { ...userData, departmentId } });
 
     // Update departmentId in the join table for the specified branch
     if (departmentId && branchId) {
-      const result = await prisma.instructorBranch.updateMany({
+      await prisma.instructorBranch.updateMany({
         where: { userId: id, branchId },
         data: { departmentId }
       });
-      console.log('[updateInstructor] join table updated:', result.count, 'rows');
     }
     return updated;
   }

@@ -135,14 +135,12 @@ export class CoursesController {
         if (user && user.role === 'INSTRUCTOR') {
             createdBy = user.userId;
             branchId = user.branchId!;
-            console.log('[Courses] Instructor filter - userId:', user.userId, 'branchId:', branchId);
             if (status === 'ALL') {
                 isActive = true;
             }
         }
 
         const courses = await service.getAll({ tenantId, branchId, isActive, status, createdBy });
-        console.log('[Courses] Returned', courses.length, 'courses for branchId:', branchId, 'createdBy:', createdBy);
         return res.json(success(courses, 'Courses retrieved successfully'));
     });
 

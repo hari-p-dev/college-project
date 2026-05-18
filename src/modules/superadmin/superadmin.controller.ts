@@ -103,10 +103,8 @@ export class SuperAdminController {
   });
 
   getAllBranches = asyncHandler(async (_req: Request, res: Response) => {
-    console.log('[SuperAdminController] getAllBranches called');
     try {
       const branches = await service.getAllBranches();
-      console.log(`[SuperAdminController] getAllBranches success: ${branches.length} branches found`);
       res.json(success(branches));
     } catch (err: any) {
       console.error('[SuperAdminController] getAllBranches error:', err);
