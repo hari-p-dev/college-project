@@ -4,6 +4,7 @@ export const createRosterSchema = z.object({
     courseId: z.string().min(1, 'Course ID is required'),
     name: z.string().min(1, 'Roster name is required'),
     branchId: z.string().optional().nullable(),
+    type: z.enum(['WEEKLY', 'ONE_TIME']).optional(),
     startDate: z.string().optional().nullable(),
     endDate: z.string().optional().nullable(),
     schedules: z.array(z.object({
@@ -22,6 +23,7 @@ export const updateRosterSchema = z.object({
     courseId: z.string().optional(),
     name: z.string().optional(),
     branchId: z.string().optional().nullable(),
+    type: z.enum(['WEEKLY', 'ONE_TIME']).optional(),
     startDate: z.string().optional().nullable(),
     endDate: z.string().optional().nullable(),
     schedules: z.array(z.object({
