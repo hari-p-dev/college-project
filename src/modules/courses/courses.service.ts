@@ -15,17 +15,45 @@ export class CoursesService {
         return repo.create(data);
     }
 
-    async getAll(filters: { tenantId?: string; branchId?: string; isActive?: boolean; status?: CourseStatus | 'ALL'; eligibility?: import('@prisma/client').Eligibility; createdBy?: string } = {}) {
+    async getAll(filters: { tenantId?: string; branchId?: string; isActive?: boolean; status?: CourseStatus | 'ALL'; eligibility?: import('@prisma/client').Eligibility; createdBy?: string; user?: { userId: string; role: string } | null } = {}) {
+        const { user, ...restFilters } = filters;
+
         // If status is not provided and it's a student/guest view, default to APPROVED
-        const finalFilters = { ...filters };
+        const finalFilters: any = { ...restFilters };
         if (finalFilters.status === 'ALL') {
             delete finalFilters.status;
         } else if (!finalFilters.status && finalFilters.isActive === true) {
             finalFilters.status = CourseStatus.APPROVED;
         }
-        
-        const courses = await repo.findAll(finalFilters as any);
-        
+
+        // Age-based filtering for logged-in students
+        let studentAge: number | null = null;
+        if (user && (user.role === 'STUDENT' || user.role === 'GUEST_STUDENT')) {
+            const student = await prisma.student.findUnique({
+                where: { userId: user.userId },
+                select: { dateOfBirth: true }
+            });
+            if (student?.dateOfBirth) {
+                const birth = new Date(student.dateOfBirth);
+                const today = new Date();
+                studentAge = today.getFullYear() - birth.getFullYear();
+                const m = today.getMonth() - birth.getMonth();
+                if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) studentAge--;
+            }
+        }
+
+        let courses = await repo.findAll(finalFilters);
+
+        // Filter by age eligibility for students
+        if (studentAge !== null) {
+            courses = courses.filter(c => {
+                if (!c.minAge && !c.maxAge) return true;
+                if (c.minAge && studentAge! < c.minAge) return false;
+                if (c.maxAge && studentAge! > c.maxAge) return false;
+                return true;
+            });
+        }
+
         // Add enrollment counts
         const counts = await prisma.enrollment.groupBy({
             by: ['courseId'],

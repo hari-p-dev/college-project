@@ -140,7 +140,7 @@ export class CoursesController {
             }
         }
 
-        const courses = await service.getAll({ tenantId, branchId, isActive, status, createdBy });
+        const courses = await service.getAll({ tenantId, branchId, isActive, status, createdBy, user });
         return res.json(success(courses, 'Courses retrieved successfully'));
     });
 
