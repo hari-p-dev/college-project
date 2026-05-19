@@ -454,7 +454,7 @@ export class SuperAdminService {
       where: { id },
       include: { 
         tenant: true,
-        users: { where: { role: 'BRANCH_ADMIN' } }
+        users: { where: { role: UserRole.BRANCH_ADMIN } }
       }
     });
 
@@ -466,9 +466,15 @@ export class SuperAdminService {
       throw Object.assign(new Error('Cannot approve branch: Branch administrator must have a valid email address'), { status: 400 });
     }
 
-    // Generate secure 8-digit password
-    const rawPassword = generateTempPassword(12);
-    const hashedPassword = await hashPassword(rawPassword);
+    // Only generate new credentials if user is currently PENDING
+    const isNewUser = branchAdmin.status === UserStatus.PENDING;
+    let rawPassword = '';
+    let hashedPassword = '';
+
+    if (isNewUser) {
+      rawPassword = generateTempPassword(12);
+      hashedPassword = await hashPassword(rawPassword);
+    }
 
     return prisma.$transaction(async (tx) => {
       // 1. Update Branch status
@@ -477,21 +483,29 @@ export class SuperAdminService {
         data: { status: TenantStatus.ACTIVE }
       });
 
-      // 2. Update Branch Admin User
+      // 2. Update Branch Admin User if it exists
       if (branchAdmin) {
+        const updateData: any = {
+          status: UserStatus.ACTIVE,
+          isVerified: true
+        };
+
+        // Only update password and requiresPasswordReset for new users
+        if (isNewUser) {
+          updateData.password = hashedPassword;
+          updateData.requiresPasswordReset = true;
+        }
+
         await tx.user.update({
           where: { id: branchAdmin.id },
-          data: {
-            password: hashedPassword,
-            status: UserStatus.ACTIVE,
-            isVerified: true,
-            requiresPasswordReset: true
-          }
+          data: updateData
         });
 
-        // 3. Send Credentials Email
-        sendBranchCredentialsEmail(branchAdmin.email, branchAdmin.firstName, branch.branchName, rawPassword)
-          .catch(err => console.error('Failed to send branch credentials email:', err));
+        // 3. Only send Credentials Email for new users
+        if (isNewUser) {
+          sendBranchCredentialsEmail(branchAdmin.email, branchAdmin.firstName, branch.branchName, rawPassword)
+            .catch(err => console.error('Failed to send branch credentials email:', err));
+        }
       }
 
       return updatedBranch;
@@ -537,18 +551,24 @@ export class SuperAdminService {
   }
 
   async getAllBranches() {
-    return prisma.branch.findMany({
-      include: {
-        tenant: {
-          select: { name: true, email: true }
+    try {
+      const branches = await prisma.branch.findMany({
+        include: {
+          tenant: {
+            select: { name: true, email: true }
+          },
+          users: {
+            where: { role: 'BRANCH_ADMIN' as any },
+            select: { email: true }
+          }
         },
-        users: {
-          where: { role: UserRole.BRANCH_ADMIN },
-          select: { email: true }
-        }
-      },
-      orderBy: { createdAt: 'desc' }
-    });
+        orderBy: { createdAt: 'desc' }
+      });
+      return branches;
+    } catch (err: any) {
+      console.error('[SuperAdminService] getAllBranches prisma error:', err);
+      throw err;
+    }
   }
 
   async updateBranchStatus(id: string, status: string) {

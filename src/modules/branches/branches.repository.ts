@@ -33,8 +33,12 @@ export class BranchesRepository {
                     }
                 },
                 users: {
-                    where: { 
-                        role: { in: ['BRANCH_ADMIN', 'INSTRUCTOR'] }
+                    where: { role: 'BRANCH_ADMIN' }
+                },
+                instructorAssignments: {
+                    include: {
+                        user: { select: { id: true, firstName: true, lastName: true, email: true, phone: true, status: true, createdAt: true } },
+                        department: { select: { id: true, deptCode: true } }
                     }
                 },
                 _count: {
@@ -42,7 +46,8 @@ export class BranchesRepository {
                         departments: true,
                         users: true,
                         courses: true,
-                        students: true
+                        students: true,
+                        instructorAssignments: true
                     }
                 }
             }

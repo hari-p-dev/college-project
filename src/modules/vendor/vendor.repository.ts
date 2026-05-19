@@ -7,8 +7,8 @@ export class VendorRepository {
   }
 
   findUserByEmail(email: string) {
-    return prisma.user.findUnique({ 
-      where: { email }, 
+    return prisma.user.findFirst({ 
+      where: { email: { equals: email, mode: 'insensitive' } }, 
       include: { 
         tenant: true,
         branch: true
@@ -94,23 +94,43 @@ export class VendorRepository {
   }
 
   async findInstructorsByTenant(tenantId: string, branchId?: string) {
+    if (branchId) {
+      // Query join table + fallback to users.branchId for backward compatibility
+      const [assignments, legacyUsers] = await Promise.all([
+        prisma.instructorBranch.findMany({
+          where: { branchId },
+          include: {
+            user: { select: { id: true, firstName: true, lastName: true, email: true, phone: true, tenantId: true, status: true } },
+            branch: { select: { id: true, branchName: true } },
+            department: { select: { id: true, deptCode: true } }
+          }
+        }),
+        prisma.user.findMany({
+          where: { tenantId, role: UserRole.INSTRUCTOR, branchId },
+          select: {
+            id: true, firstName: true, lastName: true, email: true, phone: true, status: true,
+            branch: { select: { id: true, branchName: true } },
+            department: { select: { id: true, deptCode: true } }
+          }
+        })
+      ]);
+
+      const joinTableIds = new Set(assignments.map(a => a.user.id));
+      const fromJoinTable = assignments.map(a => ({
+        id: a.user.id, firstName: a.user.firstName, lastName: a.user.lastName,
+        email: a.user.email, phone: a.user.phone, status: a.user.status, branch: a.branch, department: a.department
+      }));
+      // Add legacy users not yet in join table
+      const fromLegacy = legacyUsers.filter(u => !joinTableIds.has(u.id));
+      return [...fromJoinTable, ...fromLegacy];
+    }
+
     return prisma.user.findMany({
-      where: {
-        tenantId,
-        role: UserRole.INSTRUCTOR,
-        ...(branchId ? { branchId } : {})
-      },
+      where: { tenantId, role: UserRole.INSTRUCTOR },
       select: {
-        id: true,
-        firstName: true,
-        lastName: true,
-        email: true,
-        branch: {
-          select: { id: true, branchName: true }
-        },
-        department: {
-          select: { id: true, deptCode: true }
-        }
+        id: true, firstName: true, lastName: true, email: true, phone: true, status: true,
+        branch: { select: { id: true, branchName: true } },
+        department: { select: { id: true, deptCode: true } }
       }
     });
   }

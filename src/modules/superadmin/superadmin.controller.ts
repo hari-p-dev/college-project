@@ -103,8 +103,13 @@ export class SuperAdminController {
   });
 
   getAllBranches = asyncHandler(async (_req: Request, res: Response) => {
-    const branches = await service.getAllBranches();
-    res.json(success(branches));
+    try {
+      const branches = await service.getAllBranches();
+      res.json(success(branches));
+    } catch (err: any) {
+      console.error('[SuperAdminController] getAllBranches error:', err);
+      throw err;
+    }
   });
 
   updateBranchStatus = asyncHandler(async (req: Request, res: Response) => {

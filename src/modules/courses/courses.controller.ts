@@ -12,8 +12,11 @@ export class CoursesController {
         const { 
             name, content, fee, duration, category, subcategory, schedule, materials, 
             mcqs, thumbnailUrl, chapters: chaptersFromBody, eligibility,
-            durationDays, minAge, maxStudents, trainingMode, departmentId
+            durationDays, minAge, maxStudents, trainingMode, departmentId, assignedTo
         } = req.body;
+
+        // Branch Admin can assign course to an instructor or themselves
+        const effectiveCreatedBy = (role === 'BRANCH_ADMIN' && assignedTo) ? assignedTo : userId;
 
         const { group, label } = CoursesService.getCategoryMetadata(category);
 
@@ -71,7 +74,7 @@ export class CoursesController {
             minAge: minAge ? parseInt(minAge) : null,
             maxStudents: maxStudents ? parseInt(maxStudents) : null,
             trainingMode: trainingMode || 'ONLINE',
-            createdBy: userId,
+            createdBy: effectiveCreatedBy,
             status: (role === 'INSTRUCTOR' || role === 'BRANCH_ADMIN') ? 'PENDING' : 'APPROVED'
         };
 
@@ -128,18 +131,16 @@ export class CoursesController {
             }
         }
 
-        // Security: Instructors ONLY see their own courses
+        // Security: Instructors ONLY see their own courses for the current branch
         if (user && user.role === 'INSTRUCTOR') {
             createdBy = user.userId;
-            // Instructors should see their own courses even if they are PENDING or REJECTED
-            // unless they are specifically looking at public APPROVED courses.
-            // However, we should STILL only show active (non-deleted) courses.
+            branchId = user.branchId!;
             if (status === 'ALL') {
                 isActive = true;
             }
         }
 
-        const courses = await service.getAll({ tenantId, branchId, isActive, status, createdBy });
+        const courses = await service.getAll({ tenantId, branchId, isActive, status, createdBy, user });
         return res.json(success(courses, 'Courses retrieved successfully'));
     });
 

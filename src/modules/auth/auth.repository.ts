@@ -2,8 +2,8 @@ import prisma from '../../db/prisma';
 
 export class AuthRepository {
     findUserByEmail(email: string) {
-        return prisma.user.findUnique({ 
-            where: { email },
+        return prisma.user.findFirst({ 
+            where: { email: { equals: email, mode: 'insensitive' } },
             include: { 
                 branch: true,
                 tenant: true

@@ -8,7 +8,8 @@ const repo = new AuthRepository();
 
 export class AuthService {
     async forgotPassword(email: string) {
-        const user = await repo.findUserByEmail(email);
+        const normalizedEmail = email.toLowerCase().trim();
+        const user = await repo.findUserByEmail(normalizedEmail);
         if (!user) {
             // We return success even if user not found for security reasons
             return { message: 'If an account exists with this email, you will receive an OTP shortly.' };
@@ -46,7 +47,8 @@ export class AuthService {
     }
 
     async verifyForgotPasswordCode(email: string, otp: string) {
-        const user = await repo.findUserByEmail(email);
+        const normalizedEmail = email.toLowerCase().trim();
+        const user = await repo.findUserByEmail(normalizedEmail);
         if (!user) {
             throw Object.assign(new Error('Account not found'), { status: 404 });
         }
@@ -103,7 +105,8 @@ export class AuthService {
     }
 
     async verifyOtp(email: string, otp: string) {
-        const user = await repo.findUserByEmail(email);
+        const normalizedEmail = email.toLowerCase().trim();
+        const user = await repo.findUserByEmail(normalizedEmail);
         if (!user || user.verificationOtp !== otp) {
             throw Object.assign(new Error('Invalid OTP'), { status: 400 });
         }
@@ -114,7 +117,8 @@ export class AuthService {
     }
 
     async resetPassword(email: string, otp: string, newPassword: any) {
-        const user = await repo.findUserByEmail(email);
+        const normalizedEmail = email.toLowerCase().trim();
+        const user = await repo.findUserByEmail(normalizedEmail);
         if (!user || user.verificationOtp !== otp) {
             throw Object.assign(new Error('Invalid OTP'), { status: 400 });
         }
@@ -133,7 +137,8 @@ export class AuthService {
     }
 
     async requestLoginOtp(email: string, requiredRole?: string, password?: string) {
-        const user = await repo.findUserByEmail(email);
+        const normalizedEmail = email.toLowerCase().trim();
+        const user = await repo.findUserByEmail(normalizedEmail);
         if (!user) {
             throw Object.assign(new Error('Account not found'), { status: 404 });
         }
@@ -184,7 +189,8 @@ export class AuthService {
     }
 
     async verifyLoginOtp(email: string, otp: string) {
-        const user = await repo.findUserByEmail(email);
+        const normalizedEmail = email.toLowerCase().trim();
+        const user = await repo.findUserByEmail(normalizedEmail);
         if (!user || user.verificationOtp !== otp) {
             throw Object.assign(new Error('Invalid OTP'), { status: 400 });
         }

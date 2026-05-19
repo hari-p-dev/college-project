@@ -1,211 +1,111 @@
 import { Prisma } from '@prisma/client';
 import prisma from '../../db/prisma';
 
+const rosterInclude = {
+    course: true,
+    schedules: true,
+    sections: {
+        include: {
+            instructor: { select: { id: true, firstName: true, lastName: true, email: true } },
+        },
+    },
+};
+
 export class RosterRepository {
     async createRoster(data: {
         tenantId: string;
         courseId: string;
         name: string;
         branchId?: string;
+        type?: string;
+        createdBy?: string;
         startDate?: Date;
         endDate?: Date;
         schedules: { days: string[]; startTime: string; endTime: string }[];
         sections: { sectionName: string; instructorId?: string; instructorName?: string }[];
     }) {
-        const { sections, schedules, ...rosterData } = data;
-        return await prisma.roster.create({
+        const { sections, schedules, type, ...rosterData } = data;
+        return prisma.roster.create({
             data: {
                 ...rosterData,
-                schedules: {
-                    create: schedules,
-                },
-                sections: {
-                    create: sections,
-                },
+                type: (type as any) || 'WEEKLY',
+                schedules: { create: schedules },
+                sections: { create: sections },
             },
-            include: {
-                course: true,
-                schedules: true,
-                sections: {
-                    include: {
-                        instructor: {
-                            select: {
-                                id: true,
-                                firstName: true,
-                                lastName: true,
-                                email: true,
-                            },
-                        },
-                    },
-                },
-            },
+            include: rosterInclude,
         });
     }
 
-    async findRostersByTenant(tenantId: string, startDate?: Date, endDate?: Date) {
-        if (!tenantId) return [];
+    async findRosters(tenantId: string, branchId?: string, startDate?: Date, endDate?: Date) {
         const where: Prisma.RosterWhereInput = { tenantId };
+        if (branchId) where.branchId = branchId;
         if (startDate && endDate) {
             where.OR = [
-                {
-                    startDate: { lte: endDate },
-                    endDate: { gte: startDate }
-                },
-                {
-                    startDate: null,
-                    endDate: null
-                }
+                { startDate: { lte: endDate }, endDate: { gte: startDate } },
+                { startDate: null, endDate: null },
             ];
         }
-
-        return await prisma.roster.findMany({
-            where,
-            include: {
-                course: true,
-                schedules: true,
-                sections: {
-                    include: {
-                        instructor: {
-                            select: {
-                                id: true,
-                                firstName: true,
-                                lastName: true,
-                            },
-                        },
-                    },
-                },
-            },
-            orderBy: { createdAt: 'desc' },
-        });
+        return prisma.roster.findMany({ where, include: rosterInclude, orderBy: { createdAt: 'desc' } });
     }
 
     async findRosterById(id: string) {
-        return await prisma.roster.findUnique({
-            where: { id },
-            include: {
-                course: true,
-                schedules: true,
-                sections: {
-                    include: {
-                        instructor: {
-                            select: {
-                                id: true,
-                                firstName: true,
-                                lastName: true,
-                            },
-                        },
-                    },
-                },
-            },
-        });
+        return prisma.roster.findUnique({ where: { id }, include: rosterInclude });
     }
 
     async updateRoster(id: string, data: any) {
         const { sections, schedules, ...rosterData } = data;
-
         const updateData: Prisma.RosterUpdateInput = { ...rosterData };
 
         if (schedules) {
-            if (schedules.length === 0) {
-                throw Object.assign(new Error('Cannot update with empty schedules array'), { status: 400 });
-            }
-            updateData.schedules = {
-                deleteMany: {},
-                create: schedules,
-            };
+            updateData.schedules = { deleteMany: {}, create: schedules };
         }
-
         if (sections) {
-            updateData.sections = {
-                deleteMany: {},
-                create: sections,
-            };
+            updateData.sections = { deleteMany: {}, create: sections };
         }
 
-        return await prisma.roster.update({
-            where: { id },
-            data: updateData,
-            include: {
-                course: true,
-                schedules: true,
-                sections: {
-                    include: {
-                        instructor: {
-                            select: {
-                                id: true,
-                                firstName: true,
-                                lastName: true,
-                            },
-                        },
-                    },
-                },
-            },
-        });
+        return prisma.roster.update({ where: { id }, data: updateData, include: rosterInclude });
     }
 
     async deleteRoster(id: string) {
-        return await prisma.roster.delete({ where: { id } });
+        return prisma.roster.delete({ where: { id } });
+    }
+
+    async findRostersByInstructor(userId: string, branchId?: string) {
+        const where: Prisma.RosterWhereInput = {
+            status: 'ACTIVE',
+            sections: { some: { instructorId: userId } },
+        };
+        if (branchId) where.branchId = branchId;
+        return prisma.roster.findMany({ where, include: rosterInclude, orderBy: { createdAt: 'desc' } });
     }
 
     async findRostersForStudent(tenantId: string | undefined, userId: string, startDate?: Date, endDate?: Date) {
-        // 1. Get student's enrolled courses
         const student = await prisma.student.findUnique({
             where: { userId },
             include: {
                 enrollments: {
-                    where: {
-                        ...(tenantId ? { tenantId } : {}),
-                        status: 'ACTIVE'
-                    },
-                    select: { courseId: true, tenantId: true }
-                }
-            }
+                    where: { ...(tenantId ? { tenantId } : {}), status: 'ACTIVE' },
+                    select: { courseId: true, tenantId: true },
+                },
+            },
         });
 
-        if (!student || student.enrollments.length === 0) {
-            return [];
-        }
+        if (!student || student.enrollments.length === 0) return [];
 
-        const courseIds = student.enrollments.map((e: any) => e.courseId);
-        const enrolledTenantIds = [...new Set(student.enrollments.map((e: any) => e.tenantId))];
-
-        // 2. Build query
+        const courseIds = student.enrollments.map(e => e.courseId);
         const where: Prisma.RosterWhereInput = {
-            tenantId: tenantId ? tenantId : { in: enrolledTenantIds },
             courseId: { in: courseIds },
-            status: { in: ['ACTIVE', 'COMPLETED'] as any }
+            status: 'ACTIVE',
+            ...(student.branchId ? { branchId: student.branchId } : {}),
         };
 
         if (startDate && endDate) {
             where.OR = [
-                {
-                    startDate: { lte: endDate },
-                    endDate: { gte: startDate }
-                },
-                {
-                    startDate: null,
-                    endDate: null
-                }
+                { startDate: { lte: endDate }, endDate: { gte: startDate } },
+                { startDate: null, endDate: null },
             ];
         }
 
-        return await prisma.roster.findMany({
-            where,
-            include: {
-                course: true,
-                schedules: true,
-                sections: {
-                    include: {
-                        instructor: {
-                            select: {
-                                id: true,
-                                firstName: true,
-                                lastName: true,
-                            },
-                        },
-                    },
-                },
-            },
-        });
+        return prisma.roster.findMany({ where, include: rosterInclude });
     }
 }
