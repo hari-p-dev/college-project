@@ -68,7 +68,9 @@ const swaggerSpec = swaggerJsdoc({
   },
   apis: ['./src/modules/**/*.swagger.ts'],
 });
-app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+if (process.env.NODE_ENV !== 'production') {
+  app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+}
 export { swaggerSpec };
 
 // Health check
