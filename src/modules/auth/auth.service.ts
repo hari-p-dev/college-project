@@ -177,6 +177,13 @@ export class AuthService {
             }
         }
 
+        // Instructor check
+        if (user.role === 'INSTRUCTOR') {
+            if (!user.tenant || user.tenant.status !== 'ACTIVE') {
+                throw Object.assign(new Error('Your school subscription is Deactivated. Please contact the Super Admin.'), { status: 403 });
+            }
+        }
+
         const otp = generateOtp();
         const otpExpiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
         await repo.updateUser(user.id, { verificationOtp: otp, otpExpiresAt });

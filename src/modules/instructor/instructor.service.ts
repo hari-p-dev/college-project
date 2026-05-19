@@ -125,6 +125,19 @@ export class InstructorService {
       throw Object.assign(new Error('Your account has been deactivated. Contact your administrator.'), { status: 403 });
     }
 
+    // Check if school is active
+    let tenantId = user.tenantId;
+    if (!tenantId && user.branchId) {
+      const branch = await prisma.branch.findUnique({ where: { id: user.branchId }, select: { tenantId: true } });
+      tenantId = branch?.tenantId || null;
+    }
+    if (tenantId) {
+      const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { status: true } });
+      if (!tenant || tenant.status !== 'ACTIVE') {
+        throw Object.assign(new Error('Your school subscription is Deactivated. Please contact the Super Admin.'), { status: 403 });
+      }
+    }
+
     const valid = await comparePassword(data.password, user.password);
     if (!valid) throw Object.assign(new Error('Invalid password'), { status: 401 });
 
