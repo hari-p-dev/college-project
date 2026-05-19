@@ -17,6 +17,7 @@ export class StudentService {
     address?: string; city?: string; state?: string; zipCode?: string;
     emergencyPhone?: string; medicalConditions?: string;
     howHeardAboutUs?: string; studentNotes?: string;
+    role?: string;
   }) {
     const {
       name, email, phone, password, vendorId, courseId, isPayLater,
@@ -69,7 +70,7 @@ export class StudentService {
     const lastName = rest.join(' ') || firstName;
     const hashedPassword = await hashPassword(password);
 
-    const userRole = (targetVendorId && targetCourse && !isPayLater) ? ROLES.STUDENT : ROLES.GUEST_STUDENT;
+    const userRole = body.role === 'PARENT' ? ROLES.PARENT : (targetVendorId && targetCourse && !isPayLater) ? ROLES.STUDENT : ROLES.GUEST_STUDENT;
 
     let enrollmentData;
     let paymentData;
@@ -163,7 +164,7 @@ export class StudentService {
 
   async login(email: string, password: string) {
     const user = await repo.findUserByEmail(email);
-    if (!user || (user.role as string !== ROLES.STUDENT && user.role as string !== ROLES.GUEST_STUDENT)) throw Object.assign(new Error(ERROR_MESSAGES.INVALID_CREDENTIALS), { status: 401 });
+    if (!user || (user.role as string !== ROLES.STUDENT && user.role as string !== ROLES.GUEST_STUDENT && user.role as string !== ROLES.PARENT)) throw Object.assign(new Error(ERROR_MESSAGES.INVALID_CREDENTIALS), { status: 401 });
 
     const valid = await comparePassword(password, user.password);
     if (!valid) throw Object.assign(new Error(ERROR_MESSAGES.INVALID_CREDENTIALS), { status: 401 });
