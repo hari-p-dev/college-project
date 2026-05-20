@@ -15,7 +15,7 @@ export class CoursesService {
         return repo.create(data);
     }
 
-    async getAll(filters: { tenantId?: string; branchId?: string; isActive?: boolean; status?: CourseStatus | 'ALL'; eligibility?: import('@prisma/client').Eligibility; createdBy?: string; user?: { userId: string; role: string } | null } = {}) {
+    async getAll(filters: { tenantId?: string; branchId?: string; isActive?: boolean; status?: CourseStatus | 'ALL'; eligibility?: import('@prisma/client').Eligibility; createdBy?: string; user?: { userId: string; role: string } | null; page?: number; limit?: number } = {}) {
         const { user, ...restFilters } = filters;
 
         // If status is not provided and it's a student/guest view, default to APPROVED
@@ -42,11 +42,12 @@ export class CoursesService {
             }
         }
 
-        let courses = await repo.findAll(finalFilters);
+        const { courses, total } = await repo.findAll(finalFilters);
 
         // Filter by age eligibility for students
+        let filtered = courses;
         if (studentAge !== null) {
-            courses = courses.filter(c => {
+            filtered = courses.filter(c => {
                 if (!c.minAge && !c.maxAge) return true;
                 if (c.minAge && studentAge! < c.minAge) return false;
                 if (c.maxAge && studentAge! > c.maxAge) return false;
@@ -57,21 +58,23 @@ export class CoursesService {
         // Add enrollment counts
         const counts = await prisma.enrollment.groupBy({
             by: ['courseId'],
-            where: { courseId: { in: courses.map(c => c.id) }, status: { in: [EnrollmentStatus.ACTIVE, EnrollmentStatus.PENDING] } },
+            where: { courseId: { in: filtered.map(c => c.id) }, status: { in: [EnrollmentStatus.ACTIVE, EnrollmentStatus.PENDING] } },
             _count: true
         });
         const countMap = Object.fromEntries(counts.map(c => [c.courseId, c._count]));
 
-        return courses.map(c => ({
+        const data = filtered.map(c => ({
             ...c,
             enrollmentCount: countMap[c.id] || 0,
             isFull: c.maxStudents ? (countMap[c.id] || 0) >= c.maxStudents : false
         }));
+
+        return { data, total, page: filters.page || 0, limit: filters.limit || 0 };
     }
 
     async getVendorCourses(tenantId: string) {
         // Vendors should see all their courses regardless of approval status
-        const courses = await repo.findAll({ tenantId, isActive: true });
+        const { courses } = await repo.findAll({ tenantId, isActive: true });
         
         const counts = await prisma.enrollment.groupBy({
             by: ['courseId'],

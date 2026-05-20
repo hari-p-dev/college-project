@@ -140,8 +140,13 @@ export class CoursesController {
             }
         }
 
-        const courses = await service.getAll({ tenantId, branchId, isActive, status, createdBy, user });
-        return res.json(success(courses, 'Courses retrieved successfully'));
+        const page = parseInt(req.query.page as string) || 0;
+        const limit = parseInt(req.query.limit as string) || 0;
+
+        const result = await service.getAll({ tenantId, branchId, isActive, status, createdBy, user, page, limit });
+        return res.json(success(result.data, 'Courses retrieved successfully', {
+            ...(page && limit ? { pagination: { page, limit, total: result.total, totalPages: Math.ceil(result.total / limit) } } : {})
+        }));
     });
 
     getMyCourses = asyncHandler(async (req: Request, res: Response) => {

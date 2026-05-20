@@ -125,6 +125,8 @@ export class CoursesRepository {
         status?: CourseStatus;
         eligibility?: Eligibility;
         createdBy?: string;
+        page?: number;
+        limit?: number;
     } = {}) {
         const where: Prisma.CourseWhereInput = {};
         
@@ -153,90 +155,135 @@ export class CoursesRepository {
             where.createdBy = filters.createdBy;
         }
 
-        const courses = await prisma.course.findMany({
-            where: {
-                ...where,
-                ...(filters.isActive === true ? { tenant: { status: 'ACTIVE' } } : {}),
-            },
-            include: {
-                tenant: {
-                    select: {
-                        name: true,
-                    }
+        const fullWhere = {
+            ...where,
+            ...(filters.isActive === true ? { tenant: { status: 'ACTIVE' as const } } : {}),
+        };
+
+        const page = filters.page || 0;
+        const limit = filters.limit || 0;
+
+        const [courses, total] = await Promise.all([
+            prisma.course.findMany({
+                where: fullWhere,
+                include: {
+                    tenant: { select: { name: true } },
+                    branch: { select: { id: true, branchName: true } },
+                    creator: { select: { firstName: true, lastName: true } }
                 },
-                branch: {
-                    select: {
-                        id: true,
-                        branchName: true,
-                    }
-                },
-                creator: {
-                    select: {
-                        firstName: true,
-                        lastName: true
-                    }
-                }
-            },
-            orderBy: {
-                createdAt: 'desc',
-            },
-        });
-        return courses;
+                orderBy: { createdAt: 'desc' },
+                ...(page && limit ? { skip: (page - 1) * limit, take: limit } : {}),
+            }),
+            page && limit ? prisma.course.count({ where: fullWhere }) : Promise.resolve(0),
+        ]);
+
+        return { courses, total };
     }
 
     async update(id: string, data: any) {
         return prisma.$transaction(async (tx) => {
             const { chapters, ...rest } = data;
 
-            // 1. Delete all existing chapters (and their lessons/mcqs/questions via cascade)
+            // 1. Update course fields
+            await tx.course.update({ where: { id }, data: rest });
+
+            // 2. Upsert chapters and lessons (preserving IDs for student progress)
             if (chapters) {
-                await tx.chapter.deleteMany({ where: { courseId: id } });
+                const existingChapters = await tx.chapter.findMany({
+                    where: { courseId: id },
+                    include: { lessons: { include: { mcq: { include: { questions: true } } } } }
+                });
+
+                const incomingChapterIds = chapters.filter((c: any) => c.id).map((c: any) => c.id);
+                const incomingLessonIds: string[] = [];
+                chapters.forEach((c: any) => (c.lessons || []).forEach((l: any) => { if (l.id) incomingLessonIds.push(l.id); }));
+
+                // Delete chapters not in incoming payload
+                const chaptersToDelete = existingChapters.filter(c => !incomingChapterIds.includes(c.id));
+                if (chaptersToDelete.length > 0) {
+                    await tx.chapter.deleteMany({ where: { id: { in: chaptersToDelete.map(c => c.id) } } });
+                }
+
+                // Delete lessons not in incoming payload (from remaining chapters)
+                const existingLessonIds = existingChapters
+                    .filter(c => incomingChapterIds.includes(c.id))
+                    .flatMap(c => c.lessons.map(l => l.id));
+                const lessonsToDelete = existingLessonIds.filter(lid => !incomingLessonIds.includes(lid));
+                if (lessonsToDelete.length > 0) {
+                    await tx.lesson.deleteMany({ where: { id: { in: lessonsToDelete } } });
+                }
+
+                // Upsert chapters and lessons
+                for (const chapter of chapters) {
+                    const chapterData = { title: chapter.title, order: chapter.order, courseId: id };
+
+                    let chapterId: string;
+                    if (chapter.id) {
+                        await tx.chapter.update({ where: { id: chapter.id }, data: chapterData });
+                        chapterId = chapter.id;
+                    } else {
+                        const created = await tx.chapter.create({ data: chapterData });
+                        chapterId = created.id;
+                    }
+
+                    for (const lesson of (chapter.lessons || [])) {
+                        const lessonData = {
+                            title: lesson.title,
+                            content: lesson.content,
+                            type: lesson.type,
+                            contentUrl: lesson.contentUrl,
+                            order: lesson.order,
+                            chapterId,
+                        };
+
+                        let lessonId: string;
+                        if (lesson.id) {
+                            await tx.lesson.update({ where: { id: lesson.id }, data: lessonData });
+                            lessonId = lesson.id;
+                        } else {
+                            const created = await tx.lesson.create({ data: lessonData });
+                            lessonId = created.id;
+                        }
+
+                        // Handle MCQ
+                        if (lesson.mcq) {
+                            const existingMcq = await tx.mcq.findUnique({ where: { lessonId } });
+                            if (existingMcq) {
+                                await tx.mcqQuestion.deleteMany({ where: { mcqId: existingMcq.id } });
+                                await tx.mcq.update({
+                                    where: { id: existingMcq.id },
+                                    data: {
+                                        title: lesson.mcq.title,
+                                        questions: { create: (lesson.mcq.questions || []).map((q: any) => ({ question: q.question, options: q.options, correctAnswer: q.correctAnswer })) }
+                                    }
+                                });
+                            } else {
+                                await tx.mcq.create({
+                                    data: {
+                                        lessonId,
+                                        title: lesson.mcq.title,
+                                        questions: { create: (lesson.mcq.questions || []).map((q: any) => ({ question: q.question, options: q.options, correctAnswer: q.correctAnswer })) }
+                                    }
+                                });
+                            }
+                        } else {
+                            // Remove MCQ if it was removed from the lesson
+                            await tx.mcq.deleteMany({ where: { lessonId } });
+                        }
+                    }
+                }
             }
 
-            // 2. Perform the update
-            return tx.course.update({
+            // 3. Return updated course
+            return tx.course.findUnique({
                 where: { id },
-                data: {
-                    ...rest,
-                    chapters: chapters ? {
-                        create: chapters.map((chapter: any) => ({
-                            title: chapter.title,
-                            order: chapter.order,
-                            lessons: {
-                                create: (chapter.lessons || []).map((lesson: any) => ({
-                                    title: lesson.title,
-                                    content: lesson.content,
-                                    type: lesson.type,
-                                    contentUrl: lesson.contentUrl,
-                                    order: lesson.order,
-                                    mcq: lesson.mcq ? {
-                                        create: {
-                                            title: lesson.mcq.title,
-                                            questions: {
-                                                create: (lesson.mcq.questions || []).map((q: any) => ({
-                                                    question: q.question,
-                                                    options: q.options,
-                                                    correctAnswer: q.correctAnswer,
-                                                })),
-                                            },
-                                        }
-                                    } : undefined,
-                                })),
-                            },
-                        })),
-                    } : undefined,
-                },
                 include: {
                     chapters: {
+                        orderBy: { order: 'asc' },
                         include: {
                             lessons: {
-                                include: {
-                                    mcq: {
-                                        include: {
-                                            questions: true
-                                        }
-                                    }
-                                }
+                                orderBy: { order: 'asc' },
+                                include: { mcq: { include: { questions: true } } }
                             }
                         }
                     }
