@@ -25,8 +25,6 @@ import path from 'path';
 const app = express();
 
 // Middleware
-app.use(helmet());
-app.use(rateLimit({ windowMs: 15 * 60 * 1000, max: 100, standardHeaders: true, legacyHeaders: false }));
 const whitelist = [
   'http://localhost:5173',
   'http://localhost:3000',
@@ -43,6 +41,10 @@ const corsOptions = {
   credentials: true,
 };
 app.use(cors(corsOptions));
+app.use(helmet({ crossOriginResourcePolicy: false }));
+if (process.env.NODE_ENV === 'production') {
+  app.use(rateLimit({ windowMs: 15 * 60 * 1000, max: 1000, standardHeaders: true, legacyHeaders: false }));
+}
 app.use(express.json({
   verify: (req: any, _res, buf) => {
     if (req.originalUrl.startsWith('/api/payments/webhook')) {

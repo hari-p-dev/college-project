@@ -154,7 +154,10 @@ export class CoursesRepository {
         }
 
         const courses = await prisma.course.findMany({
-            where,
+            where: {
+                ...where,
+                ...(filters.isActive === true ? { tenant: { status: 'ACTIVE' } } : {}),
+            },
             include: {
                 tenant: {
                     select: {

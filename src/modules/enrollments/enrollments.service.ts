@@ -25,8 +25,8 @@ export class EnrollmentsService {
             throw Object.assign(new Error('Course not found'), { status: 404 });
         }
 
-        // 2.5 Age Gate Enforcement
-        if ((course.minAge || course.maxAge) && student.dateOfBirth) {
+        // 2.5 Age Gate Enforcement (skip for parents)
+        if (student.user.role !== 'PARENT' && (course.minAge || course.maxAge) && student.dateOfBirth) {
             const birthDate = new Date(student.dateOfBirth);
             const today = new Date();
             let age = today.getFullYear() - birthDate.getFullYear();

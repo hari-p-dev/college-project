@@ -48,8 +48,8 @@ export class StudentService {
 
     if (await repo.findUserByEmail(email)) throw Object.assign(new Error(ERROR_MESSAGES.EMAIL_EXISTS), { status: 409 });
     
-    // 2.5 Age Gate Enforcement for Course Registration
-    if (targetCourse && targetCourse.minAge && dateOfBirth) {
+    // 2.5 Age Gate Enforcement for Course Registration (skip for parents)
+    if (body.role !== 'PARENT' && targetCourse && targetCourse.minAge && dateOfBirth) {
       const birthDate = new Date(dateOfBirth);
       const today = new Date();
       let age = today.getFullYear() - birthDate.getFullYear();
