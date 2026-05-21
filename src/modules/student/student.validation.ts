@@ -30,6 +30,7 @@ export const studentRegisterSchema = ValidateSchema.object({
 export const studentLoginSchema = ValidateSchema.object({
   email,
   password: ValidateSchema.string().min(1),
+  requiredRole: ValidateSchema.enum(['STUDENT', 'PARENT']).optional(),
 });
 
 /**

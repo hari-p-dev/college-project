@@ -162,9 +162,17 @@ export class StudentService {
     return { message: 'New OTP sent successfully' };
   }
 
-  async login(email: string, password: string) {
+  async login(email: string, password: string, requiredRole?: string) {
     const user = await repo.findUserByEmail(email);
     if (!user || (user.role as string !== ROLES.STUDENT && user.role as string !== ROLES.GUEST_STUDENT && user.role as string !== ROLES.PARENT)) throw Object.assign(new Error(ERROR_MESSAGES.INVALID_CREDENTIALS), { status: 401 });
+
+    // Enforce portal-specific login
+    if (requiredRole === 'STUDENT' && user.role as string === ROLES.PARENT) {
+      throw Object.assign(new Error('Please use the Parent Login page to sign in.'), { status: 403 });
+    }
+    if (requiredRole === 'PARENT' && user.role as string !== ROLES.PARENT) {
+      throw Object.assign(new Error('Please use the Student Login page to sign in.'), { status: 403 });
+    }
 
     const valid = await comparePassword(password, user.password);
     if (!valid) throw Object.assign(new Error(ERROR_MESSAGES.INVALID_CREDENTIALS), { status: 401 });

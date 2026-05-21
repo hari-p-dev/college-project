@@ -93,7 +93,7 @@ export class CoursesController {
 
         // If SUPER_ADMIN, we don't restrict by tenantId or branchId (pass null)
         const reviewerTenantId = role === 'SUPER_ADMIN' ? null : tenantId;
-        const reviewerBranchId = (role === 'SUPER_ADMIN' || role === 'VENDOR' || role === 'ADMIN') ? null : branchId;
+        const reviewerBranchId = (role === 'SUPER_ADMIN' || role === 'VENDOR') ? null : branchId;
 
         const course = await service.approveStatus(id as string, reviewerTenantId ?? null, status as any, remarks as string, reviewerBranchId ?? null);
         
@@ -166,7 +166,7 @@ export class CoursesController {
         // Security: Strip sensitive MCQ data for students/guests
         const user = req.user;
         const isStudent = user && (user.role === 'STUDENT' || user.role === 'GUEST_STUDENT');
-        const isPrivileged = user && (user.role === 'VENDOR' || user.role === 'ADMIN' || user.role === 'SUPER_ADMIN');
+        const isPrivileged = user && (user.role === 'VENDOR' || user.role === 'SUPER_ADMIN');
 
         if (!isPrivileged) {
             // Remove correctAnswer from all MCQs in the response

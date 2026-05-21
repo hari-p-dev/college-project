@@ -16,8 +16,8 @@ export class StudentController {
   });
 
   login = asyncHandler(async (req: Request, res: Response) => {
-    const { email, password } = req.body;
-    const data = await service.login(email, password);
+    const { email, password, requiredRole } = req.body;
+    const data = await service.login(email, password, requiredRole);
     res.json(success(data, 'Login successful'));
   });
 
