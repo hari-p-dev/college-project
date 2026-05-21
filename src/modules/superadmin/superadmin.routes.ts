@@ -32,6 +32,8 @@ router.delete('/vendors/:id', authJwt, requireRole(ROLES.SUPER_ADMIN), ctrl.dele
 
 // Course Approvals
 router.get('/courses/pending', authJwt, requireRole(ROLES.SUPER_ADMIN), ctrl.getPendingCourses);
+router.get('/courses', authJwt, requireRole(ROLES.SUPER_ADMIN), ctrl.getAllCourses);
+router.patch('/courses/:id/toggle-active', authJwt, requireRole(ROLES.SUPER_ADMIN), ctrl.toggleCourseActive);
 
 // Branch Approvals
 router.get('/branches/pending', authJwt, requireRole(ROLES.SUPER_ADMIN), ctrl.getPendingBranches);

@@ -201,6 +201,8 @@ model Course {
   trainingMode     TrainingMode     @default(ONLINE) // Mode of training: Offline, Online, Hybrid
   createdBy        String?
   creator          User?            @relation("CourseCreator", fields: [createdBy], references: [id])
+  deactivatedBySuperAdmin Boolean  @default(false)
+  deactivationRemarks     String?
 
   @@index([tenantId, isActive])
   @@index([category])

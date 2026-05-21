@@ -582,4 +582,122 @@ export class SuperAdminService {
       data: { status: status as TenantStatus }
     });
   }
+
+  async getAllCourses(filters: { search?: string; status?: string; tenantId?: string; isActive?: string }) {
+    const where: any = {};
+    if (filters.status) where.status = filters.status;
+    if (filters.tenantId) where.tenantId = filters.tenantId;
+    if (filters.isActive !== undefined && filters.isActive !== '') where.isActive = filters.isActive === 'true';
+    if (filters.search) where.name = { contains: filters.search, mode: 'insensitive' };
+
+    return prisma.course.findMany({
+      where,
+      select: {
+        id: true,
+        name: true,
+        category: true,
+        fee: true,
+        status: true,
+        isActive: true,
+        deactivatedBySuperAdmin: true,
+        deactivationRemarks: true,
+        createdAt: true,
+        tenant: { select: { id: true, name: true } },
+        _count: { select: { enrollments: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async toggleCourseActive(id: string, remarks?: string) {
+    const course = await prisma.course.findUnique({
+      where: { id },
+      include: {
+        tenant: { select: { name: true, email: true } },
+        creator: { select: { id: true, email: true, firstName: true, lastName: true, role: true, branchId: true } },
+      },
+    });
+    if (!course) throw Object.assign(new Error('Course not found'), { status: 404 });
+
+    const isDeactivating = course.isActive;
+
+    const updated = await prisma.course.update({
+      where: { id },
+      data: {
+        isActive: !course.isActive,
+        deactivatedBySuperAdmin: isDeactivating ? true : false,
+        deactivationRemarks: isDeactivating ? (remarks || null) : null,
+      },
+      select: { id: true, name: true, isActive: true, deactivatedBySuperAdmin: true, deactivationRemarks: true },
+    });
+
+    // Send emails asynchronously
+    try {
+      const vendorName = course.tenant.name;
+
+      if (isDeactivating && remarks) {
+        // Deactivation emails
+        const { sendCourseDeactivationEmail } = await import('../../shared/utils/mailer');
+
+        sendCourseDeactivationEmail(course.tenant.email, vendorName, course.name, remarks, vendorName)
+          .catch(err => console.error('Failed to send deactivation email to vendor:', err));
+
+        if (course.creator) {
+          if (course.creator.role === 'BRANCH_ADMIN') {
+            sendCourseDeactivationEmail(course.creator.email, `${course.creator.firstName} ${course.creator.lastName}`, course.name, remarks, vendorName)
+              .catch(err => console.error('Failed to send deactivation email to branch admin:', err));
+          }
+
+          if (course.creator.role === 'INSTRUCTOR') {
+            sendCourseDeactivationEmail(course.creator.email, `${course.creator.firstName} ${course.creator.lastName}`, course.name, remarks, vendorName)
+              .catch(err => console.error('Failed to send deactivation email to instructor:', err));
+
+            if (course.creator.branchId) {
+              const branchAdmin = await prisma.user.findFirst({
+                where: { branchId: course.creator.branchId, role: UserRole.BRANCH_ADMIN, status: UserStatus.ACTIVE },
+                select: { email: true, firstName: true, lastName: true },
+              });
+              if (branchAdmin) {
+                sendCourseDeactivationEmail(branchAdmin.email, `${branchAdmin.firstName} ${branchAdmin.lastName}`, course.name, remarks, vendorName)
+                  .catch(err => console.error('Failed to send deactivation email to branch admin:', err));
+              }
+            }
+          }
+        }
+      } else if (!isDeactivating) {
+        // Activation emails
+        const { sendCourseActivationEmail } = await import('../../shared/utils/mailer');
+
+        sendCourseActivationEmail(course.tenant.email, vendorName, course.name, vendorName)
+          .catch(err => console.error('Failed to send activation email to vendor:', err));
+
+        if (course.creator) {
+          if (course.creator.role === 'BRANCH_ADMIN') {
+            sendCourseActivationEmail(course.creator.email, `${course.creator.firstName} ${course.creator.lastName}`, course.name, vendorName)
+              .catch(err => console.error('Failed to send activation email to branch admin:', err));
+          }
+
+          if (course.creator.role === 'INSTRUCTOR') {
+            sendCourseActivationEmail(course.creator.email, `${course.creator.firstName} ${course.creator.lastName}`, course.name, vendorName)
+              .catch(err => console.error('Failed to send activation email to instructor:', err));
+
+            if (course.creator.branchId) {
+              const branchAdmin = await prisma.user.findFirst({
+                where: { branchId: course.creator.branchId, role: UserRole.BRANCH_ADMIN, status: UserStatus.ACTIVE },
+                select: { email: true, firstName: true, lastName: true },
+              });
+              if (branchAdmin) {
+                sendCourseActivationEmail(branchAdmin.email, `${branchAdmin.firstName} ${branchAdmin.lastName}`, course.name, vendorName)
+                  .catch(err => console.error('Failed to send activation email to branch admin:', err));
+              }
+            }
+          }
+        }
+      }
+    } catch (err) {
+      console.error('Failed to send course status emails:', err);
+    }
+
+    return updated;
+  }
 }

@@ -647,3 +647,76 @@ export async function sendEnrollmentExpiryReminder(details: {
 
   await transporter.sendMail(mailOptions);
 }
+
+export async function sendCourseDeactivationEmail(
+  toEmail: string,
+  recipientName: string,
+  courseName: string,
+  remarks: string,
+  vendorName: string
+) {
+  const mailOptions = {
+    from: `"Learn2Drive Platform" <${process.env.SMTP_FROM || 'noreply@learn2drive.com'}>`,
+    to: toEmail,
+    subject: `Course Deactivated: ${courseName}`,
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;">
+        <div style="background: linear-gradient(135deg, #dc2626, #991b1b); padding: 30px; text-align: center;">
+          <h1 style="color: #fff; margin: 0; font-size: 24px;">Course Deactivated</h1>
+        </div>
+        <div style="padding: 30px;">
+          <p>Hi <strong>${recipientName}</strong>,</p>
+          <p>The following course has been <strong>deactivated</strong> by the Super Admin:</p>
+          <div style="background: #fef2f2; border-left: 4px solid #dc2626; padding: 16px; margin: 20px 0; border-radius: 4px;">
+            <p style="margin: 0 0 8px 0;"><strong>Course:</strong> ${courseName}</p>
+            <p style="margin: 0 0 8px 0;"><strong>School:</strong> ${vendorName}</p>
+            <p style="margin: 0;"><strong>Reason:</strong> ${remarks}</p>
+          </div>
+          <p style="color: #666; font-size: 14px;">This course is no longer visible to students and cannot be reactivated without Super Admin approval. Existing enrolled students will retain access to their current progress.</p>
+          <p style="color: #666; font-size: 14px;">If you believe this was done in error, please contact the Super Admin.</p>
+          <p>Best regards,<br/>The Learn2Drive Platform Team</p>
+        </div>
+        <div style="background: #f9f9f9; padding: 20px; text-align: center; font-size: 12px; color: #999;">
+          &copy; ${new Date().getFullYear()} Learn2Drive Academy. All rights reserved.
+        </div>
+      </div>
+    `,
+  };
+
+  await transporter.sendMail(mailOptions);
+}
+
+export async function sendCourseActivationEmail(
+  toEmail: string,
+  recipientName: string,
+  courseName: string,
+  vendorName: string
+) {
+  const mailOptions = {
+    from: `"Learn2Drive Platform" <${process.env.SMTP_FROM || 'noreply@learn2drive.com'}>`,
+    to: toEmail,
+    subject: `Course Reactivated: ${courseName}`,
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;">
+        <div style="background: linear-gradient(135deg, #059669, #047857); padding: 30px; text-align: center;">
+          <h1 style="color: #fff; margin: 0; font-size: 24px;">Course Reactivated</h1>
+        </div>
+        <div style="padding: 30px;">
+          <p>Hi <strong>${recipientName}</strong>,</p>
+          <p>Great news! The following course has been <strong>reactivated</strong> by the Super Admin:</p>
+          <div style="background: #ecfdf5; border-left: 4px solid #059669; padding: 16px; margin: 20px 0; border-radius: 4px;">
+            <p style="margin: 0 0 8px 0;"><strong>Course:</strong> ${courseName}</p>
+            <p style="margin: 0;"><strong>School:</strong> ${vendorName}</p>
+          </div>
+          <p style="color: #666; font-size: 14px;">This course is now visible to students again and open for new enrollments.</p>
+          <p>Best regards,<br/>The Learn2Drive Platform Team</p>
+        </div>
+        <div style="background: #f9f9f9; padding: 20px; text-align: center; font-size: 12px; color: #999;">
+          &copy; ${new Date().getFullYear()} Learn2Drive Academy. All rights reserved.
+        </div>
+      </div>
+    `,
+  };
+
+  await transporter.sendMail(mailOptions);
+}

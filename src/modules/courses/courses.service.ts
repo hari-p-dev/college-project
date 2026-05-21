@@ -220,6 +220,12 @@ export class CoursesService {
         if (tenantId && existing.tenantId !== tenantId) {
             throw Object.assign(new Error('Forbidden: Not authorized to update this course'), { status: 403 });
         }
+
+        // Prevent reactivation of courses deactivated by super admin
+        if (data.isActive === true && (existing as any).deactivatedBySuperAdmin) {
+            throw Object.assign(new Error('This course was deactivated by the Super Admin and cannot be reactivated. Please contact the Super Admin.'), { status: 403 });
+        }
+
         return repo.update(id, data);
     }
 

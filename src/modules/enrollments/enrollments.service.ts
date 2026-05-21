@@ -25,6 +25,11 @@ export class EnrollmentsService {
             throw Object.assign(new Error('Course not found'), { status: 404 });
         }
 
+        // Block enrollment on deactivated courses
+        if (!course.isActive) {
+            throw Object.assign(new Error('This course is currently not available for enrollment.'), { status: 403 });
+        }
+
         // 2.5 Age Gate Enforcement (skip for parents)
         if (student.user.role !== 'PARENT' && (course.minAge || course.maxAge) && student.dateOfBirth) {
             const birthDate = new Date(student.dateOfBirth);
