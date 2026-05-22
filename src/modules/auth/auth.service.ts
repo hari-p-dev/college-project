@@ -7,12 +7,19 @@ import { sendLoginOtpEmail, sendForgotPasswordOtp, sendPasswordResetSuccessEmail
 const repo = new AuthRepository();
 
 export class AuthService {
-    async forgotPassword(email: string) {
+    async forgotPassword(email: string, requiredRole?: string) {
         const normalizedEmail = email.toLowerCase().trim();
         const user = await repo.findUserByEmail(normalizedEmail);
         if (!user) {
-            // We return success even if user not found for security reasons
+            if (requiredRole === 'INSTRUCTOR') {
+                throw Object.assign(new Error('It is not a registered Instructor email'), { status: 404 });
+            }
             return { message: 'If an account exists with this email, you will receive an OTP shortly.' };
+        }
+
+        // Role check for portal-specific forgot password
+        if (requiredRole === 'INSTRUCTOR' && user.role !== 'INSTRUCTOR') {
+            throw Object.assign(new Error('It is not a registered Instructor email'), { status: 404 });
         }
 
         // Branch Admin check

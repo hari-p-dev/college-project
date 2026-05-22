@@ -22,7 +22,7 @@ export class VendorRepository {
         where: { id },
         select: {
           id: true, firstName: true, lastName: true, email: true,
-          phone: true, role: true, tenantId: true, createdAt: true,
+          phone: true, role: true, tenantId: true, branchId: true, createdAt: true,
           requiresPasswordReset: true,
           tenant: { 
             select: { 

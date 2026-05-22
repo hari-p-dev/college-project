@@ -132,6 +132,13 @@ export class VendorService {
       );
     }
 
+    // For branch admins, only show their assigned branch
+    if (user.role === 'BRANCH_ADMIN' && user.tenant && (user as any).branchId) {
+      (user as any).tenant.branches = (user.tenant as any).branches.filter(
+        (b: any) => b.id === (user as any).branchId
+      );
+    }
+
     return user;
   }
 
@@ -169,6 +176,11 @@ export class VendorService {
         where: { id: userId },
         data: { firstName, lastName, phone },
       });
+
+      // Branch admins and instructors can only update their own user details
+      if (user.role === 'BRANCH_ADMIN' || user.role === 'INSTRUCTOR') {
+        return { user: updatedUser, tenant: null };
+      }
 
       let updatedTenant = null;
       if (tenant && user.tenantId) {

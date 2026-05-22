@@ -6,8 +6,8 @@ const service = new AuthService();
 
 export class AuthController {
     forgotPassword = asyncHandler(async (req: Request, res: Response) => {
-        const { email } = req.body;
-        const { message } = await service.forgotPassword(email);
+        const { email, requiredRole } = req.body;
+        const { message } = await service.forgotPassword(email, requiredRole);
         res.status(200).json(success(null, message));
     });
 
