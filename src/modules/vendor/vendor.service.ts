@@ -119,6 +119,19 @@ export class VendorService {
   async getProfile(userId: string) {
     const user = await repo.findUserById(userId);
     if (!user) throw Object.assign(new Error(ERROR_MESSAGES.VENDOR_USER_NOT_FOUND), { status: 404 });
+
+    // For instructors, only show branches they are assigned to
+    if (user.role === 'INSTRUCTOR' && user.tenant) {
+      const assignments = await prisma.instructorBranch.findMany({
+        where: { userId },
+        select: { branchId: true },
+      });
+      const assignedBranchIds = new Set(assignments.map(a => a.branchId));
+      (user as any).tenant.branches = (user.tenant as any).branches.filter(
+        (b: any) => assignedBranchIds.has(b.id)
+      );
+    }
+
     return user;
   }
 
