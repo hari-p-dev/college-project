@@ -105,7 +105,7 @@ export class VendorService {
       token,
       user: { 
         id: user.id, 
-        name: `${user.firstName} ${user.lastName}`, 
+        name: user.lastName && user.lastName !== user.firstName ? `${user.firstName} ${user.lastName}` : user.firstName, 
         email: user.email, 
         role: user.role, 
         tenantId: user.tenantId,
