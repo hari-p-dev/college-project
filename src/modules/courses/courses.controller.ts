@@ -199,7 +199,9 @@ export class CoursesController {
                             }
                         });
                     });
-                    // Do NOT throw 403 here, we need metadata for checkout/dashboard previews
+                    // Check if student is enrolled (pay-later)
+                    const enrollment = await prisma.enrollment.findFirst({ where: { studentId: student.id, courseId: id } });
+                    (course as any).isEnrolled = !!enrollment;
                     (course as any).isPaid = false;
                     (course as any).paymentRequired = true;
                 } else {

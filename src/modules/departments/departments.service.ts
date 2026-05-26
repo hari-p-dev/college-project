@@ -14,7 +14,7 @@ export class DepartmentsService {
   }) {
     const existing = await repo.findByCode(data.deptCode, data.tenantId);
     if (existing) {
-      throw Object.assign(new Error('Department code already exists in your school'), { status: 400 });
+      throw Object.assign(new Error('Department code already exists in your vendor'), { status: 400 });
     }
 
     return repo.create({

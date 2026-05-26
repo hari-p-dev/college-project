@@ -34,4 +34,10 @@ export class EnrollmentsController {
         await service.updateProgress(student.id, courseId, progress);
         res.json(success(null, 'Progress updated'));
     });
+
+    cancelEnrollment = asyncHandler(async (req: Request, res: Response) => {
+        const courseId = req.params.courseId as string;
+        const result = await service.cancelEnrollment(req.user!.userId, courseId);
+        res.json(success(result, 'Enrollment cancelled successfully'));
+    });
 }

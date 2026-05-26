@@ -5,7 +5,7 @@ const password = ValidateSchema.string().min(6, 'Password must be at least 6 cha
 
 export const vendorRegisterSchema = ValidateSchema.object({
   // Step 1
-  vendorName: ValidateSchema.string().min(3, 'School name must be at least 3 characters').trim(),
+  vendorName: ValidateSchema.string().min(3, 'Vendor name must be at least 3 characters').trim(),
   vendorEmail: email,
   vendorPhone: ValidateSchema.string().regex(/^\d{10}$/, 'Phone number must be exactly 10 digits'),
   vendorAddress: ValidateSchema.string().min(5, 'Address must be at least 5 characters').trim(),
@@ -34,7 +34,7 @@ export const vendorUpdateProfileSchema = ValidateSchema.object({
   lastName: ValidateSchema.string().min(1, 'Name must contain at least 1 character').optional(),
   phone: ValidateSchema.string().regex(/^\d{10}$/, 'Phone number must be 10 digits').optional().or(ValidateSchema.literal('')),
   tenant: ValidateSchema.object({
-    name: ValidateSchema.string().min(3, 'School name must be at least 3 characters').optional(),
+    name: ValidateSchema.string().min(3, 'Vendor name must be at least 3 characters').optional(),
     street: ValidateSchema.string().min(5, 'Address must be at least 5 characters').optional(),
     address: ValidateSchema.string().min(5, 'Address must be at least 5 characters').optional(),
     description: ValidateSchema.string().optional().or(ValidateSchema.literal('')),

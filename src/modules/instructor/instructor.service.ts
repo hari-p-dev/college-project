@@ -48,25 +48,25 @@ export class InstructorService {
       lName = parts.slice(1).join(' ') || 'Instructor';
     }
 
-    // Check if instructor already exists in this tenant
-    const existingUser = await prisma.user.findFirst({
-      where: { email, role: UserRole.INSTRUCTOR, tenantId: data.tenantId }
-    });
+    // Check if email already exists across all users
+    const existingUser = await prisma.user.findUnique({ where: { email } });
 
     if (existingUser) {
-      // Check if already assigned to this branch
-      const existingAssignment = await prisma.instructorBranch.findUnique({
-        where: { userId_branchId: { userId: existingUser.id, branchId: data.branchId } }
-      });
-      if (existingAssignment) {
-        throw Object.assign(new Error('Instructor is already assigned to this branch'), { status: 409 });
+      // If it's an instructor in the same tenant, allow multi-branch assignment
+      if (existingUser.role === UserRole.INSTRUCTOR && existingUser.tenantId === data.tenantId) {
+        const existingAssignment = await prisma.instructorBranch.findUnique({
+          where: { userId_branchId: { userId: existingUser.id, branchId: data.branchId } }
+        });
+        if (existingAssignment) {
+          throw Object.assign(new Error('Instructor is already assigned to this branch'), { status: 409 });
+        }
+        await prisma.instructorBranch.create({
+          data: { userId: existingUser.id, branchId: data.branchId, departmentId: data.departmentId }
+        });
+        return existingUser;
       }
-
-      // Assign existing instructor to new branch
-      await prisma.instructorBranch.create({
-        data: { userId: existingUser.id, branchId: data.branchId, departmentId: data.departmentId }
-      });
-      return existingUser;
+      // Otherwise, block creation — email is taken
+      throw Object.assign(new Error('This email address is already registered. Please use a different email.'), { status: 409 });
     }
 
     // Create new instructor
@@ -134,7 +134,7 @@ export class InstructorService {
     if (tenantId) {
       const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { status: true } });
       if (!tenant || tenant.status !== 'ACTIVE') {
-        throw Object.assign(new Error('Your school subscription is Deactivated. Please contact the Super Admin.'), { status: 403 });
+        throw Object.assign(new Error('Your vendor subscription is Deactivated. Please contact the Super Admin.'), { status: 403 });
       }
     }
 
@@ -209,7 +209,16 @@ export class InstructorService {
 
   async updateInstructor(id: string, data: { firstName?: string; lastName?: string; email?: string; phone?: string; branchId?: string; departmentId?: string }) {
     const { branchId, departmentId, ...userData } = data;
-    // Update user fields (name, email, phone) — not branchId
+
+    if (userData.email) {
+      const email = userData.email.toLowerCase().trim();
+      const existing = await prisma.user.findFirst({ where: { email, id: { not: id } } });
+      if (existing) {
+        throw Object.assign(new Error('This email address is already registered. Please use a different email.'), { status: 409 });
+      }
+      userData.email = email;
+    }
+
     const updated = await prisma.user.update({ where: { id }, data: { ...userData, departmentId } });
 
     // Update departmentId in the join table for the specified branch

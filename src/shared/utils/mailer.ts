@@ -139,10 +139,10 @@ export async function sendVendorApprovalEmail(toEmail: string, adminName: string
   const mailOptions = {
     from: `"Learn2Drive Academy" <${env.SMTP_USER}>`,
     to: toEmail,
-    subject: 'Your School Account is Approved!',
+    subject: 'Your Vendor Account is Approved!',
     html: `
       <h2>Congratulations ${adminName}!</h2>
-      <p>Your school, <strong>${vendorName}</strong>, has been approved on Learn2Drive Academy.</p>
+      <p>Your vendor, <strong>${vendorName}</strong>, has been approved on Learn2Drive Academy.</p>
       <p>You can now log in and start managing your courses and students.</p>
       <p><a href="http://localhost:3000/login">Login to Dashboard</a></p>
     `,
@@ -157,7 +157,7 @@ export async function sendVendorRejectionEmail(toEmail: string, adminName: strin
   const mailOptions = {
     from: `"Learn2Drive Academy" <${env.SMTP_USER}>`,
     to: toEmail,
-    subject: 'Update Regarding Your School Registration',
+    subject: 'Update Regarding Your Vendor Registration',
     html: `
       <h2>Hello ${adminName},</h2>
       <p>Regarding your registration for <strong>${vendorName}</strong>.</p>
@@ -274,7 +274,7 @@ export async function sendVendorSubscriptionReminder(details: {
                     </p>
                     <p style="color: #374151; font-size: 15px; margin: 0 0 20px;">
                       ${isFirstTime
-                        ? `Your school <strong>${details.vendorName}</strong> has been approved on Learn2Drive Academy. To activate your dashboard, please complete your monthly subscription payment.`
+                        ? `Your vendor <strong>${details.vendorName}</strong> has been approved on Learn2Drive Academy. To activate your dashboard, please complete your monthly subscription payment.`
                         : `Your subscription for <strong>${details.vendorName}</strong> is currently <strong>${details.subscriptionStatus}</strong>. Please update your payment to restore dashboard access.`
                       }
                     </p>
@@ -351,7 +351,7 @@ export async function sendBranchRejectionEmail(toEmail: string, adminName: strin
         <p>Regarding your registration for the branch: <strong>${branchName}</strong>.</p>
         <p>Unfortunately, your application could not be approved at this time.</p>
         ${remarks ? `<p><strong>Reason/Feedback:</strong> ${remarks}</p>` : ''}
-        <p>If you have any questions, please contact your school administrator.</p>
+        <p>If you have any questions, please contact your vendor administrator.</p>
         <p>Best regards,<br/>Learn2Drive Team</p>
       </div>
     `,
@@ -669,7 +669,7 @@ export async function sendCourseDeactivationEmail(
           <p>The following course has been <strong>deactivated</strong> by the Super Admin:</p>
           <div style="background: #fef2f2; border-left: 4px solid #dc2626; padding: 16px; margin: 20px 0; border-radius: 4px;">
             <p style="margin: 0 0 8px 0;"><strong>Course:</strong> ${courseName}</p>
-            <p style="margin: 0 0 8px 0;"><strong>School:</strong> ${vendorName}</p>
+            <p style="margin: 0 0 8px 0;"><strong>Vendor:</strong> ${vendorName}</p>
             <p style="margin: 0;"><strong>Reason:</strong> ${remarks}</p>
           </div>
           <p style="color: #666; font-size: 14px;">This course is no longer visible to students and cannot be reactivated without Super Admin approval. Existing enrolled students will retain access to their current progress.</p>
@@ -706,7 +706,7 @@ export async function sendCourseActivationEmail(
           <p>Great news! The following course has been <strong>reactivated</strong> by the Super Admin:</p>
           <div style="background: #ecfdf5; border-left: 4px solid #059669; padding: 16px; margin: 20px 0; border-radius: 4px;">
             <p style="margin: 0 0 8px 0;"><strong>Course:</strong> ${courseName}</p>
-            <p style="margin: 0;"><strong>School:</strong> ${vendorName}</p>
+            <p style="margin: 0;"><strong>Vendor:</strong> ${vendorName}</p>
           </div>
           <p style="color: #666; font-size: 14px;">This course is now visible to students again and open for new enrollments.</p>
           <p>Best regards,<br/>The Learn2Drive Platform Team</p>

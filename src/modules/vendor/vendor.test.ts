@@ -95,7 +95,7 @@ describe('PATCH /api/vendor/profile', () => {
       .send({
         firstName: 'Jane',
         tenant: {
-          name: 'Updated School Name',
+          name: 'Updated Vendor Name',
           branches: [
             { branchName: 'Branch 1', address: 'Address 1' },
             { branchName: 'Branch 2', address: 'Address 2' }
@@ -104,7 +104,7 @@ describe('PATCH /api/vendor/profile', () => {
       });
     expect(res.status).toBe(200);
     expect(res.body.data.user.firstName).toBe('Jane');
-    expect(res.body.data.tenant.name).toBe('Updated School Name');
+    expect(res.body.data.tenant.name).toBe('Updated Vendor Name');
     expect(res.body.data.tenant.branches).toHaveLength(2);
   });
 

@@ -32,7 +32,7 @@ export class AuthService {
         // Vendor check
         if (user.role === 'VENDOR') {
             if (!user.tenant || user.tenant.status !== 'ACTIVE') {
-                throw Object.assign(new Error('Access restricted: School is not active'), { status: 403 });
+                throw Object.assign(new Error('Access restricted: vendor is not active'), { status: 403 });
             }
         }
 
@@ -180,14 +180,14 @@ export class AuthService {
         // Vendor check
         if (user.role === 'VENDOR') {
             if (!user.tenant || user.tenant.status !== 'ACTIVE') {
-                throw Object.assign(new Error('Your school account is not active'), { status: 403 });
+                throw Object.assign(new Error('Your vendor account is not active'), { status: 403 });
             }
         }
 
         // Instructor check
         if (user.role === 'INSTRUCTOR') {
             if (!user.tenant || user.tenant.status !== 'ACTIVE') {
-                throw Object.assign(new Error('Your school subscription is Deactivated. Please contact the Super Admin.'), { status: 403 });
+                throw Object.assign(new Error('Your vendor subscription is Deactivated. Please contact the Super Admin.'), { status: 403 });
             }
         }
 

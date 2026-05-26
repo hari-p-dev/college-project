@@ -118,7 +118,9 @@ export class VendorRepository {
       const joinTableIds = new Set(assignments.map(a => a.user.id));
       const fromJoinTable = assignments.map(a => ({
         id: a.user.id, firstName: a.user.firstName, lastName: a.user.lastName,
-        email: a.user.email, phone: a.user.phone, status: a.user.status, branch: a.branch, department: a.department
+        email: a.user.email, phone: a.user.phone, status: a.user.status,
+        branchId: a.branchId, departmentId: a.departmentId,
+        branch: a.branch, department: a.department
       }));
       // Add legacy users not yet in join table
       const fromLegacy = legacyUsers.filter(u => !joinTableIds.has(u.id));
@@ -129,6 +131,7 @@ export class VendorRepository {
       where: { tenantId, role: UserRole.INSTRUCTOR },
       select: {
         id: true, firstName: true, lastName: true, email: true, phone: true, status: true,
+        branchId: true, departmentId: true,
         branch: { select: { id: true, branchName: true } },
         department: { select: { id: true, deptCode: true } }
       }
