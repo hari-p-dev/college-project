@@ -9,7 +9,7 @@ export class InstructorService {
     const [courseCount, pendingCourses, approvedCourses] = await Promise.all([
       prisma.course.count({ where: { createdBy: instructorId, tenantId } }),
       prisma.course.count({ where: { createdBy: instructorId, tenantId, status: CourseStatus.PENDING } }),
-      prisma.course.count({ where: { createdBy: instructorId, tenantId, status: CourseStatus.APPROVED } }),
+      prisma.course.count({ where: { createdBy: instructorId, tenantId, status: CourseStatus.APPROVED, isActive: true } }),
     ]);
 
     const courses = await prisma.course.findMany({

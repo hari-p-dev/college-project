@@ -57,16 +57,18 @@ export class VendorRepository {
     const filter: Prisma.StudentWhereInput & Prisma.CourseWhereInput & Prisma.RosterWhereInput = { tenantId };
     if (branchId) filter.branchId = branchId;
 
-    const [studentsCount, coursesCount, rostersCount, totalRevenue] = await Promise.all([
+    const [studentsCount, activeCourses, pendingApprovals, totalBranches, totalRevenue] = await Promise.all([
       prisma.student.count({ where: filter }),
-      prisma.course.count({ where: filter }),
-      prisma.roster.count({ where: filter }),
+      prisma.course.count({ where: { ...filter, isActive: true, status: 'APPROVED' } }),
+      prisma.course.count({ where: { ...filter, status: 'PENDING' } }),
+      prisma.branch.count({ where: { tenantId, status: 'ACTIVE' } }),
       prisma.payment.aggregate({
         where: { 
           student: { 
             tenantId,
             ...(branchId ? { branchId } : {})
-          }
+          },
+          status: 'COMPLETED'
         },
         _sum: { amount: true }
       })
@@ -85,8 +87,9 @@ export class VendorRepository {
     return {
       stats: {
         totalStudents: studentsCount,
-        activeCourses: coursesCount,
-        totalRosters: rostersCount,
+        activeCourses,
+        pendingApprovals,
+        totalBranches,
         totalRevenue: totalRevenue._sum.amount || 0
       },
       recentRosters
