@@ -184,6 +184,10 @@ export class SuperAdminService {
 
     const result = await repo.updateVendor(id, { status: VENDOR_STATUS.REJECTED, rejectionRemarks });
 
+    // Cascade: deactivate branches and courses
+    await prisma.branch.updateMany({ where: { tenantId: id }, data: { status: TenantStatus.INACTIVE } });
+    await prisma.course.updateMany({ where: { tenantId: id }, data: { isActive: false, deactivatedBySuperAdmin: true, deactivationRemarks: 'Vendor deactivated by Super Admin' } });
+
     if (vendorAdmin) {
       sendVendorRejectionEmail(vendorAdmin.email, `${vendorAdmin.firstName} ${vendorAdmin.lastName}`, vendor.name, rejectionRemarks)
         .catch(err => console.error('Failed to send vendor rejection email:', err));
@@ -203,7 +207,34 @@ export class SuperAdminService {
     if (!Object.values(VENDOR_STATUS).includes(status as any)) {
       throw Object.assign(new Error('Invalid vendor status'), { status: 400 });
     }
-    return repo.updateVendor(id, { status: status as TenantStatus });
+
+    const result = await repo.updateVendor(id, { status: status as TenantStatus });
+
+    // Cascade: deactivate branches and courses when vendor is deactivated
+    if (status === VENDOR_STATUS.INACTIVE || status === VENDOR_STATUS.REJECTED) {
+      await prisma.branch.updateMany({
+        where: { tenantId: id },
+        data: { status: TenantStatus.INACTIVE },
+      });
+      await prisma.course.updateMany({
+        where: { tenantId: id },
+        data: { isActive: false, deactivatedBySuperAdmin: true, deactivationRemarks: 'Vendor deactivated by Super Admin' },
+      });
+    }
+
+    // Cascade: reactivate branches and courses when vendor is activated
+    if (status === VENDOR_STATUS.ACTIVE) {
+      await prisma.branch.updateMany({
+        where: { tenantId: id, status: TenantStatus.INACTIVE },
+        data: { status: TenantStatus.ACTIVE },
+      });
+      await prisma.course.updateMany({
+        where: { tenantId: id, isActive: false, deactivatedBySuperAdmin: true },
+        data: { isActive: true, deactivatedBySuperAdmin: false, deactivationRemarks: null },
+      });
+    }
+
+    return result;
   }
 
   /**
@@ -555,7 +586,7 @@ export class SuperAdminService {
       const branches = await prisma.branch.findMany({
         include: {
           tenant: {
-            select: { name: true, email: true }
+            select: { name: true, email: true, status: true }
           },
           users: {
             where: { role: 'BRANCH_ADMIN' as any },
@@ -602,7 +633,8 @@ export class SuperAdminService {
         deactivatedBySuperAdmin: true,
         deactivationRemarks: true,
         createdAt: true,
-        tenant: { select: { id: true, name: true } },
+        tenant: { select: { id: true, name: true, status: true } },
+        creator: { select: { role: true, firstName: true, lastName: true } },
         _count: { select: { enrollments: true } },
       },
       orderBy: { createdAt: 'desc' },
