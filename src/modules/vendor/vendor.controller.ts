@@ -11,6 +11,7 @@ export class VendorController {
   });
 
   login = asyncHandler(async (req: Request, res: Response) => {
+    console.log('[Vendor Login] Request received:', req.body.email);
     const { email, password } = req.body;
     const data = await service.login(email, password);
     res.json(success(data, 'Login successful'));
@@ -72,5 +73,12 @@ export class VendorController {
     const { tenantId } = req.user!;
     const result = await service.verifySession(sessionId as string, tenantId!);
     res.json(success(result));
+  });
+
+  cancelPayment = asyncHandler(async (req: Request, res: Response) => {
+    const { tenantId } = req.user!;
+    if (!tenantId) throw Object.assign(new Error('Tenant access required'), { status: 403 });
+    const result = await service.cancelSubscription(tenantId);
+    res.json(success(result, 'Subscription cancelled'));
   });
 }

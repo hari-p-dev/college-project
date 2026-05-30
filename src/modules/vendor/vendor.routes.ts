@@ -15,6 +15,7 @@ router.post('/login', validate(vendorLoginSchema), ctrl.login);
 router.get('/billing/portal', authJwt, requireRole('VENDOR'), ctrl.getBillingPortal);
 router.get('/billing/checkout', authJwt, requireRole('VENDOR'), ctrl.getCheckoutUrl);
 router.get('/billing/verify', authJwt, requireRole('VENDOR'), ctrl.verifySession);
+router.post('/billing/cancel', authJwt, requireRole('VENDOR'), ctrl.cancelPayment);
 
 // Protected routes — requires auth AND active subscription
 router.get('/profile', authJwt, requireActiveSubscription, ctrl.getProfile);

@@ -135,7 +135,8 @@ export async function sendVendorWelcomeEmail(toEmail: string, adminName: string,
 /**
  * Sends an approval notification to a vendor
  */
-export async function sendVendorApprovalEmail(toEmail: string, adminName: string, vendorName: string) {
+export async function sendVendorApprovalEmail(toEmail: string, adminName: string, vendorName: string, subscriptionFee?: number) {
+  const loginUrl = `${process.env.FRONTEND_URL || 'http://localhost:5173'}/vendor/login`;
   const mailOptions = {
     from: `"Learn2Drive Academy" <${env.SMTP_USER}>`,
     to: toEmail,
@@ -143,8 +144,10 @@ export async function sendVendorApprovalEmail(toEmail: string, adminName: string
     html: `
       <h2>Congratulations ${adminName}!</h2>
       <p>Your vendor, <strong>${vendorName}</strong>, has been approved on Learn2Drive Academy.</p>
-      <p>You can now log in and start managing your courses and students.</p>
-      <p><a href="http://localhost:3000/login">Login to Dashboard</a></p>
+      ${subscriptionFee ? `<p>Your monthly subscription fee is <strong>$${subscriptionFee}/month</strong>. You will need to complete the subscription payment upon login to activate your dashboard.</p>` : ''}
+      <p>Please log in to get started:</p>
+      <p><a href="${loginUrl}" style="display:inline-block;padding:12px 24px;background:#c83d18;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold;">Login to Your Dashboard</a></p>
+      <p style="margin-top:16px;font-size:12px;color:#666;">Or copy this link: ${loginUrl}</p>
     `,
   };
   await transporter.sendMail(mailOptions);

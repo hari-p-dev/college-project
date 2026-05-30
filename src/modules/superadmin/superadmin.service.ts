@@ -76,8 +76,8 @@ export class SuperAdminService {
         payment_method_types: ['card'],
         mode: 'subscription',
         line_items: [{ price: price.id, quantity: 1 }],
-        success_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/admin/billing/success?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/admin/billing/required`,
+        success_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/vendor/billing/success?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/vendor/billing/required`,
         metadata: { tenantId: vendor.id },
       });
 
@@ -98,7 +98,7 @@ export class SuperAdminService {
 
     // 3. Send approval email (fire-and-forget)
     if (vendorAdmin) {
-      sendVendorApprovalEmail(vendorAdmin.email, `${vendorAdmin.firstName} ${vendorAdmin.lastName}`, vendor.name)
+      sendVendorApprovalEmail(vendorAdmin.email, `${vendorAdmin.firstName} ${vendorAdmin.lastName}`, vendor.name, subscriptionFee)
         .catch(err => console.error('Failed to send vendor approval email:', err));
     }
 
@@ -156,8 +156,8 @@ export class SuperAdminService {
       payment_method_types: ['card'],
       mode: 'subscription',
       line_items: [{ price: price.id, quantity: 1 }],
-      success_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/admin/billing/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/admin/billing/required`,
+      success_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/vendor/billing/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/vendor/billing/required`,
       metadata: { tenantId: vendor.id },
     });
 
@@ -318,7 +318,7 @@ export class SuperAdminService {
       if (existingSub.status === 'active') {
         const portalSession = await stripe.billingPortal.sessions.create({
           customer: vendor.stripeCustomerId,
-          return_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/admin/dashboard`,
+          return_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/vendor/dashboard`,
         });
         return {
           message: 'Subscription already active. Returning billing portal.',
@@ -359,8 +359,8 @@ export class SuperAdminService {
       payment_method_types: ['card'],
       mode: 'subscription',
       line_items: [{ price: price.id, quantity: 1 }],
-      success_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/admin/billing/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/admin/billing/canceled`,
+      success_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/vendor/billing/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/vendor/billing/required`,
       metadata: { tenantId: vendor.id },
     });
 
@@ -447,7 +447,7 @@ export class SuperAdminService {
 
     const portalSession = await stripe.billingPortal.sessions.create({
       customer: vendor.stripeCustomerId,
-      return_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/admin/dashboard`,
+      return_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/vendor/dashboard`,
     });
 
     return { portalUrl: portalSession.url };
