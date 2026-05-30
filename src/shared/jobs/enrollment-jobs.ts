@@ -2,6 +2,9 @@ import prisma from '../../db/prisma';
 import logger from '../utils/logger';
 import { sendEnrollmentExpiryReminder } from '../utils/mailer';
 
+// Tracks sent reminders to prevent duplicates (enrollmentId:days)
+const sentReminders = new Set<string>();
+
 /**
  * Checks for expired enrollments and updates their status.
  * Also sends reminder emails for enrollments expiring in 7, 3, and 1 days.
@@ -51,6 +54,9 @@ export async function processEnrollmentExpiries() {
       });
 
       for (const enrollment of expiringSoon) {
+        const reminderKey = `${enrollment.id}:${days}`;
+        if (sentReminders.has(reminderKey)) continue;
+
         try {
           await sendEnrollmentExpiryReminder({
             toEmail: enrollment.student.user.email,
@@ -59,10 +65,23 @@ export async function processEnrollmentExpiries() {
             daysRemaining: days,
             expiryDate: enrollment.expirationDate
           });
+          sentReminders.add(reminderKey);
           logger.info(`📧 Sent ${days}-day expiry reminder to ${enrollment.student.user.email} for ${enrollment.course.name}`);
         } catch (mailErr) {
           logger.error(`❌ Failed to send reminder to ${enrollment.student.user.email}:`, mailErr);
         }
+      }
+    }
+
+    // Cleanup old entries (remove keys for enrollments that have expired)
+    for (const key of sentReminders) {
+      const [enrollmentId] = key.split(':');
+      const enrollment = await prisma.enrollment.findUnique({
+        where: { id: enrollmentId },
+        select: { status: true }
+      });
+      if (!enrollment || enrollment.status !== 'ACTIVE') {
+        sentReminders.delete(key);
       }
     }
 
