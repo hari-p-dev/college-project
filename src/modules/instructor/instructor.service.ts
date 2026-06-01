@@ -278,6 +278,36 @@ export class InstructorService {
     return staff;
   }
 
+  async getMyRosters(userId: string, branchId?: string) {
+    const where: any = { status: 'ACTIVE', sections: { some: { instructorId: userId } } };
+    if (branchId) where.branchId = branchId;
+    const rosters = await prisma.roster.findMany({
+      where,
+      include: {
+        course: { select: { id: true, name: true, category: true } },
+        schedules: true,
+        sections: {
+          include: { instructor: { select: { id: true, firstName: true, lastName: true } } },
+        },
+        branch: { select: { id: true, branchName: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const now = new Date();
+    now.setHours(0, 0, 0, 0);
+    return rosters.map(r => ({
+      ...r,
+      isExpired: r.endDate ? r.endDate < now : false,
+      isUpcoming: r.startDate ? r.startDate > now : false,
+    })).sort((a, b) => {
+      // Current first, upcoming second, expired last
+      if (a.isExpired !== b.isExpired) return a.isExpired ? 1 : -1;
+      if (a.isUpcoming !== b.isUpcoming) return a.isUpcoming ? 1 : -1;
+      return 0;
+    });
+  }
+
   async removeFromBranch(userId: string, branchId: string) {
     return prisma.instructorBranch.delete({
       where: { userId_branchId: { userId, branchId } }

@@ -62,6 +62,12 @@ export class InstructorController {
     return res.json(success(result, 'Branch switched successfully'));
   });
 
+  getMyRosters = asyncHandler(async (req: Request, res: Response) => {
+    const { userId, branchId } = (req as any).user;
+    const rosters = await service.getMyRosters(userId, branchId);
+    return res.json(success(rosters, 'Instructor rosters retrieved successfully'));
+  });
+
   getBranchStaff = asyncHandler(async (req: Request, res: Response) => {
     const { branchId } = req.user!;
     if (!branchId) throw Object.assign(new Error('Branch context required'), { status: 400 });

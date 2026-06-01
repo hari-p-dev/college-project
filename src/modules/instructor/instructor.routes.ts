@@ -14,6 +14,7 @@ router.use(requireActiveBranch);
 router.use(requireRole(ROLES.INSTRUCTOR, ROLES.VENDOR, ROLES.SUPER_ADMIN, ROLES.BRANCH_ADMIN));
 
 router.get('/stats', ctrl.getDashboardStats);
+router.get('/rosters', ctrl.getMyRosters);
 router.get('/department/staff', ctrl.getDepartmentStaff);
 router.get('/branch-staff', ctrl.getBranchStaff);
 router.post('/create', ctrl.createInstructor);
