@@ -31,6 +31,7 @@ model Tenant {
   stripeCustomerId     String?
   stripeSubscriptionId String?
   subscriptionStatus   String?
+  subscriptionPlan     SubscriptionPlan?
   logoUrl              String?      // School logo URL for certificates
   certificateSignatureName String?  // Name that appears on the certificate signature line
   branches             Branch[]
@@ -41,6 +42,7 @@ model Tenant {
   students             Student[]
   users                User[]
   departments          Department[]
+  instructorApplications InstructorApplication[]
 
   @@index([status])
   @@index([email])
@@ -234,6 +236,9 @@ model Lesson {
   type           LessonType
   contentUrl     String?
   order          Int
+  isProctoredExam Boolean           @default(false)
+  examPassScore   Int?
+  examMaxAttempts Int?
   createdAt      DateTime           @default(now())
   updatedAt      DateTime           @updatedAt
   completions    LessonCompletion[]
@@ -527,4 +532,83 @@ enum PaymentStatus {
   COMPLETED
   FAILED
   REFUNDED
+}
+
+enum ApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum SubscriptionPlan {
+  STARTER
+  PROFESSIONAL
+  ENTERPRISE
+}
+
+enum ExamSessionStatus {
+  REGISTERED
+  IN_PROGRESS
+  COMPLETED
+  AUTO_FAILED
+  FLAGGED
+  REVIEWED
+}
+
+model ExamSession {
+  id               String            @id @default(uuid())
+  studentId        String
+  lessonId         String
+  tenantId         String?
+  startedAt        DateTime?
+  completedAt      DateTime?
+  submittedAt      DateTime?
+  score            Int?
+  totalQuestions   Int?
+  passed           Boolean?
+  attempt          Int               @default(1)
+  status           ExamSessionStatus @default(REGISTERED)
+  autoFailed       Boolean?
+  violationCount   Int?
+  violations       Json?
+  webcamSnapshots  Json?
+  integrityScore   Float?
+  timeElapsedSecs  Int?
+  browserInfo      String?
+  ipAddress        String?
+  reviewedBy       String?
+  reviewedAt       DateTime?
+  reviewNotes      String?
+  createdAt        DateTime?
+  updatedAt        DateTime?
+
+  @@index([studentId, lessonId])
+  @@map("exam_sessions")
+}
+
+model InstructorApplication {
+  id                String            @id @default(uuid())
+  tenantId          String
+  email             String
+  firstName         String
+  lastName          String
+  phone             String?
+  linkedinUrl       String?
+  experience        String
+  certifications    String?
+  resumeUrl         String?
+  courseTitle        String
+  courseDescription  String
+  courseCategory     String
+  courseDuration    String
+  courseFee         Float
+  status            ApplicationStatus @default(PENDING)
+  rejectionRemarks  String?
+  createdAt         DateTime          @default(now())
+  reviewedAt        DateTime?
+  tenant            Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, status])
+  @@index([email])
+  @@map("instructor_applications")
 }

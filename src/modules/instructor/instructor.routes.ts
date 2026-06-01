@@ -1,10 +1,19 @@
 import { Router } from 'express';
 import { InstructorController } from './instructor.controller';
+import { InstructorApplicationService } from './instructor-application.service';
 import { authJwt, requireRole, requireActiveSubscription, requireActiveBranch } from '../../shared/middleware/authJwt';
 import { ROLES } from '../../shared/constants';
+import { asyncHandler, success } from '../../shared/utils/response';
 
 const router = Router();
 const ctrl = new InstructorController();
+const appService = new InstructorApplicationService();
+
+// Public route — no auth
+router.post('/apply', asyncHandler(async (req, res) => {
+  const result = await appService.apply(req.body);
+  res.status(201).json(success(result, 'Application submitted successfully'));
+}));
 
 router.post('/login', ctrl.login);
 
