@@ -2,9 +2,21 @@ import { Router } from 'express';
 import { AuthController } from './auth.controller';
 import { authJwt } from '../../shared/middleware/authJwt';
 import { rateLimit } from '../../shared/middleware/rateLimit';
+import prisma from '../../db/prisma';
+import { asyncHandler, success } from '../../shared/utils/response';
 
 const router = Router();
 const ctrl = new AuthController();
+
+// Public: list active schools for instructor applications
+router.get('/schools', asyncHandler(async (_req, res) => {
+  const schools = await prisma.tenant.findMany({
+    where: { status: 'ACTIVE' },
+    select: { id: true, name: true },
+    orderBy: { name: 'asc' }
+  });
+  res.json(success(schools, 'Schools retrieved'));
+}));
 
 // 5 attempts per 15 minutes for OTP/password endpoints
 const otpLimiter = rateLimit(5, 15 * 60 * 1000);
