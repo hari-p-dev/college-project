@@ -96,7 +96,6 @@ export class StudentService {
         progress: 0,
         expirationDate: (() => {
           const days = targetCourse.durationDays || 90;
-          console.log(`[REGISTRATION_ENROLL] Course ${targetCourse.id} durationDays: ${targetCourse.durationDays}, using: ${days}`);
           return new Date(Date.now() + days * 86400000);
         })(),
       };

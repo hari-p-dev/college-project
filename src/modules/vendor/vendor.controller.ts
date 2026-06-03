@@ -11,7 +11,6 @@ export class VendorController {
   });
 
   login = asyncHandler(async (req: Request, res: Response) => {
-    console.log('[Vendor Login] Request received:', req.body.email);
     const { email, password } = req.body;
     const data = await service.login(email, password);
     res.json(success(data, 'Login successful'));

@@ -94,7 +94,6 @@ export class VendorService {
     }
  
     // Sync subscription status from Stripe if out of sync
-    console.log('[Login Debug] tenant:', user.tenantId, 'subscriptionStatus:', user.tenant?.subscriptionStatus, 'stripeCustomerId:', user.tenant?.stripeCustomerId, 'stripeSubscriptionId:', user.tenant?.stripeSubscriptionId);
     if (user.tenant && user.tenant.subscriptionStatus !== 'active') {
       try {
         if (user.tenant.stripeSubscriptionId) {
