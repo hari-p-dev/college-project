@@ -10,6 +10,10 @@ export class BranchesRepository {
         return prisma.branch.findMany({ 
             where,
             include: {
+                users: {
+                    where: { role: 'BRANCH_ADMIN' },
+                    select: { id: true, firstName: true, lastName: true }
+                },
                 _count: {
                     select: {
                         departments: true,

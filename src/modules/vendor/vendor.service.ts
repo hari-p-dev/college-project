@@ -201,8 +201,17 @@ export class VendorService {
         data: { firstName, lastName, phone },
       });
 
-      // Branch admins and instructors can only update their own user details
+      // Branch admins and instructors can update their own user details
+      // Branch admins can also update tenant social links
       if (user.role === 'BRANCH_ADMIN' || user.role === 'INSTRUCTOR') {
+        if (user.role === 'BRANCH_ADMIN' && tenant && user.tenantId) {
+          const { websiteUrl, facebookUrl, instagramUrl, whatsappNumber } = tenant;
+          const updatedTenant = await tx.tenant.update({
+            where: { id: user.tenantId },
+            data: { websiteUrl, facebookUrl, instagramUrl, whatsappNumber },
+          });
+          return { user: updatedUser, tenant: updatedTenant };
+        }
         return { user: updatedUser, tenant: null };
       }
 
