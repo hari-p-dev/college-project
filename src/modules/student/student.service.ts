@@ -82,7 +82,7 @@ export class StudentService {
     const lastName = rest.join(' ') || firstName;
     const hashedPassword = await hashPassword(password);
 
-    const userRole = body.role === 'PARENT' ? ROLES.PARENT : (targetVendorId && targetCourse && !isPayLater) ? ROLES.STUDENT : ROLES.GUEST_STUDENT;
+    const userRole = body.role === 'PARENT' ? ROLES.PARENT : ROLES.STUDENT;
 
     let enrollmentData;
     let paymentData;

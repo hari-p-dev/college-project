@@ -612,3 +612,17 @@ model InstructorApplication {
   @@index([email])
   @@map("instructor_applications")
 }
+
+model ParentStudent {
+  id            String   @id @default(uuid())
+  parentUserId  String
+  studentUserId String
+  relationship  String   @default("PARENT")
+  verified      Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  @@unique([parentUserId, studentUserId])
+  @@index([parentUserId])
+  @@index([studentUserId])
+  @@map("parent_students")
+}

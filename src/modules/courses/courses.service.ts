@@ -15,8 +15,8 @@ export class CoursesService {
         return repo.create(data);
     }
 
-    async getAll(filters: { tenantId?: string; branchId?: string; isActive?: boolean; status?: CourseStatus | 'ALL'; eligibility?: import('@prisma/client').Eligibility; createdBy?: string; user?: { userId: string; role: string } | null; page?: number; limit?: number } = {}) {
-        const { user, ...restFilters } = filters;
+    async getAll(filters: { tenantId?: string; branchId?: string; isActive?: boolean; status?: CourseStatus | 'ALL'; eligibility?: import('@prisma/client').Eligibility; createdBy?: string; user?: { userId: string; role: string } | null; page?: number; limit?: number; studentAge?: number } = {}) {
+        const { user, studentAge: passedAge, ...restFilters } = filters;
 
         // If status is not provided and it's a student/guest view, default to APPROVED
         const finalFilters: any = { ...restFilters };
@@ -27,8 +27,8 @@ export class CoursesService {
         }
 
         // Age-based filtering for logged-in students
-        let studentAge: number | null = null;
-        if (user && (user.role === 'STUDENT' || user.role === 'GUEST_STUDENT')) {
+        let studentAge: number | null = passedAge || null;
+        if (!studentAge && user && (user.role === 'STUDENT' || user.role === 'GUEST_STUDENT')) {
             const student = await prisma.student.findUnique({
                 where: { userId: user.userId },
                 select: { dateOfBirth: true }
@@ -42,28 +42,17 @@ export class CoursesService {
             }
         }
 
-        const { courses, total } = await repo.findAll(finalFilters);
-
-        // Filter by age eligibility for students
-        let filtered = courses;
-        if (studentAge !== null) {
-            filtered = courses.filter(c => {
-                if (!c.minAge && !c.maxAge) return true;
-                if (c.minAge && studentAge! < c.minAge) return false;
-                if (c.maxAge && studentAge! > c.maxAge) return false;
-                return true;
-            });
-        }
+        const { courses, total } = await repo.findAll({ ...finalFilters, studentAge: studentAge || undefined });
 
         // Add enrollment counts
         const counts = await prisma.enrollment.groupBy({
             by: ['courseId'],
-            where: { courseId: { in: filtered.map(c => c.id) }, status: { in: [EnrollmentStatus.ACTIVE, EnrollmentStatus.PENDING] } },
+            where: { courseId: { in: courses.map(c => c.id) }, status: { in: [EnrollmentStatus.ACTIVE, EnrollmentStatus.PENDING] } },
             _count: true
         });
         const countMap = Object.fromEntries(counts.map(c => [c.courseId, c._count]));
 
-        const data = filtered.map(c => ({
+        const data = courses.map(c => ({
             ...c,
             enrollmentCount: countMap[c.id] || 0,
             isFull: c.maxStudents ? (countMap[c.id] || 0) >= c.maxStudents : false

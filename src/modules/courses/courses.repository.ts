@@ -125,6 +125,7 @@ export class CoursesRepository {
         status?: CourseStatus;
         eligibility?: Eligibility;
         createdBy?: string;
+        studentAge?: number;
         page?: number;
         limit?: number;
     } = {}) {
@@ -153,6 +154,12 @@ export class CoursesRepository {
 
         if (filters.createdBy) {
             where.createdBy = filters.createdBy;
+        }
+
+        if (filters.studentAge) {
+            where.AND = [
+                { OR: [{ minAge: null }, { minAge: { lte: filters.studentAge } }] },
+            ];
         }
 
         const fullWhere = {

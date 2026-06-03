@@ -142,8 +142,9 @@ export class CoursesController {
 
         const page = parseInt(req.query.page as string) || 0;
         const limit = parseInt(req.query.limit as string) || 0;
+        const studentAge = parseInt(req.query.studentAge as string) || 0;
 
-        const result = await service.getAll({ tenantId, branchId, isActive, status, createdBy, user, page, limit });
+        const result = await service.getAll({ tenantId, branchId, isActive, status, createdBy, user, page, limit, studentAge: studentAge || undefined });
         return res.json(success(result.data, 'Courses retrieved successfully', {
             ...(page && limit ? { pagination: { page, limit, total: result.total, totalPages: Math.ceil(result.total / limit) } } : {})
         }));
