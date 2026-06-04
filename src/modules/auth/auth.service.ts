@@ -1,5 +1,6 @@
 import { generateOtp, hashPassword } from '../../shared/utils/crypto';
 import prisma from '../../db/prisma';
+import logger from '../../shared/utils/logger';
 import { AuthRepository } from './auth.repository';
 import { sendLoginOtpEmail, sendForgotPasswordOtp, sendPasswordResetSuccessEmail } from '../../shared/utils/mailer';
 
@@ -48,7 +49,7 @@ export class AuthService {
 
         // Send email with OTP
         sendForgotPasswordOtp(email, otp, `${user.firstName} ${user.lastName}`)
-            .catch(err => console.error('Failed to send forgot password OTP email:', err));
+            .catch(err => logger.error('Failed to send forgot password OTP email:', err));
 
         return { message: 'If an account exists with this email, you will receive an OTP shortly.' };
     }
@@ -106,7 +107,7 @@ export class AuthService {
 
         // Send confirmation email
         sendPasswordResetSuccessEmail(user.email, `${user.firstName} ${user.lastName}`, (user as any).role)
-            .catch(err => console.error('Failed to send password reset success email:', err));
+            .catch(err => logger.error('Failed to send password reset success email:', err));
 
         return { message: 'Password reset successfully. You can now login with your new password.' };
     }
@@ -197,7 +198,7 @@ export class AuthService {
 
         // Send email
         sendLoginOtpEmail(email, otp, `${user.firstName} ${user.lastName}`)
-            .catch(err => console.error('Failed to send login OTP email:', err));
+            .catch(err => logger.error('Failed to send login OTP email:', err));
 
         return { message: 'Verification code sent to your email.' };
     }
@@ -237,7 +238,7 @@ export class AuthService {
         // Notify user via email
         const { sendPasswordResetSuccessEmail } = await import('../../shared/utils/mailer');
         sendPasswordResetSuccessEmail(user.email, `${user.firstName} ${user.lastName}`, (user as any).role)
-            .catch(err => console.error('Failed to send password reset success email:', err));
+            .catch(err => logger.error('Failed to send password reset success email:', err));
 
         return { message: 'Password updated successfully' };
     }

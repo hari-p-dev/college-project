@@ -3,6 +3,7 @@ import { comparePassword, signToken, hashPassword, generateTempPassword } from '
 import { ROLES, VENDOR_STATUS, ERROR_MESSAGES } from '../../shared/constants';
 import { SuperAdminRepository } from './superadmin.repository';
 import { sendVendorApprovalEmail, sendVendorRejectionEmail, sendVendorSubscriptionReminder, sendBranchCredentialsEmail } from '../../shared/utils/mailer';
+import logger from '../../shared/utils/logger';
 import stripe from '../../shared/stripe/stripe.client';
 import prisma from '../../db/prisma';
 
@@ -93,13 +94,13 @@ export class SuperAdminService {
       });
     } catch (err) {
       // Log but don't fail the approval — super-admin can trigger billing setup manually
-      console.error('[approveVendor] Stripe billing setup failed:', err);
+      logger.error('[approveVendor] Stripe billing setup failed:', err);
     }
 
     // 3. Send approval email (fire-and-forget)
     if (vendorAdmin) {
       sendVendorApprovalEmail(vendorAdmin.email, `${vendorAdmin.firstName} ${vendorAdmin.lastName}`, vendor.name, subscriptionFee)
-        .catch(err => console.error('Failed to send vendor approval email:', err));
+        .catch(err => logger.error('Failed to send vendor approval email:', err));
     }
 
     return { ...result, checkoutUrl };
@@ -190,7 +191,7 @@ export class SuperAdminService {
 
     if (vendorAdmin) {
       sendVendorRejectionEmail(vendorAdmin.email, `${vendorAdmin.firstName} ${vendorAdmin.lastName}`, vendor.name, rejectionRemarks)
-        .catch(err => console.error('Failed to send vendor rejection email:', err));
+        .catch(err => logger.error('Failed to send vendor rejection email:', err));
     }
 
     return result;
@@ -250,7 +251,7 @@ export class SuperAdminService {
     // Cancel Stripe subscription (fire-and-forget, non-blocking)
     if (vendor.stripeSubscriptionId) {
       stripe.subscriptions.cancel(vendor.stripeSubscriptionId)
-        .catch(e => console.warn('[deleteVendor] Could not cancel Stripe subscription:', e));
+        .catch(e => logger.warn('[deleteVendor] Could not cancel Stripe subscription:', e));
     }
 
     // Most child records have onDelete:Cascade in the schema, so deleting top-level
@@ -535,7 +536,7 @@ export class SuperAdminService {
         // 3. Only send Credentials Email for new users
         if (isNewUser) {
           sendBranchCredentialsEmail(branchAdmin.email, branchAdmin.firstName, branch.branchName, rawPassword)
-            .catch(err => console.error('Failed to send branch credentials email:', err));
+            .catch(err => logger.error('Failed to send branch credentials email:', err));
         }
       }
 
@@ -597,7 +598,7 @@ export class SuperAdminService {
       });
       return branches;
     } catch (err: any) {
-      console.error('[SuperAdminService] getAllBranches prisma error:', err);
+      logger.error('[SuperAdminService] getAllBranches prisma error:', err);
       throw err;
     }
   }
@@ -672,17 +673,17 @@ export class SuperAdminService {
         const { sendCourseDeactivationEmail } = await import('../../shared/utils/mailer');
 
         sendCourseDeactivationEmail(course.tenant.email, vendorName, course.name, remarks, vendorName)
-          .catch(err => console.error('Failed to send deactivation email to vendor:', err));
+          .catch(err => logger.error('Failed to send deactivation email to vendor:', err));
 
         if (course.creator) {
           if (course.creator.role === 'BRANCH_ADMIN') {
             sendCourseDeactivationEmail(course.creator.email, `${course.creator.firstName} ${course.creator.lastName}`, course.name, remarks, vendorName)
-              .catch(err => console.error('Failed to send deactivation email to branch admin:', err));
+              .catch(err => logger.error('Failed to send deactivation email to branch admin:', err));
           }
 
           if (course.creator.role === 'INSTRUCTOR') {
             sendCourseDeactivationEmail(course.creator.email, `${course.creator.firstName} ${course.creator.lastName}`, course.name, remarks, vendorName)
-              .catch(err => console.error('Failed to send deactivation email to instructor:', err));
+              .catch(err => logger.error('Failed to send deactivation email to instructor:', err));
 
             if (course.creator.branchId) {
               const branchAdmin = await prisma.user.findFirst({
@@ -691,7 +692,7 @@ export class SuperAdminService {
               });
               if (branchAdmin) {
                 sendCourseDeactivationEmail(branchAdmin.email, `${branchAdmin.firstName} ${branchAdmin.lastName}`, course.name, remarks, vendorName)
-                  .catch(err => console.error('Failed to send deactivation email to branch admin:', err));
+                  .catch(err => logger.error('Failed to send deactivation email to branch admin:', err));
               }
             }
           }
@@ -701,17 +702,17 @@ export class SuperAdminService {
         const { sendCourseActivationEmail } = await import('../../shared/utils/mailer');
 
         sendCourseActivationEmail(course.tenant.email, vendorName, course.name, vendorName)
-          .catch(err => console.error('Failed to send activation email to vendor:', err));
+          .catch(err => logger.error('Failed to send activation email to vendor:', err));
 
         if (course.creator) {
           if (course.creator.role === 'BRANCH_ADMIN') {
             sendCourseActivationEmail(course.creator.email, `${course.creator.firstName} ${course.creator.lastName}`, course.name, vendorName)
-              .catch(err => console.error('Failed to send activation email to branch admin:', err));
+              .catch(err => logger.error('Failed to send activation email to branch admin:', err));
           }
 
           if (course.creator.role === 'INSTRUCTOR') {
             sendCourseActivationEmail(course.creator.email, `${course.creator.firstName} ${course.creator.lastName}`, course.name, vendorName)
-              .catch(err => console.error('Failed to send activation email to instructor:', err));
+              .catch(err => logger.error('Failed to send activation email to instructor:', err));
 
             if (course.creator.branchId) {
               const branchAdmin = await prisma.user.findFirst({
@@ -720,14 +721,14 @@ export class SuperAdminService {
               });
               if (branchAdmin) {
                 sendCourseActivationEmail(branchAdmin.email, `${branchAdmin.firstName} ${branchAdmin.lastName}`, course.name, vendorName)
-                  .catch(err => console.error('Failed to send activation email to branch admin:', err));
+                  .catch(err => logger.error('Failed to send activation email to branch admin:', err));
               }
             }
           }
         }
       }
     } catch (err) {
-      console.error('Failed to send course status emails:', err);
+      logger.error('Failed to send course status emails:', err);
     }
 
     return updated;
