@@ -10,6 +10,7 @@ export class InstructorApplicationService {
     firstName: string;
     lastName: string;
     phone?: string;
+    address?: string;
     linkedinUrl?: string;
     experience: string;
     certifications?: string;

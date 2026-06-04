@@ -593,6 +593,7 @@ model InstructorApplication {
   firstName         String
   lastName          String
   phone             String?
+  address           String?
   linkedinUrl       String?
   experience        String
   certifications    String?

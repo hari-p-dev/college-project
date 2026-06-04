@@ -25,6 +25,19 @@ const storage = multer.diskStorage({
 });
 const upload = multer({ storage });
 
+// Public: upload for instructor applications (rate-limited, no auth)
+router.post(
+  '/application',
+  upload.single('file'),
+  asyncHandler(async (req: Request, res: Response) => {
+    if (!req.file) return res.status(400).json({ success: false, message: 'No file uploaded' });
+    const fileKey = `applications/${req.file.filename}`;
+    await uploadToS3(req.file.path, fileKey, req.file.mimetype);
+    fs.unlinkSync(req.file.path);
+    res.json(success({ fileKey, url: fileKey }, 'File uploaded'));
+  })
+);
+
 const presignSchema = z.object({
   filename: z.string().min(1),
   mimetype: z.string().min(1),
