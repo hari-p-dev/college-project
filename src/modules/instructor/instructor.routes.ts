@@ -24,6 +24,7 @@ router.use(requireRole(ROLES.INSTRUCTOR, ROLES.VENDOR, ROLES.SUPER_ADMIN, ROLES.
 
 router.get('/stats', ctrl.getDashboardStats);
 router.get('/rosters', ctrl.getMyRosters);
+router.get('/my-students', ctrl.getMyStudents);
 router.get('/department/staff', ctrl.getDepartmentStaff);
 router.get('/branch-staff', ctrl.getBranchStaff);
 router.post('/create', ctrl.createInstructor);

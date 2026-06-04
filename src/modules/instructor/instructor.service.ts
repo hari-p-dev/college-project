@@ -5,15 +5,18 @@ import { sendInstructorInvitation } from '../../shared/utils/mailer';
 import logger from '../../shared/utils/logger';
 
 export class InstructorService {
-  async getStats(instructorId: string, tenantId: string) {
+  async getStats(instructorId: string, tenantId: string, branchId?: string) {
+    const where: any = { createdBy: instructorId, isActive: true };
+    if (tenantId) where.tenantId = tenantId;
+    if (branchId) where.branchId = branchId;
     const [courseCount, pendingCourses, approvedCourses] = await Promise.all([
-      prisma.course.count({ where: { createdBy: instructorId, tenantId } }),
-      prisma.course.count({ where: { createdBy: instructorId, tenantId, status: CourseStatus.PENDING } }),
-      prisma.course.count({ where: { createdBy: instructorId, tenantId, status: CourseStatus.APPROVED, isActive: true } }),
+      prisma.course.count({ where }),
+      prisma.course.count({ where: { ...where, status: CourseStatus.PENDING } }),
+      prisma.course.count({ where: { ...where, status: CourseStatus.APPROVED, isActive: true } }),
     ]);
 
     const courses = await prisma.course.findMany({
-      where: { createdBy: instructorId, tenantId },
+      where,
       select: { id: true }
     });
     const courseIds = courses.map(c => c.id);
@@ -23,6 +26,34 @@ export class InstructorService {
     });
 
     return { courseCount, pendingCourses, approvedCourses, enrollmentCount };
+  }
+
+  async getMyStudents(instructorId: string, branchId?: string) {
+    const where: any = { createdBy: instructorId, status: CourseStatus.APPROVED, isActive: true };
+    if (branchId) where.branchId = branchId;
+    const courses = await prisma.course.findMany({ where, select: { id: true, name: true } });
+    if (courses.length === 0) return [];
+
+    const courseIds = courses.map(c => c.id);
+    const enrollments = await prisma.enrollment.findMany({
+      where: { courseId: { in: courseIds }, status: 'ACTIVE' },
+      include: {
+        student: { include: { user: { select: { firstName: true, lastName: true, email: true, role: true } } } },
+        course: { select: { name: true } },
+      },
+      orderBy: { enrolledAt: 'desc' },
+      take: 20,
+    });
+
+    return enrollments.map(e => ({
+      id: e.id,
+      studentName: `${e.student.user.firstName} ${e.student.user.lastName}`,
+      email: e.student.user.email,
+      role: e.student.user.role,
+      courseName: e.course.name,
+      progress: e.progress,
+      enrolledAt: e.enrolledAt,
+    }));
   }
 
   async getMyDepartmentStaff(departmentId: string) {
@@ -296,12 +327,31 @@ export class InstructorService {
 
     const now = new Date();
     now.setHours(0, 0, 0, 0);
-    return rosters.map(r => ({
-      ...r,
-      isExpired: r.endDate ? r.endDate < now : false,
-      isUpcoming: r.startDate ? r.startDate > now : false,
-    })).sort((a, b) => {
-      // Current first, upcoming second, expired last
+
+    const dayMap: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+
+    const getLastScheduledDate = (roster: typeof rosters[0]): Date | null => {
+      if (!roster.endDate) return null;
+      const scheduledDays = roster.schedules.flatMap(s => s.days.map(d => dayMap[d])).filter(d => d !== undefined);
+      if (scheduledDays.length === 0) return roster.endDate;
+      // Walk backwards from endDate to find the last scheduled day
+      const end = new Date(roster.endDate);
+      for (let i = 0; i < 7; i++) {
+        const checkDate = new Date(end);
+        checkDate.setDate(end.getDate() - i);
+        if (scheduledDays.includes(checkDate.getDay())) return checkDate;
+      }
+      return roster.endDate;
+    };
+
+    return rosters.map(r => {
+      const lastDay = getLastScheduledDate(r);
+      return {
+        ...r,
+        isExpired: lastDay ? lastDay < now : false,
+        isUpcoming: r.startDate ? r.startDate > now : false,
+      };
+    }).sort((a, b) => {
       if (a.isExpired !== b.isExpired) return a.isExpired ? 1 : -1;
       if (a.isUpcoming !== b.isUpcoming) return a.isUpcoming ? 1 : -1;
       return 0;
