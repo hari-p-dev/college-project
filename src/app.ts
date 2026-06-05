@@ -17,6 +17,7 @@ import instructorRoutes from './modules/instructor/instructor.routes';
 import authRoutes from './modules/auth/auth.routes';
 import noteRoutes from './modules/notes/note.routes';
 import branchesRoutes from './modules/branches/branches.routes';
+import examProctoringRoutes from './modules/exam-proctoring/exam-proctoring.routes';
 import { errorHandler } from './shared/middleware/errorHandler';
 import path from 'path';
 
@@ -85,6 +86,7 @@ app.use('/api/sales', salesRoutes);
 app.use('/api/departments', departmentsRoutes);
 app.use('/api/instructor', instructorRoutes);
 app.use('/api/branches', branchesRoutes);
+app.use('/api/exam', examProctoringRoutes);
 
 // Global error handler
 app.use(errorHandler);

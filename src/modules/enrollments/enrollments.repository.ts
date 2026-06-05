@@ -50,9 +50,14 @@ export class EnrollmentsRepository {
     }
 
     async updateProgress(studentId: string, courseId: string, progress: number) {
+        const updateData: any = { progress: Math.min(100, Math.max(0, progress)) };
+        if (progress >= 100) {
+            updateData.status = 'COMPLETED';
+            updateData.completedAt = new Date();
+        }
         return prisma.enrollment.updateMany({
             where: { studentId, courseId },
-            data: { progress: Math.min(100, Math.max(0, progress)) },
+            data: updateData,
         });
     }
 }

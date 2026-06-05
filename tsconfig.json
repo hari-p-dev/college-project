@@ -20,12 +20,12 @@
     }
   },
   "include": [
-    "src/**/*.ts",
-    "prisma.config.ts"
+    "src/**/*.ts"
   ],
   "exclude": [
     "node_modules",
     "dist",
-    "scratch"
+    "scratch",
+    "prisma.config.ts"
   ]
 }

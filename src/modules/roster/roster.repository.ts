@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Prisma, RosterType } from '@prisma/client';
 import prisma from '../../db/prisma';
 
 const rosterInclude = {
@@ -28,7 +28,7 @@ export class RosterRepository {
         return prisma.roster.create({
             data: {
                 ...rosterData,
-                type: (type as any) || 'WEEKLY',
+                type: (type as RosterType) || RosterType.WEEKLY,
                 schedules: { create: schedules },
                 sections: { create: sections },
             },
