@@ -33,7 +33,7 @@ export class AuthService {
         // Branch Admin check
         if (user.role === 'BRANCH_ADMIN') {
             if (!user.branch || user.branch.status !== 'ACTIVE') {
-                throw Object.assign(new Error('Access restricted: Branch is not active'), { status: 403 });
+                throw Object.assign(new Error('Super Admin deactivated your branch'), { status: 403 });
             }
         }
 
@@ -178,10 +178,7 @@ export class AuthService {
                 throw Object.assign(new Error('Branch association missing'), { status: 403 });
             }
             if (user.branch.status !== 'ACTIVE') {
-                const statusMsg = user.branch.status === 'PENDING' 
-                    ? 'Your branch registration is under review.' 
-                    : `Your branch is currently ${user.branch.status.toLowerCase()}.`;
-                throw Object.assign(new Error(statusMsg), { status: 403 });
+                throw Object.assign(new Error('Super Admin deactivated your branch'), { status: 403 });
             }
         }
 
@@ -196,6 +193,9 @@ export class AuthService {
         if (user.role === 'INSTRUCTOR') {
             if (!user.tenant || user.tenant.status !== 'ACTIVE') {
                 throw Object.assign(new Error('Your vendor subscription is Deactivated. Please contact the Super Admin.'), { status: 403 });
+            }
+            if (user.branch && user.branch.status !== 'ACTIVE') {
+                throw Object.assign(new Error('Your branch is deactivated by Super Admin'), { status: 403 });
             }
         }
 

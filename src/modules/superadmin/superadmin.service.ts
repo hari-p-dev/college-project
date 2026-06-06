@@ -609,10 +609,28 @@ export class SuperAdminService {
       throw Object.assign(new Error('Invalid branch status'), { status: 400 });
     }
 
-    return prisma.branch.update({
+    const branch = await prisma.branch.update({
       where: { id },
       data: { status: status as TenantStatus }
     });
+
+    // Cascade: deactivate courses when branch is deactivated
+    if (status === 'INACTIVE' || status === 'REJECTED') {
+      await prisma.course.updateMany({
+        where: { branchId: id, isActive: true },
+        data: { isActive: false, deactivatedBySuperAdmin: true, deactivationRemarks: 'Super Admin deactivated the branch' }
+      });
+    }
+
+    // Cascade: reactivate courses when branch is activated
+    if (status === 'ACTIVE') {
+      await prisma.course.updateMany({
+        where: { branchId: id, isActive: false, deactivatedBySuperAdmin: true, deactivationRemarks: 'Super Admin deactivated the branch' },
+        data: { isActive: true, deactivatedBySuperAdmin: false, deactivationRemarks: null }
+      });
+    }
+
+    return branch;
   }
 
   async getAllCourses(filters: { search?: string; status?: string; tenantId?: string; isActive?: string }) {
@@ -659,7 +677,7 @@ export class SuperAdminService {
       data: {
         isActive: !course.isActive,
         deactivatedBySuperAdmin: isDeactivating ? true : false,
-        deactivationRemarks: isDeactivating ? (remarks || null) : null,
+        deactivationRemarks: isDeactivating ? (remarks || 'Super Admin deactivated this course') : null,
       },
       select: { id: true, name: true, isActive: true, deactivatedBySuperAdmin: true, deactivationRemarks: true },
     });

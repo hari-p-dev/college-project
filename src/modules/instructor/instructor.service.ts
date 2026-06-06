@@ -172,6 +172,14 @@ export class InstructorService {
     const valid = await comparePassword(data.password, user.password);
     if (!valid) throw Object.assign(new Error('Invalid password'), { status: 401 });
 
+    // Check if instructor's branch is active
+    if (user.branchId) {
+      const branch = await prisma.branch.findUnique({ where: { id: user.branchId }, select: { status: true } });
+      if (branch && branch.status !== 'ACTIVE') {
+        throw Object.assign(new Error('Your branch is deactivated by Super Admin'), { status: 403 });
+      }
+    }
+
     // Get all branch assignments
     let branches = await prisma.instructorBranch.findMany({
       where: { userId: user.id },

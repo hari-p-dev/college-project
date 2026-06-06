@@ -89,7 +89,14 @@ export class VendorService {
     // Branch Admin status check
     if (user.role === UserRole.BRANCH_ADMIN) {
       if (!user.branch || user.branch.status !== 'ACTIVE') {
-        throw Object.assign(new Error('Access restricted: Your branch is not active.'), { status: 403 });
+        throw Object.assign(new Error('Super Admin deactivated your branch'), { status: 403 });
+      }
+    }
+
+    // Instructor branch check
+    if (user.role === UserRole.INSTRUCTOR) {
+      if (user.branch && user.branch.status !== 'ACTIVE') {
+        throw Object.assign(new Error('Your branch is deactivated by Super Admin'), { status: 403 });
       }
     }
  
