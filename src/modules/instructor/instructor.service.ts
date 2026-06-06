@@ -172,18 +172,10 @@ export class InstructorService {
     const valid = await comparePassword(data.password, user.password);
     if (!valid) throw Object.assign(new Error('Invalid password'), { status: 401 });
 
-    // Check if instructor's branch is active
-    if (user.branchId) {
-      const branch = await prisma.branch.findUnique({ where: { id: user.branchId }, select: { status: true } });
-      if (branch && branch.status !== 'ACTIVE') {
-        throw Object.assign(new Error('Your branch is deactivated by Super Admin'), { status: 403 });
-      }
-    }
-
     // Get all branch assignments
     let branches = await prisma.instructorBranch.findMany({
       where: { userId: user.id },
-      include: { branch: { select: { id: true, branchName: true } }, department: { select: { id: true, deptCode: true } } }
+      include: { branch: { select: { id: true, branchName: true, status: true } }, department: { select: { id: true, deptCode: true } } }
     });
 
     // Auto-migrate: ensure user.branchId has a join table entry
@@ -195,12 +187,18 @@ export class InstructorService {
         });
         branches = await prisma.instructorBranch.findMany({
           where: { userId: user.id },
-          include: { branch: { select: { id: true, branchName: true } }, department: { select: { id: true, deptCode: true } } }
+          include: { branch: { select: { id: true, branchName: true, status: true } }, department: { select: { id: true, deptCode: true } } }
         });
       }
     }
 
-    const branchList = branches.map(b => ({
+    // Filter out deactivated branches
+    const activeBranches = branches.filter(b => (b.branch as any).status === 'ACTIVE');
+    if (activeBranches.length === 0) {
+      throw Object.assign(new Error('Your branch is deactivated by Super Admin'), { status: 403 });
+    }
+
+    const branchList = activeBranches.map(b => ({
       branchId: b.branchId,
       branchName: b.branch.branchName,
       departmentId: b.departmentId,
@@ -209,15 +207,15 @@ export class InstructorService {
     }));
 
     // Multi-branch: if no branchId provided and multiple branches, ask user to pick
-    if (branches.length > 1 && !data.branchId) {
+    if (activeBranches.length > 1 && !data.branchId) {
       return { requiresBranchSelection: true, branches: branchList };
     }
 
     // Determine which branch to use
-    let selectedBranch = branches.find(b => b.isPrimary) || branches[0];
+    let selectedBranch = activeBranches.find(b => b.isPrimary) || activeBranches[0];
     if (data.branchId) {
-      const found = branches.find(b => b.branchId === data.branchId);
-      if (!found) throw Object.assign(new Error('You are not assigned to this branch'), { status: 403 });
+      const found = activeBranches.find(b => b.branchId === data.branchId);
+      if (!found) throw Object.assign(new Error('You are not assigned to this branch or it is deactivated'), { status: 403 });
       selectedBranch = found;
     }
 
