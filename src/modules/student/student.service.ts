@@ -217,6 +217,16 @@ export class StudentService {
 
     const initials = `${studentData.user.firstName[0]}${studentData.user.lastName[0]}`.toUpperCase();
 
+    // Check if user is a parent and has linked children
+    const linkedChildren = await prisma.parentStudent.findMany({
+      where: { parentUserId: userId, verified: true }
+    });
+    const childUserIds = linkedChildren.map(l => l.studentUserId);
+    const childStudents = childUserIds.length > 0
+      ? await prisma.student.findMany({ where: { userId: { in: childUserIds } }, select: { id: true } })
+      : [];
+    const childStudentIds = childStudents.map(s => s.id);
+
     const formattedCourses = await Promise.all(studentData.enrollments.map(async (enrollment: any) => {
       const course = enrollment.course;
       const courseCompletions = await repo.getCompletions(studentData.id, course.id);
@@ -240,6 +250,15 @@ export class StudentService {
         orderBy: { createdAt: 'desc' }
       });
 
+      // Check if this course was assigned to a child
+      let assignedToChild = false;
+      if (childStudentIds.length > 0) {
+        const childEnrollment = await prisma.enrollment.findFirst({
+          where: { studentId: { in: childStudentIds }, courseId: course.id, status: { in: ['ACTIVE', 'PENDING'] as any } }
+        });
+        assignedToChild = !!childEnrollment;
+      }
+
       return {
         id: course.id,
         name: course.name,
@@ -253,7 +272,8 @@ export class StudentService {
         categoryGroup: course.categoryGroup,
         isPaid: payment?.status === 'COMPLETED',
         role: payment?.status === 'COMPLETED' ? ROLES.STUDENT : ROLES.GUEST_STUDENT,
-        expirationDate: enrollment.expirationDate.toISOString()
+        expirationDate: enrollment.expirationDate.toISOString(),
+        assignedToChild,
       };
     }));
 
