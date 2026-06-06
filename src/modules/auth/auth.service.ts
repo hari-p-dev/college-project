@@ -15,12 +15,19 @@ export class AuthService {
             if (requiredRole === 'INSTRUCTOR') {
                 throw Object.assign(new Error('It is not a registered Instructor email'), { status: 404 });
             }
+            if (requiredRole === 'VENDOR') {
+                throw Object.assign(new Error('It is not a registered Vendor email'), { status: 404 });
+            }
             return { message: 'If an account exists with this email, you will receive an OTP shortly.' };
         }
 
         // Role check for portal-specific forgot password
         if (requiredRole === 'INSTRUCTOR' && user.role !== 'INSTRUCTOR') {
             throw Object.assign(new Error('It is not a registered Instructor email'), { status: 404 });
+        }
+
+        if (requiredRole === 'VENDOR' && user.role !== 'VENDOR') {
+            throw Object.assign(new Error('It is not a registered Vendor email'), { status: 404 });
         }
 
         // Branch Admin check
