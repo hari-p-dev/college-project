@@ -288,7 +288,7 @@ export class CoursesRepository {
             }
 
             // 3. Return updated course
-            return tx.course.findUnique({
+            return tx.course.update({
                 where: { id },
                 data: {
                     ...rest,

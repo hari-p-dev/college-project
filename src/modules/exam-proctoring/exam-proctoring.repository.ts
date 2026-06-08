@@ -14,10 +14,10 @@ export class ExamProctoringRepository {
   }) {
     return prisma.examSession.create({
       data: {
-        student:  { connect: { id: data.studentId } },
-        lesson:   { connect: { id: data.lessonId } },
-        tenantId: data.tenantId ?? undefined,
-        attempt:  data.attempt ?? undefined,
+        studentId: data.studentId,
+        lessonId:  data.lessonId,
+        tenantId:  data.tenantId,
+        attempt:   data.attempt ?? undefined,
       },
     });
   }

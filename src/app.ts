@@ -35,9 +35,9 @@ const whitelist = [
 ];
 const corsOptions = {
   origin: (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
-    if (!origin || whitelist.includes(origin) || origin.endsWith('.trycloudflare.com')) {
+    if (!origin || whitelist.includes(origin)) {
       callback(null, true);
-    } else {
+    } else {  
       callback(new Error('Not allowed by CORS'));
     }
   },

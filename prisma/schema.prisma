@@ -12,6 +12,7 @@ model Tenant {
   name                     String
   email                    String       @unique
   phone                    String
+  employees                String
   state                    String
   street                   String
   city                     String
@@ -30,54 +31,18 @@ model Tenant {
   stripeCustomerId         String?
   stripeSubscriptionId     String?
   subscriptionStatus       String?
-  employees                String
+  subscriptionPlan         SubscriptionPlan?
   logoUrl                  String?
   certificateSignatureName String?
-  subscriptionPlan         SubscriptionPlan?
-  instructorApplications   InstructorApplication[]
   branches                 Branch[]
   courses                  Course[]
   departments              Department[]
   enrollments              Enrollment[]
+  instructorApplications   InstructorApplication[]
   payments                 Payment[]
   rosters                  Roster[]
   students                 Student[]
   users                    User[]
-  id                   String       @id @default(uuid())
-  name                 String
-  email                String       @unique
-  phone                String
-  employees            String       // Changed from Int to String to support ranges like "1-10", "10-50"
-  state                String
-  street               String
-  city                 String
-  zip                  String
-  status               TenantStatus @default(PENDING)
-  subscriptionFee      Float?
-  rejectionRemarks     String?
-  registeredAt         DateTime     @default(now())
-  approvedAt           DateTime?
-  description          String?
-  facebookUrl          String?
-  instagramUrl         String?
-  operatingHours       String?
-  websiteUrl           String?
-  whatsappNumber       String?
-  stripeCustomerId     String?
-  stripeSubscriptionId String?
-  subscriptionStatus   String?
-  subscriptionPlan     SubscriptionPlan?
-  logoUrl              String?      // School logo URL for certificates
-  certificateSignatureName String?  // Name that appears on the certificate signature line
-  branches             Branch[]
-  courses              Course[]
-  enrollments          Enrollment[]
-  payments             Payment[]
-  rosters              Roster[]
-  students             Student[]
-  users                User[]
-  departments          Department[]
-  instructorApplications InstructorApplication[]
 
   @@index([status])
   @@index([email])
@@ -236,49 +201,13 @@ model Course {
   deactivatedBySuperAdmin Boolean      @default(false)
   deactivationRemarks     String?
   chapters                Chapter[]
-  branch                  Branch?      @relation(fields: [branchId], references: [id])
+  branch                  Branch?      @relation(fields: [branchId], references: [id], onDelete: SetNull)
   creator                 User?        @relation("CourseCreator", fields: [createdBy], references: [id])
-  department              Department?  @relation(fields: [departmentId], references: [id])
+  department              Department?  @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   tenant                  Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   enrollments             Enrollment[]
   payments                Payment[]
   rosters                 Roster[]
-  id            String       @id @default(uuid())
-  tenantId      String
-  name          String
-  content       String
-  fee           Float
-  categoryGroup String
-  categoryLabel String
-  thumbnail     String?
-  isActive      Boolean      @default(true)
-  createdAt     DateTime     @default(now())
-  updatedAt     DateTime     @updatedAt
-  category      String
-  duration      String
-  subcategory   String
-  schedule      String?
-  branchId         String?
-  branch           Branch?          @relation(fields: [branchId], references: [id], onDelete: SetNull)
-  departmentId     String?
-  department       Department?      @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  chapters         Chapter[]
-  tenant           Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  enrollments      Enrollment[]
-  payments         Payment[]
-  rosters          Roster[]
-  status           CourseStatus     @default(PENDING)
-  rejectionRemarks String?
-  eligibility      Eligibility      @default(ALL)
-  durationDays     Int?             // Course duration in days
-  minAge           Int?             // Minimum age for enrollment
-  maxAge           Int?             // Maximum age for enrollment
-  maxStudents      Int?             // Number of students eligible for enrolling
-  trainingMode     TrainingMode     @default(ONLINE) // Mode of training: Offline, Online, Hybrid
-  createdBy        String?
-  creator          User?            @relation("CourseCreator", fields: [createdBy], references: [id])
-  deactivatedBySuperAdmin Boolean  @default(false)
-  deactivationRemarks     String?
 
   @@index([tenantId, isActive])
   @@index([category])
@@ -312,11 +241,10 @@ model Lesson {
   order             Int
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
-  // Proctored exam configuration
   isProctoredExam   Boolean            @default(false)
-  examTimeLimit     Int?               // minutes; null = untimed
+  examTimeLimit     Int?
   examMaxAttempts   Int                @default(1)
-  examPassScore     Int                @default(70) // percentage threshold
+  examPassScore     Int                @default(70)
   completions       LessonCompletion[]
   chapter           Chapter            @relation(fields: [chapterId], references: [id], onDelete: Cascade)
   mcqSubmissions    McqSubmission[]
@@ -324,23 +252,6 @@ model Lesson {
   notes             Note[]
   examSessions      ExamSession[]
   retestAuthorizations RetestAuthorization[]
-  id             String             @id @default(uuid())
-  chapterId      String
-  title          String
-  content        String?
-  type           LessonType
-  contentUrl     String?
-  order          Int
-  isProctoredExam Boolean           @default(false)
-  examPassScore   Int?
-  examMaxAttempts Int?
-  createdAt      DateTime           @default(now())
-  updatedAt      DateTime           @updatedAt
-  completions    LessonCompletion[]
-  chapter        Chapter            @relation(fields: [chapterId], references: [id], onDelete: Cascade)
-  mcqSubmissions McqSubmission[]
-  mcq            Mcq?
-  notes          Note[]
 
   @@index([chapterId])
   @@map("lessons")
@@ -729,52 +640,6 @@ enum ApplicationStatus {
   REJECTED
 }
 
-enum SubscriptionPlan {
-  STARTER
-  PROFESSIONAL
-  ENTERPRISE
-}
-
-enum ExamSessionStatus {
-  REGISTERED
-  IN_PROGRESS
-  COMPLETED
-  AUTO_FAILED
-  FLAGGED
-  REVIEWED
-}
-
-model ExamSession {
-  id               String            @id @default(uuid())
-  studentId        String
-  lessonId         String
-  tenantId         String?
-  startedAt        DateTime?
-  completedAt      DateTime?
-  submittedAt      DateTime?
-  score            Int?
-  totalQuestions   Int?
-  passed           Boolean?
-  attempt          Int               @default(1)
-  status           ExamSessionStatus @default(REGISTERED)
-  autoFailed       Boolean?
-  violationCount   Int?
-  violations       Json?
-  webcamSnapshots  Json?
-  integrityScore   Float?
-  timeElapsedSecs  Int?
-  browserInfo      String?
-  ipAddress        String?
-  reviewedBy       String?
-  reviewedAt       DateTime?
-  reviewNotes      String?
-  createdAt        DateTime?
-  updatedAt        DateTime?
-
-  @@index([studentId, lessonId])
-  @@map("exam_sessions")
-}
-
 model InstructorApplication {
   id                String            @id @default(uuid())
   tenantId          String
@@ -787,9 +652,6 @@ model InstructorApplication {
   experience        String
   certifications    String?
   resumeUrl         String?
-  courseTitle       String
-  courseDescription String
-  courseCategory    String
   courseTitle        String
   courseDescription  String
   courseCategory     String
@@ -804,12 +666,6 @@ model InstructorApplication {
   @@index([tenantId, status])
   @@index([email])
   @@map("instructor_applications")
-}
-
-enum ApplicationStatus {
-  PENDING
-  APPROVED
-  REJECTED
 }
 
 model ParentStudent {
