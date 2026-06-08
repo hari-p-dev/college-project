@@ -44,7 +44,7 @@ export class InstructorController {
 
   login = asyncHandler(async (req: Request, res: Response) => {
     const { captchaId, captchaValue, ...loginBody } = req.body;
-    if (!verifyCaptcha(captchaId, captchaValue)) {
+    if (!loginBody.branchId && !verifyCaptcha(captchaId, captchaValue)) {
       return res.status(400).json({ success: false, message: 'Invalid CAPTCHA. Please try again.' });
     }
     const result = await service.login(loginBody);
