@@ -4,6 +4,7 @@ import { success, asyncHandler } from '../../shared/utils/response';
 import { RosterService } from '../roster/roster.service';
 import { StudentRepository } from './student.repository';
 import prisma from '../../db/prisma';
+import { verifyCaptcha } from '../../shared/utils/captcha';
 
 const service = new StudentService();
 const rosterService = new RosterService();
@@ -16,7 +17,11 @@ export class StudentController {
   });
 
   login = asyncHandler(async (req: Request, res: Response) => {
-    const { email, password } = req.body;
+    const { email, password, captchaId, captchaValue } = req.body;
+    // Verify CAPTCHA before processing credentials
+    if (!verifyCaptcha(captchaId, captchaValue)) {
+      return res.status(400).json({ success: false, message: 'Invalid CAPTCHA. Please try again.' });
+    }
     const data = await service.login(email, password);
     res.json(success(data, 'Login successful'));
   });

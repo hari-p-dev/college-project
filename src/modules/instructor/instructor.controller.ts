@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { InstructorService } from './instructor.service';
 import { asyncHandler, success } from '../../shared/utils/response';
+import { verifyCaptcha } from '../../shared/utils/captcha';
 
 const service = new InstructorService();
 
@@ -42,7 +43,11 @@ export class InstructorController {
   });
 
   login = asyncHandler(async (req: Request, res: Response) => {
-    const result = await service.login(req.body);
+    const { captchaId, captchaValue, ...loginBody } = req.body;
+    if (!verifyCaptcha(captchaId, captchaValue)) {
+      return res.status(400).json({ success: false, message: 'Invalid CAPTCHA. Please try again.' });
+    }
+    const result = await service.login(loginBody);
     return res.json(success(result, 'Instructor logged in successfully'));
   });
 
