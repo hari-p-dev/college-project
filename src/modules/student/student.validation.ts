@@ -41,6 +41,8 @@ export const studentRegisterSchema = ValidateSchema.object({
 export const studentLoginSchema = ValidateSchema.object({
   email,
   password: ValidateSchema.string().min(1),
+  captchaId: ValidateSchema.string().uuid().optional(),
+  captchaValue: ValidateSchema.string().min(1).optional(),
   requiredRole: ValidateSchema.enum(['STUDENT', 'PARENT']).optional(),
 });
 

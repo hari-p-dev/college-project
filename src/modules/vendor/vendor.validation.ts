@@ -61,4 +61,6 @@ export const vendorUpdateProfileSchema = ValidateSchema.object({
 export const vendorLoginSchema = ValidateSchema.object({
   email,
   password: ValidateSchema.string().min(1, 'Password is required'),
+  captchaId: ValidateSchema.string().uuid().optional(),
+  captchaValue: ValidateSchema.string().min(1, 'CAPTCHA value is required').optional(),
 });
