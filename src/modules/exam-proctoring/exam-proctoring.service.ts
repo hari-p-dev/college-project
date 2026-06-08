@@ -41,6 +41,35 @@ export class ExamProctoringService {
       );
     }
 
+    // ── Retest lock: if there is any prior completed/failed attempt, require authorization ──
+    if (attemptCount > 0) {
+      const priorSubmission = await prisma.mcqSubmission.findFirst({
+        where: { studentId: student.id, lessonId },
+        orderBy: { createdAt: 'desc' },
+      });
+
+      if (priorSubmission) {
+        const authorization = await prisma.retestAuthorization.findUnique({
+          where: { studentId_lessonId: { studentId: student.id, lessonId } },
+        });
+
+        if (!authorization || !authorization.authorized) {
+          const verb = priorSubmission.passed ? 'passed' : 'attempted';
+          throw Object.assign(
+            new Error(`You have already ${verb} this exam. Contact your branch admin to request a retake.`),
+            { status: 403, code: 'RETEST_LOCKED', passed: priorSubmission.passed }
+          );
+        }
+
+        // Consume the authorization (one-time use)
+        await prisma.retestAuthorization.update({
+          where: { studentId_lessonId: { studentId: student.id, lessonId } },
+          data: { authorized: false },
+        });
+      }
+    }
+    // ──────────────────────────────────────────────────────────────────
+
     // Resolve tenantId: prefer the one from the user token, fall back to the course's tenant
     const resolvedTenantId = tenantId || (lesson as any).chapter?.course?.tenantId;
     if (!resolvedTenantId) {
@@ -401,6 +430,82 @@ export class ExamProctoringService {
     }
 
     return { success: true, action };
+  }
+
+  // ── 11. Student: get MCQ lock status for a lesson ─────────────────────────
+  async getMcqLockStatus(userId: string, lessonId: string) {
+    const student = await prisma.student.findUnique({ where: { userId } });
+    if (!student) throw Object.assign(new Error('Student profile not found'), { status: 404 });
+
+    const submission = await prisma.mcqSubmission.findFirst({
+      where: { studentId: student.id, lessonId },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    if (!submission) {
+      return { locked: false, attempted: false, passed: null, retestAuthorized: false };
+    }
+
+    const authorization = await prisma.retestAuthorization.findUnique({
+      where: { studentId_lessonId: { studentId: student.id, lessonId } },
+    });
+
+    return {
+      locked: true,
+      attempted: true,
+      passed: submission.passed,
+      score: submission.score,
+      total: submission.total,
+      retestAuthorized: authorization?.authorized ?? false,
+      submittedAt: submission.createdAt,
+    };
+  }
+
+  // ── 12. Admin: grant a retest authorization ───────────────────────────────
+  async grantRetestAuthorization(studentId: string, lessonId: string, grantedByUserId: string) {
+    // Verify student exists
+    const student = await prisma.student.findUnique({ where: { id: studentId } });
+    if (!student) throw Object.assign(new Error('Student not found'), { status: 404 });
+
+    // Verify lesson exists
+    const lesson = await prisma.lesson.findUnique({ where: { id: lessonId }, select: { id: true, title: true } });
+    if (!lesson) throw Object.assign(new Error('Lesson not found'), { status: 404 });
+
+    // Upsert: if one exists set authorized=true, otherwise create
+    const auth = await prisma.retestAuthorization.upsert({
+      where: { studentId_lessonId: { studentId, lessonId } },
+      create: { studentId, lessonId, authorized: true, grantedBy: grantedByUserId },
+      update: { authorized: true, grantedBy: grantedByUserId, updatedAt: new Date() },
+    });
+
+    return { authorized: auth.authorized, studentId, lessonId, lessonTitle: lesson.title };
+  }
+
+  // ── 13. Admin: list all retest authorizations for the tenant ──────────────
+  async getRetestAuthorizations(tenantId: string) {
+    const authorizations = await prisma.retestAuthorization.findMany({
+      where: {
+        student: { tenantId },
+      },
+      include: {
+        student: { include: { user: { select: { firstName: true, lastName: true, email: true } } } },
+        lesson: { select: { title: true, chapter: { select: { course: { select: { name: true } } } } } },
+      },
+      orderBy: { updatedAt: 'desc' },
+    });
+
+    return authorizations.map((a: any) => ({
+      id: a.id,
+      studentId: a.studentId,
+      lessonId: a.lessonId,
+      authorized: a.authorized,
+      studentName: `${a.student.user.firstName} ${a.student.user.lastName}`,
+      studentEmail: a.student.user.email,
+      lessonTitle: a.lesson.title,
+      courseName: a.lesson.chapter?.course?.name ?? 'Unknown',
+      grantedBy: a.grantedBy,
+      updatedAt: a.updatedAt,
+    }));
   }
 
   // ── Internal: get session and verify student ownership ───────────────────

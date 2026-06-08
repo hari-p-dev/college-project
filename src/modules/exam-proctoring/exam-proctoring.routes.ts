@@ -25,6 +25,7 @@ router.post('/snapshot/:sessionId', ...studentAuth, validate(saveSnapshotSchema)
 router.post('/submit/:sessionId', ...studentAuth, validate(submitExamSchema), ctrl.submit.bind(ctrl));
 router.get('/session/:sessionId', ...studentAuth, ctrl.getStatus.bind(ctrl));
 router.get('/attempts/:lessonId', ...studentAuth, ctrl.getAttempts.bind(ctrl));
+router.get('/mcq-status/:lessonId', ...studentAuth, ctrl.getMcqStatus.bind(ctrl));
 
 // ── Admin routes (vendor + branch admin + super admin) ────────────────────────
 const adminAuth = [authJwt, requireRole(ROLES.VENDOR, ROLES.BRANCH_ADMIN, ROLES.SUPER_ADMIN)];
@@ -32,5 +33,7 @@ const adminAuth = [authJwt, requireRole(ROLES.VENDOR, ROLES.BRANCH_ADMIN, ROLES.
 router.get('/admin/sessions', ...adminAuth, ctrl.listForReview.bind(ctrl));
 router.get('/admin/sessions/:sessionId', ...adminAuth, ctrl.getDetail.bind(ctrl));
 router.patch('/admin/sessions/:sessionId/review', ...adminAuth, validate(reviewSessionSchema), ctrl.review.bind(ctrl));
+router.post('/admin/retest-grant', ...adminAuth, ctrl.grantRetest.bind(ctrl));
+router.get('/admin/retest-grants', ...adminAuth, ctrl.listRetestGrants.bind(ctrl));
 
 export default router;

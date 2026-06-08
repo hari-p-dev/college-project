@@ -161,6 +161,7 @@ model Student {
   branch            Branch?            @relation(fields: [branchId], references: [id])
   tenant            Tenant?            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  retestAuthorizations RetestAuthorization[]
 
   @@index([tenantId])
   @@index([userId])
@@ -249,6 +250,7 @@ model Lesson {
   mcq               Mcq?
   notes             Note[]
   examSessions      ExamSession[]
+  retestAuthorizations RetestAuthorization[]
 
   @@index([chapterId])
   @@map("lessons")
@@ -294,6 +296,26 @@ model McqSubmission {
 
   @@index([studentId, lessonId])
   @@map("mcq_submissions")
+}
+
+// ─── Retest Authorization ─────────────────────────────────────────────────────
+// Grants a student one additional attempt on a specific MCQ/exam lesson.
+// The `authorized` flag is set to false once the attempt is consumed.
+model RetestAuthorization {
+  id          String   @id @default(uuid())
+  studentId   String
+  lessonId    String
+  authorized  Boolean  @default(true)
+  grantedBy   String?  // userId of admin/vendor who granted the retest
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  student     Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  lesson      Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, lessonId])
+  @@index([studentId])
+  @@index([lessonId])
+  @@map("retest_authorizations")
 }
 
 model Mcq {

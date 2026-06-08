@@ -130,4 +130,42 @@ export class ExamProctoringController {
       res.status(err.status || 500).json({ success: false, error: err.message });
     }
   }
+
+  // POST /api/exam/admin/retest-grant
+  async grantRetest(req: Request, res: Response) {
+    try {
+      const user = (req as any).user;
+      const { studentId, lessonId } = req.body;
+      if (!studentId || !lessonId) {
+        return res.status(400).json({ success: false, error: 'studentId and lessonId are required' });
+      }
+      const result = await service.grantRetestAuthorization(studentId, lessonId, user.userId);
+      res.json({ success: true, data: result, message: 'Retest authorized successfully' });
+    } catch (err: any) {
+      res.status(err.status || 500).json({ success: false, error: err.message });
+    }
+  }
+
+  // GET /api/exam/admin/retest-grants
+  async listRetestGrants(req: Request, res: Response) {
+    try {
+      const user = (req as any).user;
+      const result = await service.getRetestAuthorizations(user.tenantId);
+      res.json({ success: true, data: result });
+    } catch (err: any) {
+      res.status(err.status || 500).json({ success: false, error: err.message });
+    }
+  }
+
+  // GET /api/exam/mcq-status/:lessonId  (student: check lock status)
+  async getMcqStatus(req: Request, res: Response) {
+    try {
+      const user = (req as any).user;
+      const lessonId = req.params.lessonId as string;
+      const result = await service.getMcqLockStatus(user.userId, lessonId);
+      res.json({ success: true, data: result });
+    } catch (err: any) {
+      res.status(err.status || 500).json({ success: false, error: err.message });
+    }
+  }
 }
