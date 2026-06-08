@@ -126,6 +126,8 @@ model User {
   branch                Branch?            @relation(fields: [branchId], references: [id])
   department            Department?        @relation(fields: [departmentId], references: [id])
   tenant                Tenant?            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  parentRelations       ParentStudent[]    @relation("ParentRelation")
+  childRelations        ParentStudent[]    @relation("ChildRelation")
 
   @@index([email])
   @@index([tenantId, role])
@@ -673,6 +675,9 @@ model ParentStudent {
   relationship  String   @default("PARENT")
   verified      Boolean  @default(false)
   createdAt     DateTime @default(now())
+
+  parentUser    User     @relation("ParentRelation", fields: [parentUserId], references: [id], onDelete: Cascade)
+  studentUser   User     @relation("ChildRelation", fields: [studentUserId], references: [id], onDelete: Cascade)
 
   @@unique([parentUserId, studentUserId])
   @@index([parentUserId])

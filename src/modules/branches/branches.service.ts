@@ -112,7 +112,16 @@ export class BranchesService {
     }
 
     async delete(id: string, tenantId: string) {
-        await this.getById(id, tenantId);
+        const branch = await this.getById(id, tenantId);
+        if (branch._count.users > 0) {
+            throw Object.assign(new Error('Cannot delete branch with assigned users'), { status: 400 });
+        }
+        if (branch._count.students > 0) {
+            throw Object.assign(new Error('Cannot delete branch with assigned students'), { status: 400 });
+        }
+        if (branch._count.departments > 0) {
+            throw Object.assign(new Error('Cannot delete branch with assigned departments'), { status: 400 });
+        }
         return repo.delete(id);
     }
 }

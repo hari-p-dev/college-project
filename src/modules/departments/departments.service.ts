@@ -48,7 +48,16 @@ export class DepartmentsService {
   }
 
   async delete(id: string, tenantId: string) {
-    await this.getById(id, tenantId);
+    const dept = await this.getById(id, tenantId);
+    if (dept._count.users > 0) {
+      throw Object.assign(new Error('Cannot delete department with assigned users'), { status: 400 });
+    }
+    if (dept._count.courses > 0) {
+      throw Object.assign(new Error('Cannot delete department with assigned courses'), { status: 400 });
+    }
+    if (dept._count.instructorAssignments > 0) {
+      throw Object.assign(new Error('Cannot delete department with assigned instructors'), { status: 400 });
+    }
     return repo.delete(id);
   }
 }
