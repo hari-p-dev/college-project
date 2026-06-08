@@ -121,4 +121,16 @@ export class SuperAdminController {
     const branch = await service.updateBranchStatus(String(req.params.id), status);
     res.json(success(branch, `Branch status updated to ${status}`));
   });
+
+  getAllCourses = asyncHandler(async (req: Request, res: Response) => {
+    const { search, status, tenantId, isActive } = req.query;
+    const courses = await service.getAllCourses({ search: search as string, status: status as string, tenantId: tenantId as string, isActive: isActive as string });
+    res.json(success(courses));
+  });
+
+  toggleCourseActive = asyncHandler(async (req: Request, res: Response) => {
+    const { remarks } = req.body;
+    const course = await service.toggleCourseActive(String(req.params.id), remarks);
+    res.json(success(course, `Course ${course.isActive ? 'activated' : 'deactivated'} successfully`));
+  });
 }

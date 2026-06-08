@@ -17,6 +17,7 @@ export class StudentService {
     address?: string; city?: string; state?: string; zipCode?: string;
     emergencyPhone?: string; medicalConditions?: string;
     howHeardAboutUs?: string; studentNotes?: string;
+    role?: string;
   }) {
     const {
       name, email, phone, password, vendorId, courseId, isPayLater,
@@ -47,8 +48,20 @@ export class StudentService {
 
     if (await repo.findUserByEmail(email)) throw Object.assign(new Error(ERROR_MESSAGES.EMAIL_EXISTS), { status: 409 });
     
-    // 2.5 Age Gate Enforcement for Course Registration
-    if (targetCourse && targetCourse.minAge && dateOfBirth) {
+    // 2.5 Age Gate Enforcement for Course Registration (skip for parents)
+    // Parent must be at least 18 years old
+    if (body.role === 'PARENT' && dateOfBirth) {
+      const birthDate = new Date(dateOfBirth);
+      const today = new Date();
+      let age = today.getFullYear() - birthDate.getFullYear();
+      const m = today.getMonth() - birthDate.getMonth();
+      if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) age--;
+      if (age < 18) {
+        throw Object.assign(new Error('Parent must be at least 18 years old'), { status: 400 });
+      }
+    }
+
+    if (body.role !== 'PARENT' && targetCourse && targetCourse.minAge && dateOfBirth) {
       const birthDate = new Date(dateOfBirth);
       const today = new Date();
       let age = today.getFullYear() - birthDate.getFullYear();
@@ -69,7 +82,7 @@ export class StudentService {
     const lastName = rest.join(' ') || firstName;
     const hashedPassword = await hashPassword(password);
 
-    const userRole = (targetVendorId && targetCourse && !isPayLater) ? ROLES.STUDENT : ROLES.GUEST_STUDENT;
+    const userRole = body.role === 'PARENT' ? ROLES.PARENT : ROLES.STUDENT;
 
     let enrollmentData;
     let paymentData;
@@ -83,7 +96,6 @@ export class StudentService {
         progress: 0,
         expirationDate: (() => {
           const days = targetCourse.durationDays || 90;
-          console.log(`[REGISTRATION_ENROLL] Course ${targetCourse.id} durationDays: ${targetCourse.durationDays}, using: ${days}`);
           return new Date(Date.now() + days * 86400000);
         })(),
       };
@@ -161,9 +173,17 @@ export class StudentService {
     return { message: 'New OTP sent successfully' };
   }
 
-  async login(email: string, password: string) {
+  async login(email: string, password: string, requiredRole?: string) {
     const user = await repo.findUserByEmail(email);
-    if (!user || (user.role as string !== ROLES.STUDENT && user.role as string !== ROLES.GUEST_STUDENT)) throw Object.assign(new Error(ERROR_MESSAGES.INVALID_CREDENTIALS), { status: 401 });
+    if (!user || (user.role as string !== ROLES.STUDENT && user.role as string !== ROLES.GUEST_STUDENT && user.role as string !== ROLES.PARENT)) throw Object.assign(new Error(ERROR_MESSAGES.INVALID_CREDENTIALS), { status: 401 });
+
+    // Enforce portal-specific login
+    if (requiredRole === 'STUDENT' && user.role as string === ROLES.PARENT) {
+      throw Object.assign(new Error('Please use the Parent Login page to sign in.'), { status: 403 });
+    }
+    if (requiredRole === 'PARENT' && user.role as string !== ROLES.PARENT) {
+      throw Object.assign(new Error('Please use the Student Login page to sign in.'), { status: 403 });
+    }
 
     const valid = await comparePassword(password, user.password);
     if (!valid) throw Object.assign(new Error(ERROR_MESSAGES.INVALID_CREDENTIALS), { status: 401 });
@@ -197,6 +217,16 @@ export class StudentService {
 
     const initials = `${studentData.user.firstName[0]}${studentData.user.lastName[0]}`.toUpperCase();
 
+    // Check if user is a parent and has linked children
+    const linkedChildren = await prisma.parentStudent.findMany({
+      where: { parentUserId: userId, verified: true }
+    });
+    const childUserIds = linkedChildren.map(l => l.studentUserId);
+    const childStudents = childUserIds.length > 0
+      ? await prisma.student.findMany({ where: { userId: { in: childUserIds } }, select: { id: true } })
+      : [];
+    const childStudentIds = childStudents.map(s => s.id);
+
     const formattedCourses = await Promise.all(studentData.enrollments.map(async (enrollment: any) => {
       const course = enrollment.course;
       const courseCompletions = await repo.getCompletions(studentData.id, course.id);
@@ -220,6 +250,15 @@ export class StudentService {
         orderBy: { createdAt: 'desc' }
       });
 
+      // Check if this course was assigned to a child
+      let assignedToChild = false;
+      if (childStudentIds.length > 0) {
+        const childEnrollment = await prisma.enrollment.findFirst({
+          where: { studentId: { in: childStudentIds }, courseId: course.id, status: { in: ['ACTIVE', 'PENDING'] as any } }
+        });
+        assignedToChild = !!childEnrollment;
+      }
+
       return {
         id: course.id,
         name: course.name,
@@ -233,7 +272,8 @@ export class StudentService {
         categoryGroup: course.categoryGroup,
         isPaid: payment?.status === 'COMPLETED',
         role: payment?.status === 'COMPLETED' ? ROLES.STUDENT : ROLES.GUEST_STUDENT,
-        expirationDate: enrollment.expirationDate.toISOString()
+        expirationDate: enrollment.expirationDate.toISOString(),
+        assignedToChild,
       };
     }));
 

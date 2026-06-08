@@ -35,11 +35,13 @@ export const studentRegisterSchema = ValidateSchema.object({
   medicalConditions: ValidateSchema.string().optional().nullable().or(ValidateSchema.literal('')),
   howHeardAboutUs: ValidateSchema.string().optional().nullable().or(ValidateSchema.literal('')),
   studentNotes: ValidateSchema.string().optional().nullable().or(ValidateSchema.literal('')),
+  role: ValidateSchema.enum(['PARENT']).optional(),
 });
 
 export const studentLoginSchema = ValidateSchema.object({
   email,
   password: ValidateSchema.string().min(1),
+  requiredRole: ValidateSchema.enum(['STUDENT', 'PARENT']).optional(),
 });
 
 /**

@@ -23,6 +23,8 @@ export class StudentController {
       return res.status(400).json({ success: false, message: 'Invalid CAPTCHA. Please try again.' });
     }
     const data = await service.login(email, password);
+    const { email, password, requiredRole } = req.body;
+    const data = await service.login(email, password, requiredRole);
     res.json(success(data, 'Login successful'));
   });
 

@@ -5,7 +5,7 @@ const password = ValidateSchema.string().min(6, 'Password must be at least 6 cha
 
 export const vendorRegisterSchema = ValidateSchema.object({
   // Step 1
-  vendorName: ValidateSchema.string().min(3, 'School name must be at least 3 characters').trim(),
+  vendorName: ValidateSchema.string().min(3, 'Vendor name must be at least 3 characters').trim(),
   vendorEmail: email,
   vendorPhone: ValidateSchema.string().regex(/^\d{10}$/, 'Phone number must be exactly 10 digits'),
   vendorAddress: ValidateSchema.string().min(5, 'Address must be at least 5 characters').trim(),
@@ -30,19 +30,19 @@ export const vendorRegisterSchema = ValidateSchema.object({
 });
 
 export const vendorUpdateProfileSchema = ValidateSchema.object({
-  firstName: ValidateSchema.string().min(1, 'Name must contain at least 1 character').optional(),
-  lastName: ValidateSchema.string().min(1, 'Name must contain at least 1 character').optional(),
-  phone: ValidateSchema.string().regex(/^\d{10}$/, 'Phone number must be 10 digits').optional().or(ValidateSchema.literal('')),
+  firstName: ValidateSchema.string().min(1).optional().nullable(),
+  lastName: ValidateSchema.string().optional().nullable(),
+  phone: ValidateSchema.string().optional().nullable(),
   tenant: ValidateSchema.object({
-    name: ValidateSchema.string().min(3, 'School name must be at least 3 characters').optional(),
-    street: ValidateSchema.string().min(5, 'Address must be at least 5 characters').optional(),
-    address: ValidateSchema.string().min(5, 'Address must be at least 5 characters').optional(),
-    description: ValidateSchema.string().optional().or(ValidateSchema.literal('')),
-    operatingHours: ValidateSchema.string().optional().or(ValidateSchema.literal('')),
-    websiteUrl: ValidateSchema.string().url('Enter a valid URL').optional().or(ValidateSchema.literal('')),
-    facebookUrl: ValidateSchema.string().url('Enter a valid URL').optional().or(ValidateSchema.literal('')),
-    instagramUrl: ValidateSchema.string().url('Enter a valid URL').optional().or(ValidateSchema.literal('')),
-    whatsappNumber: ValidateSchema.string().regex(/^\d{10}$/, 'WhatsApp number must be 10 digits').optional().or(ValidateSchema.literal('')),
+    name: ValidateSchema.string().min(3).optional().nullable(),
+    street: ValidateSchema.string().optional().nullable(),
+    address: ValidateSchema.string().optional().nullable(),
+    description: ValidateSchema.string().optional().nullable(),
+    operatingHours: ValidateSchema.string().optional().nullable(),
+    websiteUrl: ValidateSchema.string().optional().nullable(),
+    facebookUrl: ValidateSchema.string().optional().nullable(),
+    instagramUrl: ValidateSchema.string().optional().nullable(),
+    whatsappNumber: ValidateSchema.string().optional().nullable(),
     branches: ValidateSchema.array(ValidateSchema.object({
       id: ValidateSchema.string().uuid().optional(),
       branchName: ValidateSchema.string().min(1, 'Branch name is required'),

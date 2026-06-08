@@ -89,10 +89,40 @@ export class VendorService {
     // Branch Admin status check
     if (user.role === UserRole.BRANCH_ADMIN) {
       if (!user.branch || user.branch.status !== 'ACTIVE') {
-        throw Object.assign(new Error('Access restricted: Your branch is not active.'), { status: 403 });
+        throw Object.assign(new Error('Super Admin deactivated your branch'), { status: 403 });
+      }
+    }
+
+    // Instructor branch check
+    if (user.role === UserRole.INSTRUCTOR) {
+      if (user.branch && user.branch.status !== 'ACTIVE') {
+        throw Object.assign(new Error('Your branch is deactivated by Super Admin'), { status: 403 });
       }
     }
  
+    // Sync subscription status from Stripe if out of sync
+    if (user.tenant && user.tenant.subscriptionStatus !== 'active') {
+      try {
+        if (user.tenant.stripeSubscriptionId) {
+          const sub = await stripe.subscriptions.retrieve(user.tenant.stripeSubscriptionId);
+          logger.info(`[Login Sync] Tenant ${user.tenantId} has subscriptionId ${user.tenant.stripeSubscriptionId}, Stripe status: ${sub.status}`);
+          if (sub.status === 'active') {
+            await prisma.tenant.update({ where: { id: user.tenantId! }, data: { subscriptionStatus: 'active' } });
+            user.tenant.subscriptionStatus = 'active';
+          }
+        } else if (user.tenant.stripeCustomerId) {
+          const subs = await stripe.subscriptions.list({ customer: user.tenant.stripeCustomerId, status: 'active', limit: 1 });
+          logger.info(`[Login Sync] Tenant ${user.tenantId} has customerId ${user.tenant.stripeCustomerId}, active subs found: ${subs.data.length}`);
+          if (subs.data.length > 0) {
+            await prisma.tenant.update({ where: { id: user.tenantId! }, data: { subscriptionStatus: 'active', stripeSubscriptionId: subs.data[0].id } });
+            user.tenant.subscriptionStatus = 'active';
+          }
+        } else {
+          logger.info(`[Login Sync] Tenant ${user.tenantId} has no stripeCustomerId or stripeSubscriptionId. Current status: ${user.tenant.subscriptionStatus}`);
+        }
+      } catch (err: any) { logger.error(`[Login Sync] Failed for tenant ${user.tenantId}: ${err.message}`); }
+    }
+
     const token = signToken({ 
       userId: user.id, 
       email: user.email, 
@@ -105,7 +135,7 @@ export class VendorService {
       token,
       user: { 
         id: user.id, 
-        name: `${user.firstName} ${user.lastName}`, 
+        name: user.lastName && user.lastName !== user.firstName ? `${user.firstName} ${user.lastName}` : user.firstName, 
         email: user.email, 
         role: user.role, 
         tenantId: user.tenantId,
@@ -119,6 +149,26 @@ export class VendorService {
   async getProfile(userId: string) {
     const user = await repo.findUserById(userId);
     if (!user) throw Object.assign(new Error(ERROR_MESSAGES.VENDOR_USER_NOT_FOUND), { status: 404 });
+
+    // For instructors, only show branches they are assigned to
+    if (user.role === 'INSTRUCTOR' && user.tenant) {
+      const assignments = await prisma.instructorBranch.findMany({
+        where: { userId },
+        select: { branchId: true },
+      });
+      const assignedBranchIds = new Set(assignments.map(a => a.branchId));
+      (user as any).tenant.branches = (user.tenant as any).branches.filter(
+        (b: any) => assignedBranchIds.has(b.id)
+      );
+    }
+
+    // For branch admins, only show their assigned branch
+    if (user.role === 'BRANCH_ADMIN' && user.tenant && (user as any).branchId) {
+      (user as any).tenant.branches = (user.tenant as any).branches.filter(
+        (b: any) => b.id === (user as any).branchId
+      );
+    }
+
     return user;
   }
 
@@ -156,6 +206,20 @@ export class VendorService {
         where: { id: userId },
         data: { firstName, lastName, phone },
       });
+
+      // Branch admins and instructors can update their own user details
+      // Branch admins can also update tenant social links
+      if (user.role === 'BRANCH_ADMIN' || user.role === 'INSTRUCTOR') {
+        if (user.role === 'BRANCH_ADMIN' && tenant && user.tenantId) {
+          const { websiteUrl, facebookUrl, instagramUrl, whatsappNumber } = tenant;
+          const updatedTenant = await tx.tenant.update({
+            where: { id: user.tenantId },
+            data: { websiteUrl, facebookUrl, instagramUrl, whatsappNumber },
+          });
+          return { user: updatedUser, tenant: updatedTenant };
+        }
+        return { user: updatedUser, tenant: null };
+      }
 
       let updatedTenant = null;
       if (tenant && user.tenantId) {
@@ -229,7 +293,7 @@ export class VendorService {
 
     const portalSession = await stripe.billingPortal.sessions.create({
       customer: tenant.stripeCustomerId,
-      return_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/admin/dashboard`,
+      return_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/vendor/dashboard`,
     });
 
     return { portalUrl: portalSession.url };
@@ -266,8 +330,8 @@ export class VendorService {
       payment_method_types: ['card'],
       mode: 'subscription',
       line_items: [{ price: price.id, quantity: 1 }],
-      success_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/admin/billing/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/admin/billing/required`,
+      success_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/vendor/billing/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/vendor/billing/required`,
       metadata: { tenantId: tenant.id },
     });
 
@@ -287,5 +351,17 @@ export class VendorService {
       return { success: true, status: 'active' };
     }
     return { success: false, status: session.payment_status };
+  }
+
+  async cancelSubscription(tenantId: string) {
+    await prisma.tenant.update({
+      where: { id: tenantId },
+      data: {
+        status: TenantStatus.INACTIVE,
+        subscriptionStatus: 'declined',
+        rejectionRemarks: 'Vendor declined subscription payment',
+      },
+    });
+    return { success: true };
   }
 }

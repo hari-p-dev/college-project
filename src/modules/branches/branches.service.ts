@@ -70,40 +70,44 @@ export class BranchesService {
     }
 
     async update(id: string, tenantId: string, data: any) {
-        const { adminEmail: rawAdminEmail, ...branchData } = data;
+        const { adminEmail: rawAdminEmail, managerName, ...restBranchData } = data;
         const adminEmail = rawAdminEmail?.toLowerCase().trim();
         await this.getById(id, tenantId);
 
         return prisma.$transaction(async (tx) => {
             // 1. Update branch details
+            const branchData = managerName !== undefined ? { ...restBranchData, managerName } : restBranchData;
             const branch = await tx.branch.update({
                 where: { id },
                 data: branchData
             });
 
-            // 2. If adminEmail is provided, update the BRANCH_ADMIN user
-            if (adminEmail) {
-                // Find current branch admin
-                const currentAdmin = await tx.user.findFirst({
-                    where: {
-                        branchId: id,
-                        role: ROLES.BRANCH_ADMIN
-                    }
-                });
+            // 2. Find current branch admin
+            const currentAdmin = await tx.user.findFirst({
+                where: { branchId: id, role: ROLES.BRANCH_ADMIN }
+            });
 
-                if (currentAdmin) {
-                    // If email is different, check availability
-                    if (currentAdmin.email !== adminEmail) {
-                        const existing = await tx.user.findUnique({ where: { email: adminEmail } });
-                        if (existing) {
-                            throw Object.assign(new Error('New admin email is already in use'), { status: 400 }) as any;
-                        }
-                    }
+            if (currentAdmin) {
+                const updateData: any = {};
 
-                    await tx.user.update({
-                        where: { id: currentAdmin.id },
-                        data: { email: adminEmail }
-                    });
+                // Update admin's name if managerName changed
+                if (managerName && managerName.trim()) {
+                    const [firstName, ...rest] = managerName.trim().split(' ');
+                    updateData.firstName = firstName;
+                    updateData.lastName = rest.length > 0 ? rest.join(' ') : '';
+                }
+
+                // Update admin's email if provided and different
+                if (adminEmail && currentAdmin.email !== adminEmail) {
+                    const existing = await tx.user.findUnique({ where: { email: adminEmail } });
+                    if (existing) {
+                        throw Object.assign(new Error('New admin email is already in use'), { status: 400 }) as any;
+                    }
+                    updateData.email = adminEmail;
+                }
+
+                if (Object.keys(updateData).length > 0) {
+                    await tx.user.update({ where: { id: currentAdmin.id }, data: updateData });
                 }
             }
 

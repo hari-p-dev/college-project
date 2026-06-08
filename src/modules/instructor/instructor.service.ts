@@ -5,15 +5,18 @@ import { sendInstructorInvitation } from '../../shared/utils/mailer';
 import logger from '../../shared/utils/logger';
 
 export class InstructorService {
-  async getStats(instructorId: string, tenantId: string) {
+  async getStats(instructorId: string, tenantId: string, branchId?: string) {
+    const where: any = { createdBy: instructorId, isActive: true };
+    if (tenantId) where.tenantId = tenantId;
+    if (branchId) where.branchId = branchId;
     const [courseCount, pendingCourses, approvedCourses] = await Promise.all([
-      prisma.course.count({ where: { createdBy: instructorId, tenantId } }),
-      prisma.course.count({ where: { createdBy: instructorId, tenantId, status: CourseStatus.PENDING } }),
-      prisma.course.count({ where: { createdBy: instructorId, tenantId, status: CourseStatus.APPROVED } }),
+      prisma.course.count({ where }),
+      prisma.course.count({ where: { ...where, status: CourseStatus.PENDING } }),
+      prisma.course.count({ where: { ...where, status: CourseStatus.APPROVED, isActive: true } }),
     ]);
 
     const courses = await prisma.course.findMany({
-      where: { createdBy: instructorId, tenantId },
+      where,
       select: { id: true }
     });
     const courseIds = courses.map(c => c.id);
@@ -23,6 +26,34 @@ export class InstructorService {
     });
 
     return { courseCount, pendingCourses, approvedCourses, enrollmentCount };
+  }
+
+  async getMyStudents(instructorId: string, branchId?: string) {
+    const where: any = { createdBy: instructorId, status: CourseStatus.APPROVED, isActive: true };
+    if (branchId) where.branchId = branchId;
+    const courses = await prisma.course.findMany({ where, select: { id: true, name: true } });
+    if (courses.length === 0) return [];
+
+    const courseIds = courses.map(c => c.id);
+    const enrollments = await prisma.enrollment.findMany({
+      where: { courseId: { in: courseIds }, status: 'ACTIVE' },
+      include: {
+        student: { include: { user: { select: { firstName: true, lastName: true, email: true, role: true } } } },
+        course: { select: { name: true } },
+      },
+      orderBy: { enrolledAt: 'desc' },
+      take: 20,
+    });
+
+    return enrollments.map(e => ({
+      id: e.id,
+      studentName: `${e.student.user.firstName} ${e.student.user.lastName}`,
+      email: e.student.user.email,
+      role: e.student.user.role,
+      courseName: e.course.name,
+      progress: e.progress,
+      enrolledAt: e.enrolledAt,
+    }));
   }
 
   async getMyDepartmentStaff(departmentId: string) {
@@ -48,25 +79,25 @@ export class InstructorService {
       lName = parts.slice(1).join(' ') || 'Instructor';
     }
 
-    // Check if instructor already exists in this tenant
-    const existingUser = await prisma.user.findFirst({
-      where: { email, role: UserRole.INSTRUCTOR, tenantId: data.tenantId }
-    });
+    // Check if email already exists across all users
+    const existingUser = await prisma.user.findUnique({ where: { email } });
 
     if (existingUser) {
-      // Check if already assigned to this branch
-      const existingAssignment = await prisma.instructorBranch.findUnique({
-        where: { userId_branchId: { userId: existingUser.id, branchId: data.branchId } }
-      });
-      if (existingAssignment) {
-        throw Object.assign(new Error('Instructor is already assigned to this branch'), { status: 409 });
+      // If it's an instructor in the same tenant, allow multi-branch assignment
+      if (existingUser.role === UserRole.INSTRUCTOR && existingUser.tenantId === data.tenantId) {
+        const existingAssignment = await prisma.instructorBranch.findUnique({
+          where: { userId_branchId: { userId: existingUser.id, branchId: data.branchId } }
+        });
+        if (existingAssignment) {
+          throw Object.assign(new Error('Instructor is already assigned to this branch'), { status: 409 });
+        }
+        await prisma.instructorBranch.create({
+          data: { userId: existingUser.id, branchId: data.branchId, departmentId: data.departmentId }
+        });
+        return existingUser;
       }
-
-      // Assign existing instructor to new branch
-      await prisma.instructorBranch.create({
-        data: { userId: existingUser.id, branchId: data.branchId, departmentId: data.departmentId }
-      });
-      return existingUser;
+      // Otherwise, block creation — email is taken
+      throw Object.assign(new Error('This email address is already registered. Please use a different email.'), { status: 409 });
     }
 
     // Create new instructor
@@ -125,13 +156,26 @@ export class InstructorService {
       throw Object.assign(new Error('Your account has been deactivated. Contact your administrator.'), { status: 403 });
     }
 
+    // Check if school is active
+    let tenantId = user.tenantId;
+    if (!tenantId && user.branchId) {
+      const branch = await prisma.branch.findUnique({ where: { id: user.branchId }, select: { tenantId: true } });
+      tenantId = branch?.tenantId || null;
+    }
+    if (tenantId) {
+      const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { status: true } });
+      if (!tenant || tenant.status !== 'ACTIVE') {
+        throw Object.assign(new Error('Your vendor subscription is Deactivated. Please contact the Super Admin.'), { status: 403 });
+      }
+    }
+
     const valid = await comparePassword(data.password, user.password);
     if (!valid) throw Object.assign(new Error('Invalid password'), { status: 401 });
 
     // Get all branch assignments
     let branches = await prisma.instructorBranch.findMany({
       where: { userId: user.id },
-      include: { branch: { select: { id: true, branchName: true } }, department: { select: { id: true, deptCode: true } } }
+      include: { branch: { select: { id: true, branchName: true, status: true } }, department: { select: { id: true, deptCode: true } } }
     });
 
     // Auto-migrate: ensure user.branchId has a join table entry
@@ -143,12 +187,18 @@ export class InstructorService {
         });
         branches = await prisma.instructorBranch.findMany({
           where: { userId: user.id },
-          include: { branch: { select: { id: true, branchName: true } }, department: { select: { id: true, deptCode: true } } }
+          include: { branch: { select: { id: true, branchName: true, status: true } }, department: { select: { id: true, deptCode: true } } }
         });
       }
     }
 
-    const branchList = branches.map(b => ({
+    // Filter out deactivated branches
+    const activeBranches = branches.filter(b => (b.branch as any).status === 'ACTIVE');
+    if (activeBranches.length === 0) {
+      throw Object.assign(new Error('Your branch is deactivated by Super Admin'), { status: 403 });
+    }
+
+    const branchList = activeBranches.map(b => ({
       branchId: b.branchId,
       branchName: b.branch.branchName,
       departmentId: b.departmentId,
@@ -157,15 +207,15 @@ export class InstructorService {
     }));
 
     // Multi-branch: if no branchId provided and multiple branches, ask user to pick
-    if (branches.length > 1 && !data.branchId) {
+    if (activeBranches.length > 1 && !data.branchId) {
       return { requiresBranchSelection: true, branches: branchList };
     }
 
     // Determine which branch to use
-    let selectedBranch = branches.find(b => b.isPrimary) || branches[0];
+    let selectedBranch = activeBranches.find(b => b.isPrimary) || activeBranches[0];
     if (data.branchId) {
-      const found = branches.find(b => b.branchId === data.branchId);
-      if (!found) throw Object.assign(new Error('You are not assigned to this branch'), { status: 403 });
+      const found = activeBranches.find(b => b.branchId === data.branchId);
+      if (!found) throw Object.assign(new Error('You are not assigned to this branch or it is deactivated'), { status: 403 });
       selectedBranch = found;
     }
 
@@ -196,7 +246,16 @@ export class InstructorService {
 
   async updateInstructor(id: string, data: { firstName?: string; lastName?: string; email?: string; phone?: string; branchId?: string; departmentId?: string }) {
     const { branchId, departmentId, ...userData } = data;
-    // Update user fields (name, email, phone) — not branchId
+
+    if (userData.email) {
+      const email = userData.email.toLowerCase().trim();
+      const existing = await prisma.user.findFirst({ where: { email, id: { not: id } } });
+      if (existing) {
+        throw Object.assign(new Error('This email address is already registered. Please use a different email.'), { status: 409 });
+      }
+      userData.email = email;
+    }
+
     const updated = await prisma.user.update({ where: { id }, data: { ...userData, departmentId } });
 
     // Update departmentId in the join table for the specified branch
@@ -254,6 +313,55 @@ export class InstructorService {
         .map(u => ({ id: u.id, name: `${u.firstName} ${u.lastName}`, role: u.role }))
     ];
     return staff;
+  }
+
+  async getMyRosters(userId: string, branchId?: string) {
+    const where: any = { status: 'ACTIVE', sections: { some: { instructorId: userId } } };
+    if (branchId) where.branchId = branchId;
+    const rosters = await prisma.roster.findMany({
+      where,
+      include: {
+        course: { select: { id: true, name: true, category: true } },
+        schedules: true,
+        sections: {
+          include: { instructor: { select: { id: true, firstName: true, lastName: true } } },
+        },
+        branch: { select: { id: true, branchName: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const now = new Date();
+    now.setHours(0, 0, 0, 0);
+
+    const dayMap: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+
+    const getLastScheduledDate = (roster: typeof rosters[0]): Date | null => {
+      if (!roster.endDate) return null;
+      const scheduledDays = roster.schedules.flatMap(s => s.days.map(d => dayMap[d])).filter(d => d !== undefined);
+      if (scheduledDays.length === 0) return roster.endDate;
+      // Walk backwards from endDate to find the last scheduled day
+      const end = new Date(roster.endDate);
+      for (let i = 0; i < 7; i++) {
+        const checkDate = new Date(end);
+        checkDate.setDate(end.getDate() - i);
+        if (scheduledDays.includes(checkDate.getDay())) return checkDate;
+      }
+      return roster.endDate;
+    };
+
+    return rosters.map(r => {
+      const lastDay = getLastScheduledDate(r);
+      return {
+        ...r,
+        isExpired: lastDay ? lastDay < now : false,
+        isUpcoming: r.startDate ? r.startDate > now : false,
+      };
+    }).sort((a, b) => {
+      if (a.isExpired !== b.isExpired) return a.isExpired ? 1 : -1;
+      if (a.isUpcoming !== b.isUpcoming) return a.isUpcoming ? 1 : -1;
+      return 0;
+    });
   }
 
   async removeFromBranch(userId: string, branchId: string) {

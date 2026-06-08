@@ -7,8 +7,8 @@ const service = new InstructorService();
 
 export class InstructorController {
   getDashboardStats = asyncHandler(async (req: Request, res: Response) => {
-    const { userId, tenantId } = (req as any).user;
-    const stats = await service.getStats(userId, tenantId);
+    const { userId, tenantId, branchId } = (req as any).user;
+    const stats = await service.getStats(userId, tenantId, branchId);
     return res.json(success(stats, 'Instructor stats retrieved successfully'));
   });
 
@@ -65,6 +65,18 @@ export class InstructorController {
     if (!branchId) throw Object.assign(new Error('branchId is required'), { status: 400 });
     const result = await service.switchBranch(userId, branchId);
     return res.json(success(result, 'Branch switched successfully'));
+  });
+
+  getMyRosters = asyncHandler(async (req: Request, res: Response) => {
+    const { userId, branchId } = (req as any).user;
+    const rosters = await service.getMyRosters(userId, branchId);
+    return res.json(success(rosters, 'Instructor rosters retrieved successfully'));
+  });
+
+  getMyStudents = asyncHandler(async (req: Request, res: Response) => {
+    const { userId, branchId } = (req as any).user;
+    const students = await service.getMyStudents(userId, branchId);
+    return res.json(success(students, 'Students retrieved successfully'));
   });
 
   getBranchStaff = asyncHandler(async (req: Request, res: Response) => {

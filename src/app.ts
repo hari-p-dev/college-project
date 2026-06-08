@@ -1,5 +1,7 @@
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
 import swaggerUi from 'swagger-ui-express';
 import swaggerJsdoc from 'swagger-jsdoc';
 
@@ -19,6 +21,7 @@ import noteRoutes from './modules/notes/note.routes';
 import branchesRoutes from './modules/branches/branches.routes';
 import examProctoringRoutes from './modules/exam-proctoring/exam-proctoring.routes';
 import captchaRoutes from './modules/captcha/captcha.routes';
+import parentRoutes from './modules/parent/parent.routes';
 import { errorHandler } from './shared/middleware/errorHandler';
 import path from 'path';
 
@@ -41,6 +44,10 @@ const corsOptions = {
   credentials: true,
 };
 app.use(cors(corsOptions));
+app.use(helmet({ crossOriginResourcePolicy: false }));
+if (process.env.NODE_ENV === 'production') {
+  app.use(rateLimit({ windowMs: 15 * 60 * 1000, max: 1000, standardHeaders: true, legacyHeaders: false }));
+}
 app.use(express.json({
   verify: (req: any, _res, buf) => {
     if (req.originalUrl.startsWith('/api/payments/webhook')) {
@@ -66,7 +73,9 @@ const swaggerSpec = swaggerJsdoc({
   },
   apis: ['./src/modules/**/*.swagger.ts'],
 });
-app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+if (process.env.NODE_ENV !== 'production') {
+  app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+}
 export { swaggerSpec };
 
 // Health check
@@ -89,6 +98,7 @@ app.use('/api/instructor', instructorRoutes);
 app.use('/api/branches', branchesRoutes);
 app.use('/api/exam', examProctoringRoutes);
 app.use('/api/captcha', captchaRoutes);
+app.use('/api/parent', parentRoutes);
 
 // Global error handler
 app.use(errorHandler);

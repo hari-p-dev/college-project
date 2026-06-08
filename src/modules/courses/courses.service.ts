@@ -1,6 +1,7 @@
 import { CourseStatus, EnrollmentStatus, UserRole } from '@prisma/client';
 import { CoursesRepository, CreateCourseData } from './courses.repository';
 import prisma from '../../db/prisma';
+import logger from '../../shared/utils/logger';
 import { sendCourseStatusEmail, sendBranchAdminCourseApprovalEmail, sendBranchAdminCourseRejectionEmail } from '../../shared/utils/mailer';
 
 const repo = new CoursesRepository();
@@ -15,8 +16,8 @@ export class CoursesService {
         return repo.create(data);
     }
 
-    async getAll(filters: { tenantId?: string; branchId?: string; isActive?: boolean; status?: CourseStatus | 'ALL'; eligibility?: import('@prisma/client').Eligibility; createdBy?: string; user?: { userId: string; role: string } | null } = {}) {
-        const { user, ...restFilters } = filters;
+    async getAll(filters: { tenantId?: string; branchId?: string; isActive?: boolean; status?: CourseStatus | 'ALL'; eligibility?: import('@prisma/client').Eligibility; createdBy?: string; user?: { userId: string; role: string } | null; page?: number; limit?: number; studentAge?: number } = {}) {
+        const { user, studentAge: passedAge, ...restFilters } = filters;
 
         // If status is not provided and it's a student/guest view, default to APPROVED
         const finalFilters: any = { ...restFilters };
@@ -27,8 +28,8 @@ export class CoursesService {
         }
 
         // Age-based filtering for logged-in students
-        let studentAge: number | null = null;
-        if (user && (user.role === 'STUDENT' || user.role === 'GUEST_STUDENT')) {
+        let studentAge: number | null = passedAge || null;
+        if (!studentAge && user && (user.role === 'STUDENT' || user.role === 'GUEST_STUDENT')) {
             const student = await prisma.student.findUnique({
                 where: { userId: user.userId },
                 select: { dateOfBirth: true }
@@ -42,17 +43,7 @@ export class CoursesService {
             }
         }
 
-        let courses = await repo.findAll(finalFilters);
-
-        // Filter by age eligibility for students
-        if (studentAge !== null) {
-            courses = courses.filter(c => {
-                if (!c.minAge && !c.maxAge) return true;
-                if (c.minAge && studentAge! < c.minAge) return false;
-                if (c.maxAge && studentAge! > c.maxAge) return false;
-                return true;
-            });
-        }
+        const { courses, total } = await repo.findAll({ ...finalFilters, studentAge: studentAge || undefined });
 
         // Add enrollment counts
         const counts = await prisma.enrollment.groupBy({
@@ -62,16 +53,18 @@ export class CoursesService {
         });
         const countMap = Object.fromEntries(counts.map(c => [c.courseId, c._count]));
 
-        return courses.map(c => ({
+        const data = courses.map(c => ({
             ...c,
             enrollmentCount: countMap[c.id] || 0,
             isFull: c.maxStudents ? (countMap[c.id] || 0) >= c.maxStudents : false
         }));
+
+        return { data, total, page: filters.page || 0, limit: filters.limit || 0 };
     }
 
     async getVendorCourses(tenantId: string) {
         // Vendors should see all their courses regardless of approval status
-        const courses = await repo.findAll({ tenantId, isActive: true });
+        const { courses } = await repo.findAll({ tenantId, isActive: true });
         
         const counts = await prisma.enrollment.groupBy({
             by: ['courseId'],
@@ -123,14 +116,14 @@ export class CoursesService {
                 // 1. Notify Instructor
                 if (creator.email) {
                     sendCourseStatusEmail(creator.email, creator.firstName, course.name, 'APPROVED', remarks)
-                        .catch(err => console.error('Failed to send instructor approval email:', err));
+                        .catch(err => logger.error('Failed to send instructor approval email:', err));
                 }
 
                 // 2. Notify Branch Admin (via Branch Email or Branch Admin Users)
                 const instructorName = `${creator.firstName} ${creator.lastName || ''}`.trim();
                 if (branch?.email) {
                     sendBranchAdminCourseApprovalEmail(branch.email, 'Branch Admin', instructorName, course.name)
-                        .catch(err => console.error('Failed to send branch email:', err));
+                        .catch(err => logger.error('Failed to send branch email:', err));
                 } else if (branch?.id) {
                     // Fallback: Find all users with BRANCH_ADMIN role in this branch
                     prisma.user.findMany({
@@ -139,7 +132,7 @@ export class CoursesService {
                     }).then(admins => {
                         admins.forEach(admin => {
                             sendBranchAdminCourseApprovalEmail(admin.email, admin.firstName, instructorName, course.name)
-                                .catch(err => console.error('Failed to send branch admin email:', err));
+                                .catch(err => logger.error('Failed to send branch admin email:', err));
                         });
                     });
                 }
@@ -147,13 +140,13 @@ export class CoursesService {
                 // Notify only the Branch Admin (creator)
                 if (creator.email) {
                     sendCourseStatusEmail(creator.email, creator.firstName, course.name, 'APPROVED', remarks)
-                        .catch(err => console.error('Failed to send branch admin approval email:', err));
+                        .catch(err => logger.error('Failed to send branch admin approval email:', err));
                 }
             } else {
                 // Default: Notify creator
                 if (creator?.email) {
                     sendCourseStatusEmail(creator.email, creator.firstName, course.name, 'APPROVED', remarks)
-                        .catch(err => console.error('Failed to send creator approval email:', err));
+                        .catch(err => logger.error('Failed to send creator approval email:', err));
                 }
             }
         } else if (status === CourseStatus.REJECTED) {
@@ -164,14 +157,14 @@ export class CoursesService {
                 // 1. Notify Instructor
                 if (creator.email) {
                     sendCourseStatusEmail(creator.email, creator.firstName, course.name, 'REJECTED', remarks)
-                        .catch(err => console.error('Failed to send instructor rejection email:', err));
+                        .catch(err => logger.error('Failed to send instructor rejection email:', err));
                 }
 
                 // 2. Notify Branch Admin
                 const instructorName = `${creator.firstName} ${creator.lastName || ''}`.trim();
                 if (branch?.email) {
                     sendBranchAdminCourseRejectionEmail(branch.email, 'Branch Admin', instructorName, course.name, remarks)
-                        .catch(err => console.error('Failed to send branch rejection email:', err));
+                        .catch(err => logger.error('Failed to send branch rejection email:', err));
                 } else if (branch?.id) {
                     // Fallback: Find all users with BRANCH_ADMIN role in this branch
                     prisma.user.findMany({
@@ -180,7 +173,7 @@ export class CoursesService {
                     }).then(admins => {
                         admins.forEach(admin => {
                             sendBranchAdminCourseRejectionEmail(admin.email, admin.firstName, instructorName, course.name, remarks)
-                                .catch(err => console.error('Failed to send branch admin rejection email:', err));
+                                .catch(err => logger.error('Failed to send branch admin rejection email:', err));
                         });
                     });
                 }
@@ -188,7 +181,7 @@ export class CoursesService {
                 // For Branch Admin or other roles, only notify the creator
                 if (creator && creator.email) {
                     sendCourseStatusEmail(creator.email, creator.firstName, course.name, 'REJECTED', remarks)
-                        .catch(err => console.error('Failed to send rejection email:', err));
+                        .catch(err => logger.error('Failed to send rejection email:', err));
                 }
             }
         }
@@ -217,6 +210,12 @@ export class CoursesService {
         if (tenantId && existing.tenantId !== tenantId) {
             throw Object.assign(new Error('Forbidden: Not authorized to update this course'), { status: 403 });
         }
+
+        // Prevent reactivation of courses deactivated by super admin
+        if (data.isActive === true && (existing as any).deactivatedBySuperAdmin) {
+            throw Object.assign(new Error('This course was deactivated by the Super Admin and cannot be reactivated. Please contact the Super Admin.'), { status: 403 });
+        }
+
         return repo.update(id, data);
     }
 

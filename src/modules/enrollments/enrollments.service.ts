@@ -25,8 +25,13 @@ export class EnrollmentsService {
             throw Object.assign(new Error('Course not found'), { status: 404 });
         }
 
-        // 2.5 Age Gate Enforcement
-        if ((course.minAge || course.maxAge) && student.dateOfBirth) {
+        // Block enrollment on deactivated courses
+        if (!course.isActive) {
+            throw Object.assign(new Error('This course is currently not available for enrollment.'), { status: 403 });
+        }
+
+        // 2.5 Age Gate Enforcement (skip for parents)
+        if (student.user.role !== 'PARENT' && (course.minAge || course.maxAge) && student.dateOfBirth) {
             const birthDate = new Date(student.dateOfBirth);
             const today = new Date();
             let age = today.getFullYear() - birthDate.getFullYear();
@@ -129,5 +134,29 @@ export class EnrollmentsService {
 
     async updateProgress(studentId: string, courseId: string, progress: number) {
         return repo.updateProgress(studentId, courseId, progress);
+    }
+
+    async cancelEnrollment(userId: string, courseId: string) {
+        const student = await prisma.student.findUnique({ where: { userId } });
+        if (!student) throw Object.assign(new Error('Student not found'), { status: 404 });
+
+        const enrollment = await prisma.enrollment.findFirst({
+            where: { studentId: student.id, courseId }
+        });
+        if (!enrollment) throw Object.assign(new Error('Enrollment not found'), { status: 404 });
+
+        // Only allow cancellation if payment is PENDING (not paid)
+        const payment = await prisma.payment.findFirst({
+            where: { studentId: student.id, tenantId: enrollment.tenantId, status: 'COMPLETED', OR: [{ courseId }, { amount: { gte: 0 }, courseId: null }] }
+        });
+        if (payment) throw Object.assign(new Error('Cannot cancel a paid enrollment'), { status: 400 });
+
+        // Delete enrollment and pending payment in transaction
+        await prisma.$transaction([
+            prisma.payment.deleteMany({ where: { studentId: student.id, tenantId: enrollment.tenantId, status: 'PENDING', courseId: null } }),
+            prisma.enrollment.delete({ where: { id: enrollment.id } })
+        ]);
+
+        return { message: 'Enrollment cancelled successfully' };
     }
 }

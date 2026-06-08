@@ -1,5 +1,6 @@
 import { generateOtp, hashPassword } from '../../shared/utils/crypto';
 import prisma from '../../db/prisma';
+import logger from '../../shared/utils/logger';
 import { AuthRepository } from './auth.repository';
 import { sendLoginOtpEmail, sendForgotPasswordOtp, sendPasswordResetSuccessEmail } from '../../shared/utils/mailer';
 
@@ -7,25 +8,39 @@ import { sendLoginOtpEmail, sendForgotPasswordOtp, sendPasswordResetSuccessEmail
 const repo = new AuthRepository();
 
 export class AuthService {
-    async forgotPassword(email: string) {
+    async forgotPassword(email: string, requiredRole?: string) {
         const normalizedEmail = email.toLowerCase().trim();
         const user = await repo.findUserByEmail(normalizedEmail);
         if (!user) {
-            // We return success even if user not found for security reasons
+            if (requiredRole === 'INSTRUCTOR') {
+                throw Object.assign(new Error('It is not a registered Instructor email'), { status: 404 });
+            }
+            if (requiredRole === 'VENDOR') {
+                throw Object.assign(new Error('It is not a registered Vendor email'), { status: 404 });
+            }
             return { message: 'If an account exists with this email, you will receive an OTP shortly.' };
+        }
+
+        // Role check for portal-specific forgot password
+        if (requiredRole === 'INSTRUCTOR' && user.role !== 'INSTRUCTOR') {
+            throw Object.assign(new Error('It is not a registered Instructor email'), { status: 404 });
+        }
+
+        if (requiredRole === 'VENDOR' && user.role !== 'VENDOR') {
+            throw Object.assign(new Error('It is not a registered Vendor email'), { status: 404 });
         }
 
         // Branch Admin check
         if (user.role === 'BRANCH_ADMIN') {
             if (!user.branch || user.branch.status !== 'ACTIVE') {
-                throw Object.assign(new Error('Access restricted: Branch is not active'), { status: 403 });
+                throw Object.assign(new Error('Super Admin deactivated your branch'), { status: 403 });
             }
         }
 
         // Vendor check
         if (user.role === 'VENDOR') {
             if (!user.tenant || user.tenant.status !== 'ACTIVE') {
-                throw Object.assign(new Error('Access restricted: School is not active'), { status: 403 });
+                throw Object.assign(new Error('Access restricted: vendor is not active'), { status: 403 });
             }
         }
 
@@ -41,7 +56,7 @@ export class AuthService {
 
         // Send email with OTP
         sendForgotPasswordOtp(email, otp, `${user.firstName} ${user.lastName}`)
-            .catch(err => console.error('Failed to send forgot password OTP email:', err));
+            .catch(err => logger.error('Failed to send forgot password OTP email:', err));
 
         return { message: 'If an account exists with this email, you will receive an OTP shortly.' };
     }
@@ -99,7 +114,7 @@ export class AuthService {
 
         // Send confirmation email
         sendPasswordResetSuccessEmail(user.email, `${user.firstName} ${user.lastName}`, (user as any).role)
-            .catch(err => console.error('Failed to send password reset success email:', err));
+            .catch(err => logger.error('Failed to send password reset success email:', err));
 
         return { message: 'Password reset successfully. You can now login with your new password.' };
     }
@@ -163,17 +178,24 @@ export class AuthService {
                 throw Object.assign(new Error('Branch association missing'), { status: 403 });
             }
             if (user.branch.status !== 'ACTIVE') {
-                const statusMsg = user.branch.status === 'PENDING' 
-                    ? 'Your branch registration is under review.' 
-                    : `Your branch is currently ${user.branch.status.toLowerCase()}.`;
-                throw Object.assign(new Error(statusMsg), { status: 403 });
+                throw Object.assign(new Error('Super Admin deactivated your branch'), { status: 403 });
             }
         }
 
         // Vendor check
         if (user.role === 'VENDOR') {
             if (!user.tenant || user.tenant.status !== 'ACTIVE') {
-                throw Object.assign(new Error('Your school account is not active'), { status: 403 });
+                throw Object.assign(new Error('Your vendor account is not active'), { status: 403 });
+            }
+        }
+
+        // Instructor check
+        if (user.role === 'INSTRUCTOR') {
+            if (!user.tenant || user.tenant.status !== 'ACTIVE') {
+                throw Object.assign(new Error('Your vendor subscription is Deactivated. Please contact the Super Admin.'), { status: 403 });
+            }
+            if (user.branch && user.branch.status !== 'ACTIVE') {
+                throw Object.assign(new Error('Your branch is deactivated by Super Admin'), { status: 403 });
             }
         }
 
@@ -183,7 +205,7 @@ export class AuthService {
 
         // Send email
         sendLoginOtpEmail(email, otp, `${user.firstName} ${user.lastName}`)
-            .catch(err => console.error('Failed to send login OTP email:', err));
+            .catch(err => logger.error('Failed to send login OTP email:', err));
 
         return { message: 'Verification code sent to your email.' };
     }
@@ -223,7 +245,7 @@ export class AuthService {
         // Notify user via email
         const { sendPasswordResetSuccessEmail } = await import('../../shared/utils/mailer');
         sendPasswordResetSuccessEmail(user.email, `${user.firstName} ${user.lastName}`, (user as any).role)
-            .catch(err => console.error('Failed to send password reset success email:', err));
+            .catch(err => logger.error('Failed to send password reset success email:', err));
 
         return { message: 'Password updated successfully' };
     }

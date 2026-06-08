@@ -16,5 +16,6 @@ const enrollSchema = z.object({
 router.post('/', authJwt, validate(enrollSchema), requireEligibility, ctrl.enroll);
 router.get('/my', authJwt, ctrl.getMyEnrollments);
 router.patch('/:courseId/progress', authJwt, ctrl.updateProgress);
+router.delete('/:courseId', authJwt, ctrl.cancelEnrollment);
 
 export default router;

@@ -3,6 +3,7 @@ import { comparePassword, signToken, hashPassword, generateTempPassword } from '
 import { ROLES, VENDOR_STATUS, ERROR_MESSAGES } from '../../shared/constants';
 import { SuperAdminRepository } from './superadmin.repository';
 import { sendVendorApprovalEmail, sendVendorRejectionEmail, sendVendorSubscriptionReminder, sendBranchCredentialsEmail } from '../../shared/utils/mailer';
+import logger from '../../shared/utils/logger';
 import stripe from '../../shared/stripe/stripe.client';
 import prisma from '../../db/prisma';
 
@@ -76,8 +77,8 @@ export class SuperAdminService {
         payment_method_types: ['card'],
         mode: 'subscription',
         line_items: [{ price: price.id, quantity: 1 }],
-        success_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/admin/billing/success?session_id={CHECKOUT_SESSION_ID}`,
-        cancel_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/admin/billing/required`,
+        success_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/vendor/billing/success?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/vendor/billing/required`,
         metadata: { tenantId: vendor.id },
       });
 
@@ -93,13 +94,13 @@ export class SuperAdminService {
       });
     } catch (err) {
       // Log but don't fail the approval — super-admin can trigger billing setup manually
-      console.error('[approveVendor] Stripe billing setup failed:', err);
+      logger.error('[approveVendor] Stripe billing setup failed:', err);
     }
 
     // 3. Send approval email (fire-and-forget)
     if (vendorAdmin) {
-      sendVendorApprovalEmail(vendorAdmin.email, `${vendorAdmin.firstName} ${vendorAdmin.lastName}`, vendor.name)
-        .catch(err => console.error('Failed to send vendor approval email:', err));
+      sendVendorApprovalEmail(vendorAdmin.email, `${vendorAdmin.firstName} ${vendorAdmin.lastName}`, vendor.name, subscriptionFee)
+        .catch(err => logger.error('Failed to send vendor approval email:', err));
     }
 
     return { ...result, checkoutUrl };
@@ -156,8 +157,8 @@ export class SuperAdminService {
       payment_method_types: ['card'],
       mode: 'subscription',
       line_items: [{ price: price.id, quantity: 1 }],
-      success_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/admin/billing/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/admin/billing/required`,
+      success_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/vendor/billing/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/vendor/billing/required`,
       metadata: { tenantId: vendor.id },
     });
 
@@ -184,9 +185,13 @@ export class SuperAdminService {
 
     const result = await repo.updateVendor(id, { status: VENDOR_STATUS.REJECTED, rejectionRemarks });
 
+    // Cascade: deactivate branches and courses
+    await prisma.branch.updateMany({ where: { tenantId: id }, data: { status: TenantStatus.INACTIVE } });
+    await prisma.course.updateMany({ where: { tenantId: id }, data: { isActive: false, deactivatedBySuperAdmin: true, deactivationRemarks: 'Vendor deactivated by Super Admin' } });
+
     if (vendorAdmin) {
       sendVendorRejectionEmail(vendorAdmin.email, `${vendorAdmin.firstName} ${vendorAdmin.lastName}`, vendor.name, rejectionRemarks)
-        .catch(err => console.error('Failed to send vendor rejection email:', err));
+        .catch(err => logger.error('Failed to send vendor rejection email:', err));
     }
 
     return result;
@@ -203,7 +208,34 @@ export class SuperAdminService {
     if (!Object.values(VENDOR_STATUS).includes(status as any)) {
       throw Object.assign(new Error('Invalid vendor status'), { status: 400 });
     }
-    return repo.updateVendor(id, { status: status as TenantStatus });
+
+    const result = await repo.updateVendor(id, { status: status as TenantStatus });
+
+    // Cascade: deactivate branches and courses when vendor is deactivated
+    if (status === VENDOR_STATUS.INACTIVE || status === VENDOR_STATUS.REJECTED) {
+      await prisma.branch.updateMany({
+        where: { tenantId: id },
+        data: { status: TenantStatus.INACTIVE },
+      });
+      await prisma.course.updateMany({
+        where: { tenantId: id },
+        data: { isActive: false, deactivatedBySuperAdmin: true, deactivationRemarks: 'Vendor deactivated by Super Admin' },
+      });
+    }
+
+    // Cascade: reactivate branches and courses when vendor is activated
+    if (status === VENDOR_STATUS.ACTIVE) {
+      await prisma.branch.updateMany({
+        where: { tenantId: id, status: TenantStatus.INACTIVE },
+        data: { status: TenantStatus.ACTIVE },
+      });
+      await prisma.course.updateMany({
+        where: { tenantId: id, isActive: false, deactivatedBySuperAdmin: true },
+        data: { isActive: true, deactivatedBySuperAdmin: false, deactivationRemarks: null },
+      });
+    }
+
+    return result;
   }
 
   /**
@@ -219,7 +251,7 @@ export class SuperAdminService {
     // Cancel Stripe subscription (fire-and-forget, non-blocking)
     if (vendor.stripeSubscriptionId) {
       stripe.subscriptions.cancel(vendor.stripeSubscriptionId)
-        .catch(e => console.warn('[deleteVendor] Could not cancel Stripe subscription:', e));
+        .catch(e => logger.warn('[deleteVendor] Could not cancel Stripe subscription:', e));
     }
 
     // Most child records have onDelete:Cascade in the schema, so deleting top-level
@@ -287,7 +319,7 @@ export class SuperAdminService {
       if (existingSub.status === 'active') {
         const portalSession = await stripe.billingPortal.sessions.create({
           customer: vendor.stripeCustomerId,
-          return_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/admin/dashboard`,
+          return_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/vendor/dashboard`,
         });
         return {
           message: 'Subscription already active. Returning billing portal.',
@@ -328,8 +360,8 @@ export class SuperAdminService {
       payment_method_types: ['card'],
       mode: 'subscription',
       line_items: [{ price: price.id, quantity: 1 }],
-      success_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/admin/billing/success?session_id={CHECKOUT_SESSION_ID}`,
-      cancel_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/admin/billing/canceled`,
+      success_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/vendor/billing/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/vendor/billing/required`,
       metadata: { tenantId: vendor.id },
     });
 
@@ -416,7 +448,7 @@ export class SuperAdminService {
 
     const portalSession = await stripe.billingPortal.sessions.create({
       customer: vendor.stripeCustomerId,
-      return_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/admin/dashboard`,
+      return_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/vendor/dashboard`,
     });
 
     return { portalUrl: portalSession.url };
@@ -504,7 +536,7 @@ export class SuperAdminService {
         // 3. Only send Credentials Email for new users
         if (isNewUser) {
           sendBranchCredentialsEmail(branchAdmin.email, branchAdmin.firstName, branch.branchName, rawPassword)
-            .catch(err => console.error('Failed to send branch credentials email:', err));
+            .catch(err => logger.error('Failed to send branch credentials email:', err));
         }
       }
 
@@ -555,7 +587,7 @@ export class SuperAdminService {
       const branches = await prisma.branch.findMany({
         include: {
           tenant: {
-            select: { name: true, email: true }
+            select: { name: true, email: true, status: true }
           },
           users: {
             where: { role: 'BRANCH_ADMIN' as any },
@@ -566,7 +598,7 @@ export class SuperAdminService {
       });
       return branches;
     } catch (err: any) {
-      console.error('[SuperAdminService] getAllBranches prisma error:', err);
+      logger.error('[SuperAdminService] getAllBranches prisma error:', err);
       throw err;
     }
   }
@@ -577,9 +609,146 @@ export class SuperAdminService {
       throw Object.assign(new Error('Invalid branch status'), { status: 400 });
     }
 
-    return prisma.branch.update({
+    const branch = await prisma.branch.update({
       where: { id },
       data: { status: status as TenantStatus }
     });
+
+    // Cascade: deactivate courses when branch is deactivated
+    if (status === 'INACTIVE' || status === 'REJECTED') {
+      await prisma.course.updateMany({
+        where: { branchId: id, isActive: true },
+        data: { isActive: false, deactivatedBySuperAdmin: true, deactivationRemarks: 'Super Admin deactivated the branch' }
+      });
+    }
+
+    // Cascade: reactivate courses when branch is activated
+    if (status === 'ACTIVE') {
+      await prisma.course.updateMany({
+        where: { branchId: id, isActive: false, deactivatedBySuperAdmin: true, deactivationRemarks: 'Super Admin deactivated the branch' },
+        data: { isActive: true, deactivatedBySuperAdmin: false, deactivationRemarks: null }
+      });
+    }
+
+    return branch;
+  }
+
+  async getAllCourses(filters: { search?: string; status?: string; tenantId?: string; isActive?: string }) {
+    const where: any = {};
+    if (filters.status) where.status = filters.status;
+    if (filters.tenantId) where.tenantId = filters.tenantId;
+    if (filters.isActive !== undefined && filters.isActive !== '') where.isActive = filters.isActive === 'true';
+    if (filters.search) where.name = { contains: filters.search, mode: 'insensitive' };
+
+    return prisma.course.findMany({
+      where,
+      select: {
+        id: true,
+        name: true,
+        category: true,
+        fee: true,
+        status: true,
+        isActive: true,
+        deactivatedBySuperAdmin: true,
+        deactivationRemarks: true,
+        createdAt: true,
+        tenant: { select: { id: true, name: true, status: true } },
+        creator: { select: { role: true, firstName: true, lastName: true } },
+        _count: { select: { enrollments: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async toggleCourseActive(id: string, remarks?: string) {
+    const course = await prisma.course.findUnique({
+      where: { id },
+      include: {
+        tenant: { select: { name: true, email: true } },
+        creator: { select: { id: true, email: true, firstName: true, lastName: true, role: true, branchId: true } },
+      },
+    });
+    if (!course) throw Object.assign(new Error('Course not found'), { status: 404 });
+
+    const isDeactivating = course.isActive;
+
+    const updated = await prisma.course.update({
+      where: { id },
+      data: {
+        isActive: !course.isActive,
+        deactivatedBySuperAdmin: isDeactivating ? true : false,
+        deactivationRemarks: isDeactivating ? (remarks || 'Super Admin deactivated this course') : null,
+      },
+      select: { id: true, name: true, isActive: true, deactivatedBySuperAdmin: true, deactivationRemarks: true },
+    });
+
+    // Send emails asynchronously
+    try {
+      const vendorName = course.tenant.name;
+
+      if (isDeactivating && remarks) {
+        // Deactivation emails
+        const { sendCourseDeactivationEmail } = await import('../../shared/utils/mailer');
+
+        sendCourseDeactivationEmail(course.tenant.email, vendorName, course.name, remarks, vendorName)
+          .catch(err => logger.error('Failed to send deactivation email to vendor:', err));
+
+        if (course.creator) {
+          if (course.creator.role === 'BRANCH_ADMIN') {
+            sendCourseDeactivationEmail(course.creator.email, `${course.creator.firstName} ${course.creator.lastName}`, course.name, remarks, vendorName)
+              .catch(err => logger.error('Failed to send deactivation email to branch admin:', err));
+          }
+
+          if (course.creator.role === 'INSTRUCTOR') {
+            sendCourseDeactivationEmail(course.creator.email, `${course.creator.firstName} ${course.creator.lastName}`, course.name, remarks, vendorName)
+              .catch(err => logger.error('Failed to send deactivation email to instructor:', err));
+
+            if (course.creator.branchId) {
+              const branchAdmin = await prisma.user.findFirst({
+                where: { branchId: course.creator.branchId, role: UserRole.BRANCH_ADMIN, status: UserStatus.ACTIVE },
+                select: { email: true, firstName: true, lastName: true },
+              });
+              if (branchAdmin) {
+                sendCourseDeactivationEmail(branchAdmin.email, `${branchAdmin.firstName} ${branchAdmin.lastName}`, course.name, remarks, vendorName)
+                  .catch(err => logger.error('Failed to send deactivation email to branch admin:', err));
+              }
+            }
+          }
+        }
+      } else if (!isDeactivating) {
+        // Activation emails
+        const { sendCourseActivationEmail } = await import('../../shared/utils/mailer');
+
+        sendCourseActivationEmail(course.tenant.email, vendorName, course.name, vendorName)
+          .catch(err => logger.error('Failed to send activation email to vendor:', err));
+
+        if (course.creator) {
+          if (course.creator.role === 'BRANCH_ADMIN') {
+            sendCourseActivationEmail(course.creator.email, `${course.creator.firstName} ${course.creator.lastName}`, course.name, vendorName)
+              .catch(err => logger.error('Failed to send activation email to branch admin:', err));
+          }
+
+          if (course.creator.role === 'INSTRUCTOR') {
+            sendCourseActivationEmail(course.creator.email, `${course.creator.firstName} ${course.creator.lastName}`, course.name, vendorName)
+              .catch(err => logger.error('Failed to send activation email to instructor:', err));
+
+            if (course.creator.branchId) {
+              const branchAdmin = await prisma.user.findFirst({
+                where: { branchId: course.creator.branchId, role: UserRole.BRANCH_ADMIN, status: UserStatus.ACTIVE },
+                select: { email: true, firstName: true, lastName: true },
+              });
+              if (branchAdmin) {
+                sendCourseActivationEmail(branchAdmin.email, `${branchAdmin.firstName} ${branchAdmin.lastName}`, course.name, vendorName)
+                  .catch(err => logger.error('Failed to send activation email to branch admin:', err));
+              }
+            }
+          }
+        }
+      }
+    } catch (err) {
+      logger.error('Failed to send course status emails:', err);
+    }
+
+    return updated;
   }
 }

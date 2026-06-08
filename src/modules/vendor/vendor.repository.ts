@@ -22,7 +22,7 @@ export class VendorRepository {
         where: { id },
         select: {
           id: true, firstName: true, lastName: true, email: true,
-          phone: true, role: true, tenantId: true, createdAt: true,
+          phone: true, role: true, tenantId: true, branchId: true, createdAt: true,
           requiresPasswordReset: true,
           tenant: { 
             select: { 
@@ -57,16 +57,18 @@ export class VendorRepository {
     const filter: Prisma.StudentWhereInput & Prisma.CourseWhereInput & Prisma.RosterWhereInput = { tenantId };
     if (branchId) filter.branchId = branchId;
 
-    const [studentsCount, coursesCount, rostersCount, totalRevenue] = await Promise.all([
+    const [studentsCount, activeCourses, pendingApprovals, totalBranches, totalRevenue] = await Promise.all([
       prisma.student.count({ where: filter }),
-      prisma.course.count({ where: filter }),
-      prisma.roster.count({ where: filter }),
+      prisma.course.count({ where: { ...filter, isActive: true, status: 'APPROVED' } }),
+      prisma.course.count({ where: { ...filter, status: 'PENDING' } }),
+      prisma.branch.count({ where: { tenantId, status: 'ACTIVE' } }),
       prisma.payment.aggregate({
         where: { 
           student: { 
             tenantId,
             ...(branchId ? { branchId } : {})
-          }
+          },
+          status: 'COMPLETED'
         },
         _sum: { amount: true }
       })
@@ -85,8 +87,9 @@ export class VendorRepository {
     return {
       stats: {
         totalStudents: studentsCount,
-        activeCourses: coursesCount,
-        totalRosters: rostersCount,
+        activeCourses,
+        pendingApprovals,
+        totalBranches,
         totalRevenue: totalRevenue._sum.amount || 0
       },
       recentRosters
@@ -118,7 +121,9 @@ export class VendorRepository {
       const joinTableIds = new Set(assignments.map(a => a.user.id));
       const fromJoinTable = assignments.map(a => ({
         id: a.user.id, firstName: a.user.firstName, lastName: a.user.lastName,
-        email: a.user.email, phone: a.user.phone, status: a.user.status, branch: a.branch, department: a.department
+        email: a.user.email, phone: a.user.phone, status: a.user.status,
+        branchId: a.branchId, departmentId: a.departmentId,
+        branch: a.branch, department: a.department
       }));
       // Add legacy users not yet in join table
       const fromLegacy = legacyUsers.filter(u => !joinTableIds.has(u.id));
@@ -129,6 +134,7 @@ export class VendorRepository {
       where: { tenantId, role: UserRole.INSTRUCTOR },
       select: {
         id: true, firstName: true, lastName: true, email: true, phone: true, status: true,
+        branchId: true, departmentId: true,
         branch: { select: { id: true, branchName: true } },
         department: { select: { id: true, deptCode: true } }
       }

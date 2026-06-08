@@ -111,7 +111,8 @@ export class RosterService {
         const dayStart = new Date(targetDate);
         dayStart.setHours(0, 0, 0, 0);
 
-        const dateFilter = {
+        // Date range filter: roster is valid if today falls within startDate–endDate (or dates are null)
+        const activeDateRange = {
             OR: [
                 { startDate: null, endDate: null },
                 { startDate: { lte: dayStart }, endDate: { gte: dayStart } },
@@ -123,18 +124,11 @@ export class RosterService {
         let where: any;
 
         if (instructorId) {
-            // Instructor: show rosters they're assigned to OR courses they created
-            // For WEEKLY rosters, ignore date range (they repeat every week)
             where = {
                 ...(tenantId ? { tenantId } : {}),
                 status: 'ACTIVE',
                 AND: [
-                    {
-                        OR: [
-                            { type: 'WEEKLY' },
-                            dateFilter,
-                        ],
-                    },
+                    activeDateRange,
                     {
                         OR: [
                             { sections: { some: { instructorId } } },
@@ -144,14 +138,10 @@ export class RosterService {
                 ],
             };
         } else {
-            // Branch admin / Vendor — also treat WEEKLY as always valid
             where = {
                 tenantId,
                 status: 'ACTIVE',
-                OR: [
-                    { type: 'WEEKLY' },
-                    dateFilter,
-                ],
+                ...activeDateRange,
             };
             if (branchId) where.branchId = branchId;
         }

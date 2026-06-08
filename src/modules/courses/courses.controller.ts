@@ -102,7 +102,7 @@ export class CoursesController {
 
         // If SUPER_ADMIN, we don't restrict by tenantId or branchId (pass null)
         const reviewerTenantId = role === 'SUPER_ADMIN' ? null : tenantId;
-        const reviewerBranchId = (role === 'SUPER_ADMIN' || role === 'VENDOR' || role === 'ADMIN') ? null : branchId;
+        const reviewerBranchId = (role === 'SUPER_ADMIN' || role === 'VENDOR') ? null : branchId;
 
         const course = await service.approveStatus(id as string, reviewerTenantId ?? null, status as any, remarks as string, reviewerBranchId ?? null);
         
@@ -149,8 +149,14 @@ export class CoursesController {
             }
         }
 
-        const courses = await service.getAll({ tenantId, branchId, isActive, status, createdBy, user });
-        return res.json(success(courses, 'Courses retrieved successfully'));
+        const page = parseInt(req.query.page as string) || 0;
+        const limit = parseInt(req.query.limit as string) || 0;
+        const studentAge = parseInt(req.query.studentAge as string) || 0;
+
+        const result = await service.getAll({ tenantId, branchId, isActive, status, createdBy, user, page, limit, studentAge: studentAge || undefined });
+        return res.json(success(result.data, 'Courses retrieved successfully', {
+            ...(page && limit ? { pagination: { page, limit, total: result.total, totalPages: Math.ceil(result.total / limit) } } : {})
+        }));
     });
 
     getMyCourses = asyncHandler(async (req: Request, res: Response) => {
@@ -169,8 +175,8 @@ export class CoursesController {
 
         // Security: Strip sensitive MCQ data for students/guests
         const user = req.user;
-        const isStudent = user && (user.role === 'STUDENT' || user.role === 'GUEST_STUDENT');
-        const isPrivileged = user && (user.role === 'VENDOR' || user.role === 'ADMIN' || user.role === 'SUPER_ADMIN');
+        const isStudent = user && (user.role === 'STUDENT' || user.role === 'GUEST_STUDENT' || user.role === 'PARENT');
+        const isPrivileged = user && (user.role === 'VENDOR' || user.role === 'SUPER_ADMIN');
 
         if (!isPrivileged) {
             // Remove correctAnswer from all MCQs in the response
@@ -203,7 +209,9 @@ export class CoursesController {
                             }
                         });
                     });
-                    // Do NOT throw 403 here, we need metadata for checkout/dashboard previews
+                    // Check if student is enrolled (pay-later)
+                    const enrollment = await prisma.enrollment.findFirst({ where: { studentId: student.id, courseId: id } });
+                    (course as any).isEnrolled = !!enrollment;
                     (course as any).isPaid = false;
                     (course as any).paymentRequired = true;
                 } else {

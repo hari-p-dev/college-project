@@ -135,16 +135,19 @@ export async function sendVendorWelcomeEmail(toEmail: string, adminName: string,
 /**
  * Sends an approval notification to a vendor
  */
-export async function sendVendorApprovalEmail(toEmail: string, adminName: string, vendorName: string) {
+export async function sendVendorApprovalEmail(toEmail: string, adminName: string, vendorName: string, subscriptionFee?: number) {
+  const loginUrl = `${process.env.FRONTEND_URL || 'http://localhost:5173'}/vendor/login`;
   const mailOptions = {
     from: `"Learn2Drive Academy" <${env.SMTP_USER}>`,
     to: toEmail,
-    subject: 'Your School Account is Approved!',
+    subject: 'Your Vendor Account is Approved!',
     html: `
       <h2>Congratulations ${adminName}!</h2>
-      <p>Your school, <strong>${vendorName}</strong>, has been approved on Learn2Drive Academy.</p>
-      <p>You can now log in and start managing your courses and students.</p>
-      <p><a href="http://localhost:3000/login">Login to Dashboard</a></p>
+      <p>Your vendor, <strong>${vendorName}</strong>, has been approved on Learn2Drive Academy.</p>
+      ${subscriptionFee ? `<p>Your monthly subscription fee is <strong>$${subscriptionFee}/month</strong>. You will need to complete the subscription payment upon login to activate your dashboard.</p>` : ''}
+      <p>Please log in to get started:</p>
+      <p><a href="${loginUrl}" style="display:inline-block;padding:12px 24px;background:#c83d18;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold;">Login to Your Dashboard</a></p>
+      <p style="margin-top:16px;font-size:12px;color:#666;">Or copy this link: ${loginUrl}</p>
     `,
   };
   await transporter.sendMail(mailOptions);
@@ -157,7 +160,7 @@ export async function sendVendorRejectionEmail(toEmail: string, adminName: strin
   const mailOptions = {
     from: `"Learn2Drive Academy" <${env.SMTP_USER}>`,
     to: toEmail,
-    subject: 'Update Regarding Your School Registration',
+    subject: 'Update Regarding Your Vendor Registration',
     html: `
       <h2>Hello ${adminName},</h2>
       <p>Regarding your registration for <strong>${vendorName}</strong>.</p>
@@ -274,7 +277,7 @@ export async function sendVendorSubscriptionReminder(details: {
                     </p>
                     <p style="color: #374151; font-size: 15px; margin: 0 0 20px;">
                       ${isFirstTime
-                        ? `Your school <strong>${details.vendorName}</strong> has been approved on Learn2Drive Academy. To activate your dashboard, please complete your monthly subscription payment.`
+                        ? `Your vendor <strong>${details.vendorName}</strong> has been approved on Learn2Drive Academy. To activate your dashboard, please complete your monthly subscription payment.`
                         : `Your subscription for <strong>${details.vendorName}</strong> is currently <strong>${details.subscriptionStatus}</strong>. Please update your payment to restore dashboard access.`
                       }
                     </p>
@@ -351,7 +354,7 @@ export async function sendBranchRejectionEmail(toEmail: string, adminName: strin
         <p>Regarding your registration for the branch: <strong>${branchName}</strong>.</p>
         <p>Unfortunately, your application could not be approved at this time.</p>
         ${remarks ? `<p><strong>Reason/Feedback:</strong> ${remarks}</p>` : ''}
-        <p>If you have any questions, please contact your school administrator.</p>
+        <p>If you have any questions, please contact your vendor administrator.</p>
         <p>Best regards,<br/>Learn2Drive Team</p>
       </div>
     `,
@@ -637,6 +640,79 @@ export async function sendEnrollmentExpiryReminder(details: {
           
           <p style="color: #666; font-size: 14px;">Once your access expires, you will no longer be able to access the course content. We recommend completing your remaining lessons as soon as possible.</p>
           <p>Best regards,<br/>The Learn2Drive Team</p>
+        </div>
+        <div style="background: #f9f9f9; padding: 20px; text-align: center; font-size: 12px; color: #999;">
+          &copy; ${new Date().getFullYear()} Learn2Drive Academy. All rights reserved.
+        </div>
+      </div>
+    `,
+  };
+
+  await transporter.sendMail(mailOptions);
+}
+
+export async function sendCourseDeactivationEmail(
+  toEmail: string,
+  recipientName: string,
+  courseName: string,
+  remarks: string,
+  vendorName: string
+) {
+  const mailOptions = {
+    from: `"Learn2Drive Platform" <${process.env.SMTP_FROM || 'noreply@learn2drive.com'}>`,
+    to: toEmail,
+    subject: `Course Deactivated: ${courseName}`,
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;">
+        <div style="background: linear-gradient(135deg, #dc2626, #991b1b); padding: 30px; text-align: center;">
+          <h1 style="color: #fff; margin: 0; font-size: 24px;">Course Deactivated</h1>
+        </div>
+        <div style="padding: 30px;">
+          <p>Hi <strong>${recipientName}</strong>,</p>
+          <p>The following course has been <strong>deactivated</strong> by the Super Admin:</p>
+          <div style="background: #fef2f2; border-left: 4px solid #dc2626; padding: 16px; margin: 20px 0; border-radius: 4px;">
+            <p style="margin: 0 0 8px 0;"><strong>Course:</strong> ${courseName}</p>
+            <p style="margin: 0 0 8px 0;"><strong>Vendor:</strong> ${vendorName}</p>
+            <p style="margin: 0;"><strong>Reason:</strong> ${remarks}</p>
+          </div>
+          <p style="color: #666; font-size: 14px;">This course is no longer visible to students and cannot be reactivated without Super Admin approval. Existing enrolled students will retain access to their current progress.</p>
+          <p style="color: #666; font-size: 14px;">If you believe this was done in error, please contact the Super Admin.</p>
+          <p>Best regards,<br/>The Learn2Drive Platform Team</p>
+        </div>
+        <div style="background: #f9f9f9; padding: 20px; text-align: center; font-size: 12px; color: #999;">
+          &copy; ${new Date().getFullYear()} Learn2Drive Academy. All rights reserved.
+        </div>
+      </div>
+    `,
+  };
+
+  await transporter.sendMail(mailOptions);
+}
+
+export async function sendCourseActivationEmail(
+  toEmail: string,
+  recipientName: string,
+  courseName: string,
+  vendorName: string
+) {
+  const mailOptions = {
+    from: `"Learn2Drive Platform" <${process.env.SMTP_FROM || 'noreply@learn2drive.com'}>`,
+    to: toEmail,
+    subject: `Course Reactivated: ${courseName}`,
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;">
+        <div style="background: linear-gradient(135deg, #059669, #047857); padding: 30px; text-align: center;">
+          <h1 style="color: #fff; margin: 0; font-size: 24px;">Course Reactivated</h1>
+        </div>
+        <div style="padding: 30px;">
+          <p>Hi <strong>${recipientName}</strong>,</p>
+          <p>Great news! The following course has been <strong>reactivated</strong> by the Super Admin:</p>
+          <div style="background: #ecfdf5; border-left: 4px solid #059669; padding: 16px; margin: 20px 0; border-radius: 4px;">
+            <p style="margin: 0 0 8px 0;"><strong>Course:</strong> ${courseName}</p>
+            <p style="margin: 0;"><strong>Vendor:</strong> ${vendorName}</p>
+          </div>
+          <p style="color: #666; font-size: 14px;">This course is now visible to students again and open for new enrollments.</p>
+          <p>Best regards,<br/>The Learn2Drive Platform Team</p>
         </div>
         <div style="background: #f9f9f9; padding: 20px; text-align: center; font-size: 12px; color: #999;">
           &copy; ${new Date().getFullYear()} Learn2Drive Academy. All rights reserved.
