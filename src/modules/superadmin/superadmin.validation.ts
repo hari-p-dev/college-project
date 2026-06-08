@@ -3,6 +3,8 @@ import { z as ValidateSchema } from 'zod';
 export const superAdminLoginSchema = ValidateSchema.object({
   email: ValidateSchema.string().email().toLowerCase().trim(),
   password: ValidateSchema.string().min(1),
+  captchaId: ValidateSchema.string().uuid().optional(),
+  captchaValue: ValidateSchema.string().min(1).optional(),
 });
 
 export const approveVendorSchema = ValidateSchema.object({
