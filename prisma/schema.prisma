@@ -8,6 +8,41 @@ datasource db {
 }
 
 model Tenant {
+  id                       String       @id @default(uuid())
+  name                     String
+  email                    String       @unique
+  phone                    String
+  state                    String
+  street                   String
+  city                     String
+  zip                      String
+  status                   TenantStatus @default(PENDING)
+  subscriptionFee          Float?
+  rejectionRemarks         String?
+  registeredAt             DateTime     @default(now())
+  approvedAt               DateTime?
+  description              String?
+  facebookUrl              String?
+  instagramUrl             String?
+  operatingHours           String?
+  websiteUrl               String?
+  whatsappNumber           String?
+  stripeCustomerId         String?
+  stripeSubscriptionId     String?
+  subscriptionStatus       String?
+  employees                String
+  logoUrl                  String?
+  certificateSignatureName String?
+  subscriptionPlan         SubscriptionPlan?
+  instructorApplications   InstructorApplication[]
+  branches                 Branch[]
+  courses                  Course[]
+  departments              Department[]
+  enrollments              Enrollment[]
+  payments                 Payment[]
+  rosters                  Roster[]
+  students                 Student[]
+  users                    User[]
   id                   String       @id @default(uuid())
   name                 String
   email                String       @unique
@@ -50,25 +85,24 @@ model Tenant {
 }
 
 model Branch {
-  id          String       @id @default(uuid())
-  tenantId    String
-  branchName  String
-  managerName String?
-  address     String
-  phone       String?      // Added for production readiness
-  email       String?      // Added for production readiness
-  status      TenantStatus @default(PENDING)
-  rejectionRemarks String?
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
-  tenant      Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  departments Department[]
-
-  courses     Course[]
-  rosters     Roster[]
-  students    Student[]
-  users       User[]
+  id                    String             @id @default(uuid())
+  tenantId              String
+  branchName            String
+  managerName           String?
+  address               String
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+  rejectionRemarks      String?
+  status                TenantStatus       @default(PENDING)
+  email                 String?
+  phone                 String?
+  tenant                Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  courses               Course[]
+  departments           Department[]
   instructorAssignments InstructorBranch[]
+  rosters               Roster[]
+  students              Student[]
+  users                 User[]
 
   @@index([tenantId])
   @@index([status])
@@ -76,57 +110,59 @@ model Branch {
 }
 
 model Department {
-  id          String   @id @default(uuid())
-  branchId    String
-  tenantId    String
-  branch      Branch   @relation(fields: [branchId], references: [id], onDelete: Cascade)
-  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  deptCode    String   // Removed @unique to make it unique per tenant instead
-  managerName String
-  phone       String?
-  email       String?
-  location    String
-  status      DepartmentStatus @default(ACTIVE)
-  users       User[]
-  courses     Course[]
+  id                    String             @id @default(uuid())
+  branchId              String
+  tenantId              String
+  deptCode              String
+  managerName           String
+  location              String
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+  email                 String?
+  phone                 String?
+  status                DepartmentStatus   @default(ACTIVE)
+  courses               Course[]
+  branch                Branch             @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  tenant                Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   instructorAssignments InstructorBranch[]
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  users                 User[]
 
-  @@unique([tenantId, deptCode]) // Enforce uniqueness within a tenant
+  @@unique([tenantId, deptCode])
   @@index([branchId])
   @@index([tenantId])
   @@map("departments")
 }
 
 model User {
-  id              String          @id @default(uuid())
-  email           String          @unique
-  password        String
-  role            UserRole
-  firstName       String
-  lastName        String
-  phone           String?
-  tenantId        String?
-  status          UserStatus      @default(ACTIVE)
-  createdAt       DateTime        @default(now())
-  updatedAt       DateTime        @updatedAt
-  isVerified      Boolean         @default(false)
-  verificationOtp String?
-  otpExpiresAt    DateTime?       // Added to support OTP expiration for production security
-  requiresPasswordReset Boolean @default(false)
-  branchId        String?
-  branch          Branch?         @relation(fields: [branchId], references: [id], onDelete: SetNull)
-  createdBy       String?
-  departmentId    String?
-  department      Department?     @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  rosterSections  RosterSection[]
-  sessions        Session[]
-  studentProfile  Student?
-  tenant          Tenant?         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  createdCourses  Course[]        @relation("CourseCreator")
-  createdRosters  Roster[]        @relation("RosterCreator")
-  instructorBranches InstructorBranch[]
+  id                    String             @id @default(uuid())
+  email                 String             @unique
+  password              String
+  role                  UserRole
+  firstName             String
+  lastName              String
+  phone                 String?
+  tenantId              String?
+  createdAt             DateTime           @default(now())
+  updatedAt             DateTime           @updatedAt
+  isVerified            Boolean            @default(false)
+  verificationOtp       String?
+  requiresPasswordReset Boolean            @default(false)
+  otpExpiresAt          DateTime?
+  status                UserStatus         @default(ACTIVE)
+  branchId              String?
+  departmentId          String?
+  createdBy             String?
+  createdCourses        Course[]           @relation("CourseCreator")
+  instructorBranches    InstructorBranch[]
+  rosterSections        RosterSection[]
+  createdRosters        Roster[]           @relation("RosterCreator")
+  sessions              Session[]
+  studentProfile        Student?
+  branch                Branch?            @relation(fields: [branchId], references: [id])
+  department            Department?        @relation(fields: [departmentId], references: [id])
+  tenant                Tenant?            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  parentRelations       ParentStudent[]    @relation("ParentRelation")
+  childRelations        ParentStudent[]    @relation("ChildRelation")
 
   @@index([email])
   @@index([tenantId, role])
@@ -153,14 +189,16 @@ model Student {
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
   branchId          String?
-  branch            Branch?            @relation(fields: [branchId], references: [id], onDelete: SetNull)
   enrollments       Enrollment[]
   lessonCompletions LessonCompletion[]
   mcqSubmissions    McqSubmission[]
   notes             Note[]
   payments          Payment[]
+  examSessions      ExamSession[]
+  branch            Branch?            @relation(fields: [branchId], references: [id])
   tenant            Tenant?            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  retestAuthorizations RetestAuthorization[]
 
   @@index([tenantId])
   @@index([userId])
@@ -169,6 +207,42 @@ model Student {
 }
 
 model Course {
+  id                      String       @id @default(uuid())
+  tenantId                String
+  name                    String
+  content                 String
+  fee                     Float
+  categoryGroup           String
+  categoryLabel           String
+  thumbnail               String?
+  isActive                Boolean      @default(true)
+  createdAt               DateTime     @default(now())
+  updatedAt               DateTime     @updatedAt
+  category                String
+  duration                String
+  subcategory             String
+  schedule                String?
+  branchId                String?
+  createdBy               String?
+  eligibility             Eligibility  @default(ALL)
+  rejectionRemarks        String?
+  status                  CourseStatus @default(PENDING)
+  departmentId            String?
+  durationDays            Int?
+  maxAge                  Int?
+  maxStudents             Int?
+  minAge                  Int?
+  trainingMode            TrainingMode @default(ONLINE)
+  deactivatedBySuperAdmin Boolean      @default(false)
+  deactivationRemarks     String?
+  chapters                Chapter[]
+  branch                  Branch?      @relation(fields: [branchId], references: [id])
+  creator                 User?        @relation("CourseCreator", fields: [createdBy], references: [id])
+  department              Department?  @relation(fields: [departmentId], references: [id])
+  tenant                  Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  enrollments             Enrollment[]
+  payments                Payment[]
+  rosters                 Roster[]
   id            String       @id @default(uuid())
   tenantId      String
   name          String
@@ -229,6 +303,27 @@ model Chapter {
 }
 
 model Lesson {
+  id                String             @id @default(uuid())
+  chapterId         String
+  title             String
+  content           String?
+  type              LessonType
+  contentUrl        String?
+  order             Int
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  // Proctored exam configuration
+  isProctoredExam   Boolean            @default(false)
+  examTimeLimit     Int?               // minutes; null = untimed
+  examMaxAttempts   Int                @default(1)
+  examPassScore     Int                @default(70) // percentage threshold
+  completions       LessonCompletion[]
+  chapter           Chapter            @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  mcqSubmissions    McqSubmission[]
+  mcq               Mcq?
+  notes             Note[]
+  examSessions      ExamSession[]
+  retestAuthorizations RetestAuthorization[]
   id             String             @id @default(uuid())
   chapterId      String
   title          String
@@ -293,6 +388,26 @@ model McqSubmission {
   @@map("mcq_submissions")
 }
 
+// ─── Retest Authorization ─────────────────────────────────────────────────────
+// Grants a student one additional attempt on a specific MCQ/exam lesson.
+// The `authorized` flag is set to false once the attempt is consumed.
+model RetestAuthorization {
+  id          String   @id @default(uuid())
+  studentId   String
+  lessonId    String
+  authorized  Boolean  @default(true)
+  grantedBy   String?  // userId of admin/vendor who granted the retest
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  student     Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  lesson      Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, lessonId])
+  @@index([studentId])
+  @@index([lessonId])
+  @@map("retest_authorizations")
+}
+
 model Mcq {
   id        String        @id @default(uuid())
   lessonId  String        @unique
@@ -334,7 +449,7 @@ model Enrollment {
   student         Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
   tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
-  @@unique([studentId, courseId, status]) // Prevent duplicate active enrollments
+  @@unique([studentId, courseId, status])
   @@index([tenantId, studentId])
   @@index([courseId])
   @@index([status])
@@ -378,24 +493,24 @@ model Session {
 }
 
 model Roster {
-  id         String           @id @default(uuid())
-  tenantId   String
-  courseId   String
-  name       String
-  branchId   String?
-  branch     Branch?          @relation(fields: [branchId], references: [id], onDelete: SetNull)
-  type       RosterType       @default(WEEKLY)
-  status     RosterStatus     @default(ACTIVE)
-  startDate  DateTime?
-  endDate    DateTime?
-  createdBy  String?
-  creator    User?            @relation("RosterCreator", fields: [createdBy], references: [id])
-  createdAt  DateTime         @default(now())
-  updatedAt  DateTime         @updatedAt
-  schedules  RosterSchedule[]
-  sections   RosterSection[]
-  course     Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  tenant     Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  id        String           @id @default(uuid())
+  tenantId  String
+  courseId  String
+  name      String
+  status    RosterStatus     @default(ACTIVE)
+  startDate DateTime?
+  endDate   DateTime?
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  branchId  String?
+  createdBy String?
+  type      RosterType       @default(WEEKLY)
+  schedules RosterSchedule[]
+  sections  RosterSection[]
+  branch    Branch?          @relation(fields: [branchId], references: [id])
+  course    Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  creator   User?            @relation("RosterCreator", fields: [createdBy], references: [id])
+  tenant    Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([tenantId])
   @@index([courseId])
@@ -440,9 +555,9 @@ model InstructorBranch {
   departmentId String?
   isPrimary    Boolean     @default(false)
   assignedAt   DateTime    @default(now())
-  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   branch       Branch      @relation(fields: [branchId], references: [id], onDelete: Cascade)
-  department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  department   Department? @relation(fields: [departmentId], references: [id])
+  user         User        @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, branchId])
   @@index([userId])
@@ -484,12 +599,12 @@ enum TenantStatus {
 enum UserRole {
   SUPER_ADMIN
   VENDOR
-  BRANCH_ADMIN
   INSTRUCTOR
-  TEACHER      // Future Feature
-  PARENT       // Future Feature
   STUDENT
   GUEST_STUDENT
+  BRANCH_ADMIN
+  TEACHER
+  PARENT
 }
 
 enum CourseStatus {
@@ -513,11 +628,11 @@ enum LessonType {
 }
 
 enum EnrollmentStatus {
-  PENDING
   ACTIVE
   COMPLETED
   EXPIRED
   CANCELLED
+  PENDING
   WAITLISTED
 }
 
@@ -532,6 +647,80 @@ enum PaymentStatus {
   COMPLETED
   FAILED
   REFUNDED
+}
+
+// ─── Proctored Exam ───────────────────────────────────────────────────────────
+
+enum ExamSessionStatus {
+  REGISTERED   // session created, not started
+  IN_PROGRESS  // exam active
+  COMPLETED    // submitted and graded
+  AUTO_FAILED  // auto-failed due to violations
+  FLAGGED      // completed but flagged for admin review
+  REVIEWED     // admin has reviewed and made a decision
+}
+
+enum ExamViolationType {
+  TAB_SWITCH
+  FULLSCREEN_EXIT
+  WINDOW_BLUR
+  FACE_ABSENT
+  MULTIPLE_FACES
+  CLIPBOARD_USE
+  DEVTOOLS_OPEN
+  PRINT_ATTEMPT
+  KEYBOARD_SHORTCUT
+  GAZE_AWAY
+}
+
+model ExamSession {
+  id               String             @id @default(uuid())
+  studentId        String
+  lessonId         String
+  tenantId         String
+  status           ExamSessionStatus  @default(REGISTERED)
+  // Grading
+  score            Int?               // number of correct answers
+  totalQuestions   Int?
+  passed           Boolean?
+  integrityScore   Float?             // 0–100 trust score computed on submit
+  // Violation tracking
+  violationCount   Int                @default(0)
+  violations       Json               @default("[]") // ExamViolationEntry[]
+  autoFailed       Boolean            @default(false)
+  // Webcam proctoring (base64, capped at 20 snapshots)
+  registrationPhoto String?           // base64 selfie captured at registration
+  webcamSnapshots  Json               @default("[]") // ExamSnapshot[]
+  // Session metadata
+  browserInfo      String?
+  ipAddress        String?
+  timeElapsedSecs  Int?
+  // Admin review
+  reviewedBy       String?            // userId of reviewer
+  reviewNotes      String?
+  reviewedAt       DateTime?
+  attempt          Int                @default(1)
+  completedAt      DateTime?
+  // Timestamps
+  startedAt        DateTime?
+  submittedAt      DateTime?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  // Relations
+  student          Student            @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  lesson           Lesson             @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@index([studentId])
+  @@index([lessonId])
+  @@index([tenantId])
+  @@index([status])
+  @@map("exam_sessions")
+}
+
+enum SubscriptionPlan {
+  STARTER
+  PROFESSIONAL
+  ENTERPRISE
 }
 
 enum ApplicationStatus {
@@ -598,6 +787,9 @@ model InstructorApplication {
   experience        String
   certifications    String?
   resumeUrl         String?
+  courseTitle       String
+  courseDescription String
+  courseCategory    String
   courseTitle        String
   courseDescription  String
   courseCategory     String
@@ -614,6 +806,12 @@ model InstructorApplication {
   @@map("instructor_applications")
 }
 
+enum ApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 model ParentStudent {
   id            String   @id @default(uuid())
   parentUserId  String
@@ -621,6 +819,9 @@ model ParentStudent {
   relationship  String   @default("PARENT")
   verified      Boolean  @default(false)
   createdAt     DateTime @default(now())
+
+  parentUser    User     @relation("ParentRelation", fields: [parentUserId], references: [id], onDelete: Cascade)
+  studentUser   User     @relation("ChildRelation", fields: [studentUserId], references: [id], onDelete: Cascade)
 
   @@unique([parentUserId, studentUserId])
   @@index([parentUserId])

@@ -33,6 +33,9 @@ export interface CreateCourseData {
             type: LessonType;
             contentUrl?: string;
             order: number;
+            isProctoredExam?: boolean;
+            examPassScore?: number;
+            examMaxAttempts?: number;
             mcq?: {
                 title: string;
                 questions: {
@@ -81,6 +84,9 @@ export class CoursesRepository {
                                     type: lesson.type,
                                     contentUrl: lesson.contentUrl,
                                     order: lesson.order,
+                                    isProctoredExam: lesson.isProctoredExam ?? false,
+                                    examPassScore: lesson.examPassScore,
+                                    examMaxAttempts: lesson.examMaxAttempts,
                                     mcq: lesson.mcq ? {
                                         create: {
                                             title: lesson.mcq.title,
@@ -284,6 +290,39 @@ export class CoursesRepository {
             // 3. Return updated course
             return tx.course.findUnique({
                 where: { id },
+                data: {
+                    ...rest,
+                    chapters: chapters ? {
+                        create: chapters.map((chapter: any) => ({
+                            title: chapter.title,
+                            order: chapter.order,
+                            lessons: {
+                                create: (chapter.lessons || []).map((lesson: any) => ({
+                                    title: lesson.title,
+                                    content: lesson.content,
+                                    type: lesson.type,
+                                    contentUrl: lesson.contentUrl,
+                                    order: lesson.order,
+                                    isProctoredExam: lesson.isProctoredExam ?? false,
+                                    examPassScore: lesson.examPassScore,
+                                    examMaxAttempts: lesson.examMaxAttempts,
+                                    mcq: lesson.mcq ? {
+                                        create: {
+                                            title: lesson.mcq.title,
+                                            questions: {
+                                                create: (lesson.mcq.questions || []).map((q: any) => ({
+                                                    question: q.question,
+                                                    options: q.options,
+                                                    correctAnswer: q.correctAnswer,
+                                                })),
+                                            },
+                                        }
+                                    } : undefined,
+                                })),
+                            },
+                        })),
+                    } : undefined,
+                },
                 include: {
                     chapters: {
                         orderBy: { order: 'asc' },

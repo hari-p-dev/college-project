@@ -14,7 +14,18 @@ export const studentRegisterSchema = ValidateSchema.object({
 
   // Additional fields from frontend
   middleName: ValidateSchema.string().optional().nullable().or(ValidateSchema.literal('')),
-  dateOfBirth: ValidateSchema.string().optional().nullable().or(ValidateSchema.literal('')),
+  dateOfBirth: ValidateSchema.string()
+    .optional()
+    .nullable()
+    .or(ValidateSchema.literal(''))
+    .refine((val) => {
+      if (!val) return true;
+      const selectedDate = new Date(val);
+      if (isNaN(selectedDate.getTime())) return false;
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      return selectedDate <= today;
+    }, 'Date of birth cannot be in the future'),
   gender: ValidateSchema.string().optional().nullable().or(ValidateSchema.literal('')),
   address: ValidateSchema.string().optional().nullable().or(ValidateSchema.literal('')),
   city: ValidateSchema.string().optional().nullable().or(ValidateSchema.literal('')),
@@ -44,7 +55,15 @@ export const studentUpdateProfileSchema = ValidateSchema.object({
   lastName: ValidateSchema.string().min(1, 'Last name is required'),
   phone: ValidateSchema.string().min(7, 'Phone number is required'),
   studentProfile: ValidateSchema.object({
-    dateOfBirth: ValidateSchema.string().min(1, 'Date of birth is required'),
+    dateOfBirth: ValidateSchema.string()
+      .min(1, 'Date of birth is required')
+      .refine((val) => {
+        const selectedDate = new Date(val);
+        if (isNaN(selectedDate.getTime())) return false;
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        return selectedDate <= today;
+      }, 'Date of birth cannot be in the future'),
     address: ValidateSchema.string().min(1, 'Address is required'),
     city: ValidateSchema.string().min(1, 'City is required'),
     state: ValidateSchema.string().min(1, 'State is required'),

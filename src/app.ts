@@ -19,6 +19,8 @@ import instructorRoutes from './modules/instructor/instructor.routes';
 import authRoutes from './modules/auth/auth.routes';
 import noteRoutes from './modules/notes/note.routes';
 import branchesRoutes from './modules/branches/branches.routes';
+import examProctoringRoutes from './modules/exam-proctoring/exam-proctoring.routes';
+import captchaRoutes from './modules/captcha/captcha.routes';
 import parentRoutes from './modules/parent/parent.routes';
 import { errorHandler } from './shared/middleware/errorHandler';
 import path from 'path';
@@ -33,7 +35,7 @@ const whitelist = [
 ];
 const corsOptions = {
   origin: (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
-    if (!origin || whitelist.includes(origin)) {
+    if (!origin || whitelist.includes(origin) || origin.endsWith('.trycloudflare.com')) {
       callback(null, true);
     } else {
       callback(new Error('Not allowed by CORS'));
@@ -94,6 +96,8 @@ app.use('/api/sales', salesRoutes);
 app.use('/api/departments', departmentsRoutes);
 app.use('/api/instructor', instructorRoutes);
 app.use('/api/branches', branchesRoutes);
+app.use('/api/exam', examProctoringRoutes);
+app.use('/api/captcha', captchaRoutes);
 app.use('/api/parent', parentRoutes);
 
 // Global error handler

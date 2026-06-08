@@ -5,6 +5,15 @@ import prisma from '../../db/prisma';
 
 const service = new CoursesService();
 
+// Fisher-Yates shuffle — mutates and returns array
+function shuffleArray<T>(arr: T[]): T[] {
+    for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+}
+
 export class CoursesController {
     createCourse = asyncHandler(async (req: Request, res: Response) => {
         const { tenantId, userId, role } = req.user!;
@@ -241,6 +250,17 @@ export class CoursesController {
                                         lesson.mcq.questions = [];
                                         lesson.mcq.isLocked = true;
                                         lesson.mcq.lockMessage = 'Finish all previous lessons to unlock this assessment.';
+                                    } else if (lesson.mcq.questions?.length) {
+                                        // Shuffle questions order for each student
+                                        shuffleArray(lesson.mcq.questions);
+                                        // Shuffle options within each question and remap correctAnswer index
+                                        lesson.mcq.questions.forEach((q: any) => {
+                                            if (!Array.isArray(q.options)) return;
+                                            const indexed = q.options.map((opt: string, i: number) => ({ opt, i }));
+                                            shuffleArray(indexed);
+                                            q.options = indexed.map((x: any) => x.opt);
+                                            // correctAnswer is already stripped for students — skip remap
+                                        });
                                     }
                                 }
                             }

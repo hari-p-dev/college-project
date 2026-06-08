@@ -9,7 +9,17 @@ export class DepartmentsRepository {
   async findById(id: string) {
     return prisma.department.findUnique({
       where: { id },
-      include: { branch: true, users: { select: { id: true, firstName: true, lastName: true, role: true } } }
+      include: {
+        branch: true,
+        users: { select: { id: true, firstName: true, lastName: true, role: true } },
+        _count: {
+          select: {
+            users: true,
+            courses: true,
+            instructorAssignments: true
+          }
+        }
+      }
     });
   }
 

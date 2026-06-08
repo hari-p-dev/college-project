@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import { VendorService } from './vendor.service';
 import { success, asyncHandler } from '../../shared/utils/response';
+import { verifyCaptcha } from '../../shared/utils/captcha';
 
 const service = new VendorService();
 
@@ -11,7 +12,10 @@ export class VendorController {
   });
 
   login = asyncHandler(async (req: Request, res: Response) => {
-    const { email, password } = req.body;
+    const { email, password, captchaId, captchaValue } = req.body;
+    if (!verifyCaptcha(captchaId, captchaValue)) {
+      return res.status(400).json({ success: false, message: 'Invalid CAPTCHA. Please try again.' });
+    }
     const data = await service.login(email, password);
     res.json(success(data, 'Login successful'));
   });
