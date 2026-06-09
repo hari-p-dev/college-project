@@ -40,7 +40,10 @@ export class AuthService {
         // Vendor check
         if (user.role === 'VENDOR') {
             if (!user.tenant || user.tenant.status !== 'ACTIVE') {
-                throw Object.assign(new Error('Access restricted: vendor is not active'), { status: 403 });
+                const msg = user.tenant?.status === 'PENDING'
+                    ? 'Your registration is under review. You will be able to log in once it is approved.'
+                    : 'Your vendor account is not active. Please contact the Super Admin.';
+                throw Object.assign(new Error(msg), { status: 403 });
             }
         }
 
@@ -185,7 +188,10 @@ export class AuthService {
         // Vendor check
         if (user.role === 'VENDOR') {
             if (!user.tenant || user.tenant.status !== 'ACTIVE') {
-                throw Object.assign(new Error('Your vendor account is not active'), { status: 403 });
+                const msg = user.tenant?.status === 'PENDING'
+                    ? 'Your registration is under review. You will be able to log in once it is approved.'
+                    : 'Your vendor account is not active. Please contact the Super Admin.';
+                throw Object.assign(new Error(msg), { status: 403 });
             }
         }
 
