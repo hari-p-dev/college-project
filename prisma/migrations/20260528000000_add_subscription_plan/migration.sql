@@ -1,2 +1,1 @@
--- already applied to
-  database
+-- already applied to database
