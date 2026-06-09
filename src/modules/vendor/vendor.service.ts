@@ -78,13 +78,15 @@ export class VendorService {
     if (!user || !allowedRoles.includes(user.role as UserRole)) {
       throw Object.assign(new Error(ERROR_MESSAGES.INVALID_CREDENTIALS), { status: 401 });
     }
- 
-    const valid = await comparePassword(password, user.password);
-    
-    if (!valid) throw Object.assign(new Error(ERROR_MESSAGES.INVALID_CREDENTIALS), { status: 401 });
- 
+
+    // Check vendor status BEFORE password — pending vendors get a clear message
     const vendorStatus = user.tenant?.status;
-    if (vendorStatus && VENDOR_STATUS_ERRORS[vendorStatus]) throw Object.assign(new Error(VENDOR_STATUS_ERRORS[vendorStatus]), { status: 403 });
+    if (user.role === UserRole.VENDOR && vendorStatus && VENDOR_STATUS_ERRORS[vendorStatus]) {
+      throw Object.assign(new Error(VENDOR_STATUS_ERRORS[vendorStatus]), { status: 403 });
+    }
+
+    const valid = await comparePassword(password, user.password);
+    if (!valid) throw Object.assign(new Error(ERROR_MESSAGES.INVALID_CREDENTIALS), { status: 401 });
 
     // Branch Admin status check
     if (user.role === UserRole.BRANCH_ADMIN) {
