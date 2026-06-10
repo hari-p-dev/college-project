@@ -33,11 +33,14 @@ export class PaymentsService {
 
         const result = await repo.updateStatus(payment.id, 'COMPLETED', new Date());
 
-        // Upgrade user to full STUDENT status
-        await prisma.user.update({
-            where: { id: userId },
-            data: { role: 'STUDENT' }
-        });
+        // Upgrade user to full STUDENT status (only if currently GUEST_STUDENT)
+        const user = await prisma.user.findUnique({ where: { id: userId }, select: { role: true } });
+        if (user?.role === 'GUEST_STUDENT') {
+            await prisma.user.update({
+                where: { id: userId },
+                data: { role: 'STUDENT' }
+            });
+        }
 
         return result;
     }

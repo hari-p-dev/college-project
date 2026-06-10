@@ -65,15 +65,18 @@ export async function handleStripeWebhook(req: Request, res: Response) {
                         }
                     });
 
-                    // Upgrade student role to full STUDENT
+                    // Upgrade student role to full STUDENT (only if currently GUEST_STUDENT)
                     const student = await prisma.student.findUnique({
                         where: { id: payment.studentId }
                     });
                     if (student) {
-                        await prisma.user.update({
-                            where: { id: student.userId },
-                            data: { role: 'STUDENT' }
-                        });
+                        const user = await prisma.user.findUnique({ where: { id: student.userId }, select: { role: true } });
+                        if (user?.role === 'GUEST_STUDENT') {
+                            await prisma.user.update({
+                                where: { id: student.userId },
+                                data: { role: 'STUDENT' }
+                            });
+                        }
                     }
                     logger.info(`[Stripe Webhook] payment_intent.succeeded → Payment ${payment.id} marked COMPLETED`);
                 } else {
