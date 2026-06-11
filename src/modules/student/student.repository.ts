@@ -186,11 +186,11 @@ export class StudentRepository {
                 medicalConditions, howHeardAboutUs, studentNotes } = studentProfile;
 
         const sharedProfileData = {
-          middleName: middleName || topMiddleName || undefined,
+          middleName: middleName || topMiddleName || null,
           address, city, state, zipCode, gender, emergencyPhone,
-          medicalConditions: medicalConditions || undefined,
+          medicalConditions: medicalConditions || null,
           howHeardAboutUs: howHeardAboutUs || 'Online',
-          studentNotes: studentNotes || undefined,
+          studentNotes: studentNotes || null,
         };
 
         // Use upsert to handle GUEST_STUDENT who may not yet have a student row
