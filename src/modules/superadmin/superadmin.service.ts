@@ -77,6 +77,7 @@ export class SuperAdminService {
         payment_method_types: ['card'],
         mode: 'subscription',
         line_items: [{ price: price.id, quantity: 1 }],
+        consent_collection: { terms_of_service: 'required' },
         success_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/vendor/billing/success?session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/vendor/billing/required`,
         metadata: { tenantId: vendor.id },
