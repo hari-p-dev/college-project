@@ -29,21 +29,23 @@ export class CoursesService {
 
         // Age-based filtering for logged-in students
         let studentAge: number | null = passedAge || null;
-        if (!studentAge && user && (user.role === 'STUDENT' || user.role === 'GUEST_STUDENT')) {
-            const student = await prisma.student.findUnique({
-                where: { userId: user.userId },
-                select: { dateOfBirth: true }
-            });
-            if (student?.dateOfBirth) {
-                const birth = new Date(student.dateOfBirth);
-                const today = new Date();
-                studentAge = today.getFullYear() - birth.getFullYear();
-                const m = today.getMonth() - birth.getMonth();
-                if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) studentAge--;
+        if (user && (user.role === 'STUDENT' || user.role === 'GUEST_STUDENT')) {
+            if (!studentAge) {
+                const student = await prisma.student.findUnique({
+                    where: { userId: user.userId },
+                    select: { dateOfBirth: true }
+                });
+                if (student?.dateOfBirth) {
+                    const birth = new Date(student.dateOfBirth);
+                    const today = new Date();
+                    studentAge = today.getFullYear() - birth.getFullYear();
+                    const m = today.getMonth() - birth.getMonth();
+                    if (m < 0 || (m === 0 && today.getDate() < birth.getDate())) studentAge--;
+                }
             }
         }
 
-        const { courses, total } = await repo.findAll({ ...finalFilters, studentAge: studentAge || undefined });
+        const { courses, total } = await repo.findAll({ ...finalFilters, studentAge: studentAge !== null ? studentAge : undefined });
 
         // Add enrollment counts
         const counts = await prisma.enrollment.groupBy({

@@ -162,9 +162,10 @@ export class CoursesRepository {
             where.createdBy = filters.createdBy;
         }
 
-        if (filters.studentAge) {
+        if (filters.studentAge !== undefined && filters.studentAge !== null) {
             where.AND = [
                 { OR: [{ minAge: null }, { minAge: { lte: filters.studentAge } }] },
+                { OR: [{ maxAge: null }, { maxAge: { gte: filters.studentAge } }] },
             ];
         }
 
