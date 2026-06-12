@@ -13,7 +13,7 @@ const saveNoteSchema = z.object({
     content: z.string(),
 });
 
-router.post('/', authJwt, requireRole(ROLES.STUDENT, ROLES.GUEST_STUDENT), validate(saveNoteSchema), ctrl.saveNote);
-router.get('/lesson/:lessonId', authJwt, requireRole(ROLES.STUDENT, ROLES.GUEST_STUDENT), ctrl.getNote);
+router.post('/', authJwt, requireRole(ROLES.STUDENT, ROLES.GUEST_STUDENT, ROLES.PARENT), validate(saveNoteSchema), ctrl.saveNote);
+router.get('/lesson/:lessonId', authJwt, requireRole(ROLES.STUDENT, ROLES.GUEST_STUDENT, ROLES.PARENT), ctrl.getNote);
 
 export default router;
