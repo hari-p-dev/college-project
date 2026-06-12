@@ -723,3 +723,48 @@ export async function sendCourseActivationEmail(
 
   await transporter.sendMail(mailOptions);
 }
+
+export async function sendParentLinkRequestEmail(toEmail: string, studentName: string, parentName: string) {
+  const mailOptions = {
+    from: `"Learn2Drive Academy" <${env.SMTP_USER}>`,
+    to: toEmail,
+    subject: 'Parent Link Request — Learn2Drive Academy',
+    html: `
+      <div style="font-family: Arial, sans-serif; background: #f4f7fb; padding: 40px 0;">
+        <table width="520" align="center" style="background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,0.08);">
+          <tr><td style="background: #1e3a5f; padding: 32px 40px; text-align: center;"><h1 style="color: #fff; margin: 0; font-size: 22px;">🚗 Learn2Drive Academy</h1></td></tr>
+          <tr><td style="padding: 40px;">
+            <h2 style="color: #1e3a5f; margin: 0 0 16px;">Hi ${studentName},</h2>
+            <p style="color: #475569; line-height: 1.6;"><strong>${parentName}</strong> has sent you a parent link request. They would like to link their account as your parent to monitor your learning progress and assign courses to you.</p>
+            <p style="color: #475569; line-height: 1.6;">Please log in to your student dashboard and approve or decline this request under the notifications section.</p>
+            <div style="text-align: center; margin: 32px 0;"><a href="${process.env.FRONTEND_URL || 'http://localhost:5173'}/login" style="background: #c83d18; color: #fff; padding: 14px 32px; border-radius: 8px; text-decoration: none; font-weight: bold;">Go to Dashboard</a></div>
+            <p style="color: #94a3b8; font-size: 12px;">If you don't recognize this person, you can safely ignore this email.</p>
+          </td></tr>
+        </table>
+      </div>
+    `,
+  };
+  await transporter.sendMail(mailOptions);
+}
+
+export async function sendChildLinkedConfirmationEmail(toEmail: string, parentName: string, studentName: string) {
+  const mailOptions = {
+    from: `"Learn2Drive Academy" <${env.SMTP_USER}>`,
+    to: toEmail,
+    subject: 'Child Linked Successfully — Learn2Drive Academy',
+    html: `
+      <div style="font-family: Arial, sans-serif; background: #f4f7fb; padding: 40px 0;">
+        <table width="520" align="center" style="background: #fff; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 24px rgba(0,0,0,0.08);">
+          <tr><td style="background: #1e3a5f; padding: 32px 40px; text-align: center;"><h1 style="color: #fff; margin: 0; font-size: 22px;">🚗 Learn2Drive Academy</h1></td></tr>
+          <tr><td style="padding: 40px;">
+            <h2 style="color: #1e3a5f; margin: 0 0 16px;">Hi ${parentName},</h2>
+            <p style="color: #475569; line-height: 1.6;"><strong>${studentName}</strong> has approved your link request. Your child is now linked to your account.</p>
+            <p style="color: #475569; line-height: 1.6;">You can now assign courses, monitor progress, and manage their learning journey from your parent dashboard.</p>
+            <div style="text-align: center; margin: 32px 0;"><a href="${process.env.FRONTEND_URL || 'http://localhost:5173'}/parent/dashboard" style="background: #c83d18; color: #fff; padding: 14px 32px; border-radius: 8px; text-decoration: none; font-weight: bold;">Go to Dashboard</a></div>
+          </td></tr>
+        </table>
+      </div>
+    `,
+  };
+  await transporter.sendMail(mailOptions);
+}

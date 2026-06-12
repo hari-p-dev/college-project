@@ -27,7 +27,7 @@ export class EnrollmentsRepository {
 
     async findManyByStudent(studentId: string) {
         return prisma.enrollment.findMany({
-            where: { studentId },
+            where: { studentId, status: { in: ['ACTIVE', 'COMPLETED'] } },
             include: {
                 course: {
                     select: {

@@ -96,6 +96,7 @@ export class StudentRepository {
             }
           },
           enrollments: {
+            where: { status: { in: ['ACTIVE', 'COMPLETED'] } },
             include: {
               course: {
                 include: {

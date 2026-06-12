@@ -142,22 +142,41 @@ export class InstructorService {
       }
     }
 
+    // Build child progress map for parent-assigned courses
+    const childProgressMap = new Map<string, number>();
+    for (const link of childLinks) {
+      const childEnrollment = enrollments.find(e => e.student.user.id === link.studentUserId);
+      if (!childEnrollment) continue;
+      const parentStudent = parentStudents.find(p => p.userId === link.parentUserId);
+      if (!parentStudent) continue;
+      const parentHasCourse = parentEnrollments.some(pe => pe.studentId === parentStudent.id && pe.courseId === childEnrollment.courseId);
+      if (parentHasCourse) {
+        childProgressMap.set(`${link.parentUserId}_${childEnrollment.courseId}`, childEnrollment.progress);
+      }
+    }
+
     // Filter out child enrollments where parent is also enrolled
     const filtered = enrollments.filter(e => {
       const key = `${e.student.user.id}_${e.courseId}`;
       return !childUserIdSet.has(key);
     });
 
-    return filtered.slice(0, 20).map(e => ({
-      id: e.id,
-      studentName: `${e.student.user.firstName} ${e.student.user.lastName}`,
-      email: e.student.user.email,
-      role: e.student.user.role,
-      courseName: e.course.name,
-      progress: e.progress,
-      enrolledAt: e.enrolledAt,
-      assignedToChild: parentAssignedSet.has(`${e.student.user.id}_${e.courseId}`),
-    }));
+    return filtered.slice(0, 20).map(e => {
+      const isAssigned = parentAssignedSet.has(`${e.student.user.id}_${e.courseId}`);
+      const progress = isAssigned
+        ? (childProgressMap.get(`${e.student.user.id}_${e.courseId}`) ?? e.progress)
+        : e.progress;
+      return {
+        id: e.id,
+        studentName: `${e.student.user.firstName} ${e.student.user.lastName}`,
+        email: e.student.user.email,
+        role: e.student.user.role,
+        courseName: e.course.name,
+        progress,
+        enrolledAt: e.enrolledAt,
+        assignedToChild: isAssigned,
+      };
+    });
   }
 
   async getMyDepartmentStaff(departmentId: string) {

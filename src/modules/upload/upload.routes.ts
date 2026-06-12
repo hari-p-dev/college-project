@@ -89,7 +89,11 @@ router.post(
 router.get(
   '/stream/:fileKey',
   asyncHandler(async (req: Request, res: Response) => {
-    const fileKey = decodeURIComponent(req.params.fileKey as string);
+    let fileKey = decodeURIComponent(req.params.fileKey as string);
+    // Fix legacy keys that have comma instead of slash (data migration issue)
+    if (fileKey.includes(',') && !fileKey.includes('/')) {
+      fileKey = fileKey.replace(',', '/');
+    }
     const url = await getPresignedStreamUrl(fileKey);
     res.json(success({ url }, 'Stream URL generated'));
   })

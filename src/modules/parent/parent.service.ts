@@ -1,10 +1,12 @@
 import prisma from '../../db/prisma';
+import { sendParentLinkRequestEmail, sendChildLinkedConfirmationEmail } from '../../shared/utils/mailer';
+import logger from '../../shared/utils/logger';
 
 export class ParentService {
   async linkChild(parentUserId: string, studentEmail: string) {
     const student = await prisma.user.findFirst({
       where: { email: studentEmail.toLowerCase().trim(), role: { in: ['STUDENT', 'GUEST_STUDENT'] } },
-      select: { id: true, firstName: true, lastName: true }
+      select: { id: true, firstName: true, lastName: true, email: true }
     });
     if (!student) throw Object.assign(new Error('Student not found with this email'), { status: 404 });
 
@@ -13,9 +15,18 @@ export class ParentService {
     });
     if (existing) throw Object.assign(new Error('Child already linked'), { status: 409 });
 
-    return prisma.parentStudent.create({
+    const parent = await prisma.user.findUnique({ where: { id: parentUserId }, select: { firstName: true, lastName: true } });
+    const parentName = parent ? `${parent.firstName} ${parent.lastName}` : 'A parent';
+
+    const result = await prisma.parentStudent.create({
       data: { parentUserId, studentUserId: student.id }
     });
+
+    // Send email to student about the link request
+    sendParentLinkRequestEmail(student.email!, `${student.firstName} ${student.lastName}`, parentName)
+      .catch(err => logger.error(`Failed to send parent link request email: ${err.message}`));
+
+    return result;
   }
 
   async confirmLink(linkId: string, studentUserId: string) {
@@ -23,7 +34,19 @@ export class ParentService {
     if (!link) throw Object.assign(new Error('Link not found'), { status: 404 });
     if (link.studentUserId !== studentUserId) throw Object.assign(new Error('Unauthorized'), { status: 403 });
 
-    return prisma.parentStudent.update({ where: { id: linkId }, data: { verified: true } });
+    const result = await prisma.parentStudent.update({ where: { id: linkId }, data: { verified: true } });
+
+    // Send confirmation email to parent
+    const parentUser = await prisma.user.findUnique({ where: { id: link.parentUserId }, select: { email: true, firstName: true, lastName: true } });
+    const studentUser = await prisma.user.findUnique({ where: { id: studentUserId }, select: { firstName: true, lastName: true } });
+    if (parentUser && studentUser) {
+      const parentName = `${parentUser.firstName} ${parentUser.lastName}`;
+      const studentName = `${studentUser.firstName} ${studentUser.lastName}`;
+      sendChildLinkedConfirmationEmail(parentUser.email, parentName, studentName)
+        .catch(err => logger.error(`Failed to send child linked confirmation email: ${err.message}`));
+    }
+
+    return result;
   }
 
   async getChildren(parentUserId: string) {
