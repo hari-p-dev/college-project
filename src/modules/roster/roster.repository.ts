@@ -80,11 +80,6 @@ export class RosterRepository {
     }
 
     async findRostersForStudent(tenantId: string | undefined, userId: string, startDate?: Date, endDate?: Date) {
-        // Check if this student is a child linked to a parent
-        const parentLink = await prisma.parentStudent.findFirst({
-            where: { studentUserId: userId, verified: true },
-        });
-
         const student = await prisma.student.findUnique({
             where: { userId },
             include: {
