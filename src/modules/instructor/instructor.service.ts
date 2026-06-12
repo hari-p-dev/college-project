@@ -20,12 +20,59 @@ export class InstructorService {
       select: { id: true }
     });
     const courseIds = courses.map(c => c.id);
-    
-    const enrollmentCount = await prisma.enrollment.count({
-      where: { courseId: { in: courseIds } }
+
+    if (courseIds.length === 0) {
+      return { courseCount, pendingCourses, approvedCourses, enrollmentCount: 0 };
+    }
+
+    // For enrollment count, only count from APPROVED active courses (same as Active Users list)
+    const approvedCourseIds = await prisma.course.findMany({
+      where: { ...where, status: CourseStatus.APPROVED },
+      select: { id: true }
+    }).then(c => c.map(x => x.id));
+
+    if (approvedCourseIds.length === 0) {
+      return { courseCount, pendingCourses, approvedCourses, enrollmentCount: 0 };
+    }
+
+    // Get active enrollments
+    const enrollments = await prisma.enrollment.findMany({
+      where: { courseId: { in: approvedCourseIds }, status: 'ACTIVE' },
+      select: { studentId: true, courseId: true, student: { select: { userId: true } } },
     });
 
-    return { courseCount, pendingCourses, approvedCourses, enrollmentCount };
+    // Find children linked to parents who are also enrolled in the same course
+    const studentUserIds = enrollments.map(e => e.student.userId);
+    const childLinks = await prisma.parentStudent.findMany({
+      where: { studentUserId: { in: studentUserIds }, verified: true },
+      select: { studentUserId: true, parentUserId: true },
+    });
+
+    let excludeCount = 0;
+    if (childLinks.length > 0) {
+      const parentUserIds = [...new Set(childLinks.map(l => l.parentUserId))];
+      const parentStudents = await prisma.student.findMany({
+        where: { userId: { in: parentUserIds } },
+        select: { id: true, userId: true },
+      });
+      const parentEnrollments = await prisma.enrollment.findMany({
+        where: { studentId: { in: parentStudents.map(p => p.id) }, courseId: { in: approvedCourseIds }, status: 'ACTIVE' },
+        select: { studentId: true, courseId: true },
+      });
+
+      for (const link of childLinks) {
+        const parentStudent = parentStudents.find(p => p.userId === link.parentUserId);
+        if (!parentStudent) continue;
+        const childCourseIds = enrollments.filter(e => e.student.userId === link.studentUserId).map(e => e.courseId);
+        for (const cid of childCourseIds) {
+          if (parentEnrollments.some(pe => pe.studentId === parentStudent.id && pe.courseId === cid)) {
+            excludeCount++;
+          }
+        }
+      }
+    }
+
+    return { courseCount, pendingCourses, approvedCourses, enrollmentCount: enrollments.length - excludeCount };
   }
 
   async getMyStudents(instructorId: string, branchId?: string) {
@@ -38,14 +85,70 @@ export class InstructorService {
     const enrollments = await prisma.enrollment.findMany({
       where: { courseId: { in: courseIds }, status: 'ACTIVE' },
       include: {
-        student: { include: { user: { select: { firstName: true, lastName: true, email: true, role: true } } } },
-        course: { select: { name: true } },
+        student: { include: { user: { select: { id: true, firstName: true, lastName: true, email: true, role: true } } } },
+        course: { select: { id: true, name: true } },
       },
       orderBy: { enrolledAt: 'desc' },
-      take: 20,
     });
 
-    return enrollments.map(e => ({
+    // Find students who are children linked to a parent
+    const studentUserIds = enrollments.map(e => e.student.user.id);
+    const childLinks = await prisma.parentStudent.findMany({
+      where: { studentUserId: { in: studentUserIds }, verified: true },
+      select: { studentUserId: true, parentUserId: true },
+    });
+
+    // Build set of child userIds who have a parent also enrolled in the same course
+    const childUserIdSet = new Set<string>();
+    const parentUserIds = new Set(childLinks.map(l => l.parentUserId));
+
+    // Find parent student profiles
+    const parentStudents = parentUserIds.size > 0
+      ? await prisma.student.findMany({ where: { userId: { in: [...parentUserIds] } }, select: { id: true, userId: true } })
+      : [];
+
+    // Check which parents are enrolled in these same courses
+    const parentStudentIds = parentStudents.map(p => p.id);
+    const parentEnrollments = parentStudentIds.length > 0
+      ? await prisma.enrollment.findMany({
+          where: { studentId: { in: parentStudentIds }, courseId: { in: courseIds }, status: 'ACTIVE' },
+          select: { studentId: true, courseId: true },
+        })
+      : [];
+
+    // For each child link, check if the parent has an enrollment in the same course as the child
+    for (const link of childLinks) {
+      const parentStudent = parentStudents.find(p => p.userId === link.parentUserId);
+      if (!parentStudent) continue;
+      const childEnrollments = enrollments.filter(e => e.student.user.id === link.studentUserId);
+      for (const ce of childEnrollments) {
+        const parentHasSameCourse = parentEnrollments.some(pe => pe.studentId === parentStudent.id && pe.courseId === ce.courseId);
+        if (parentHasSameCourse) {
+          childUserIdSet.add(`${link.studentUserId}_${ce.courseId}`);
+        }
+      }
+    }
+
+    // Identify parents who assigned to child
+    const parentAssignedSet = new Set<string>();
+    for (const link of childLinks) {
+      const parentStudent = parentStudents.find(p => p.userId === link.parentUserId);
+      if (!parentStudent) continue;
+      for (const pe of parentEnrollments.filter(pe => pe.studentId === parentStudent.id)) {
+        const childHasEnrollment = enrollments.some(e => e.student.user.id === link.studentUserId && e.courseId === pe.courseId);
+        if (childHasEnrollment) {
+          parentAssignedSet.add(`${link.parentUserId}_${pe.courseId}`);
+        }
+      }
+    }
+
+    // Filter out child enrollments where parent is also enrolled
+    const filtered = enrollments.filter(e => {
+      const key = `${e.student.user.id}_${e.courseId}`;
+      return !childUserIdSet.has(key);
+    });
+
+    return filtered.slice(0, 20).map(e => ({
       id: e.id,
       studentName: `${e.student.user.firstName} ${e.student.user.lastName}`,
       email: e.student.user.email,
@@ -53,6 +156,7 @@ export class InstructorService {
       courseName: e.course.name,
       progress: e.progress,
       enrolledAt: e.enrolledAt,
+      assignedToChild: parentAssignedSet.has(`${e.student.user.id}_${e.courseId}`),
     }));
   }
 
