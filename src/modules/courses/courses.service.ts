@@ -27,7 +27,7 @@ export class CoursesService {
             finalFilters.status = CourseStatus.APPROVED;
         }
 
-        // Age-based filtering for logged-in students
+        // Age-based filtering for logged-in students (skip for parents — they browse for children)
         let studentAge: number | null = passedAge || null;
         if (user && (user.role === 'STUDENT' || user.role === 'GUEST_STUDENT')) {
             if (!studentAge) {
