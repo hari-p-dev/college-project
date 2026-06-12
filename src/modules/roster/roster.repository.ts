@@ -80,11 +80,16 @@ export class RosterRepository {
     }
 
     async findRostersForStudent(tenantId: string | undefined, userId: string, startDate?: Date, endDate?: Date) {
+        // Check if this student is a child linked to a parent
+        const parentLink = await prisma.parentStudent.findFirst({
+            where: { studentUserId: userId, verified: true },
+        });
+
         const student = await prisma.student.findUnique({
             where: { userId },
             include: {
                 enrollments: {
-                    where: { ...(tenantId ? { tenantId } : {}), status: 'ACTIVE' },
+                    where: { status: { in: ['ACTIVE', 'COMPLETED'] as any } },
                     select: { courseId: true, tenantId: true },
                 },
             },
@@ -93,10 +98,10 @@ export class RosterRepository {
         if (!student || student.enrollments.length === 0) return [];
 
         const courseIds = student.enrollments.map(e => e.courseId);
+
         const where: Prisma.RosterWhereInput = {
             courseId: { in: courseIds },
             status: 'ACTIVE',
-            ...(student.branchId ? { branchId: student.branchId } : {}),
         };
 
         if (startDate && endDate) {

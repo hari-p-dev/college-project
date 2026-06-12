@@ -13,10 +13,12 @@ export class SalesRepository {
                     include: {
                         user: {
                             select: {
+                                id: true,
                                 firstName: true,
                                 lastName: true,
                                 email: true,
-                                phone: true
+                                phone: true,
+                                role: true
                             }
                         },
                         payments: {
