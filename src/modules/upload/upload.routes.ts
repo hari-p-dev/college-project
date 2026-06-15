@@ -5,7 +5,7 @@ import fs from 'fs';
 import { v4 as uuidv4 } from 'uuid';
 import { authJwt, requireRole } from '../../shared/middleware/authJwt';
 import { ROLES } from '../../shared/constants/index';
-import { getPresignedUploadUrl, getPresignedStreamUrl, convertPptxToSlides, uploadToS3, convertFileToSlides } from '../../shared/utils/s3';
+import { getPresignedUploadUrl, getPresignedStreamUrl, convertPptxToSlides, uploadToS3 } from '../../shared/utils/s3';
 import { asyncHandler, success } from '../../shared/utils/response';
 import { z } from 'zod';
 import { validate } from '../../shared/middleware/validate';
@@ -58,13 +58,12 @@ router.post(
     const fileKey = `courses/${req.file.filename}`;
     
     try {
-      // 1. Upload original to S3
       await uploadToS3(localPath, fileKey, req.file.mimetype);
-      
-      // 2. Convert to slides
-      const slideKeys = await convertFileToSlides(localPath, fileKey);
-      
-      res.json(success({ fileKey, originalName, slideKeys }, 'PPT uploaded and processed'));
+
+      // temporary skip conversion
+      const slideKeys: string[] = [];
+
+      res.json(success({ fileKey, originalName, slideKeys }, 'PPT uploaded'));
     } finally {
       // Clean up local file
       if (fs.existsSync(localPath)) fs.unlinkSync(localPath);
