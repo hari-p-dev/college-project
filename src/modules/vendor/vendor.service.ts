@@ -142,6 +142,7 @@ export class VendorService {
         role: user.role, 
         tenantId: user.tenantId,
         branchId: user.branchId,
+        branchName: user.branch?.branchName || undefined,
         requiresPasswordReset: user.requiresPasswordReset
       },
       vendor: user.tenant,
