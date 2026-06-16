@@ -1,11 +1,24 @@
 import { Request, Response } from 'express';
 import { InstructorService } from './instructor.service';
+import { VendorService } from '../vendor/vendor.service';
 import { asyncHandler, success } from '../../shared/utils/response';
 import { verifyCaptcha } from '../../shared/utils/captcha';
 
 const service = new InstructorService();
+const vendorService = new VendorService();
 
 export class InstructorController {
+  getProfile = asyncHandler(async (req: Request, res: Response) => {
+    const { userId } = req.user!;
+    const data = await vendorService.getProfile(userId);
+    return res.json(success(data));
+  });
+
+  updateProfile = asyncHandler(async (req: Request, res: Response) => {
+    const { userId } = req.user!;
+    const data = await vendorService.updateProfile(userId, req.body);
+    return res.json(success(data, 'Profile updated'));
+  });
   getDashboardStats = asyncHandler(async (req: Request, res: Response) => {
     const { userId, tenantId, branchId } = (req as any).user;
     const stats = await service.getStats(userId, tenantId, branchId);

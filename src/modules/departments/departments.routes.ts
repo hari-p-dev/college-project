@@ -14,10 +14,10 @@ router.use(requireActiveSubscription);
 router.use(requireActiveBranch);
 
 
-router.post('/', requireRole(ROLES.VENDOR, ROLES.BRANCH_ADMIN), validate(createDepartmentSchema), ctrl.create);
-router.get('/', ctrl.getAll);
-router.get('/:id', ctrl.getById);
-router.patch('/:id', requireRole(ROLES.VENDOR, ROLES.BRANCH_ADMIN), validate(updateDepartmentSchema), ctrl.update);
-router.delete('/:id', requireRole(ROLES.VENDOR, ROLES.BRANCH_ADMIN), ctrl.delete);
+router.post('/', requireRole(ROLES.VENDOR), validate(createDepartmentSchema), ctrl.create);
+router.get('/', requireRole(ROLES.VENDOR), ctrl.getAll);
+router.get('/:id', requireRole(ROLES.VENDOR), ctrl.getById);
+router.patch('/:id', requireRole(ROLES.VENDOR), validate(updateDepartmentSchema), ctrl.update);
+router.delete('/:id', requireRole(ROLES.VENDOR), ctrl.delete);
 
 export default router;

@@ -28,7 +28,7 @@ router.get('/attempts/:lessonId', ...studentAuth, ctrl.getAttempts.bind(ctrl));
 router.get('/mcq-status/:lessonId', ...studentAuth, ctrl.getMcqStatus.bind(ctrl));
 
 // ── Admin routes (vendor + branch admin + super admin) ────────────────────────
-const adminAuth = [authJwt, requireRole(ROLES.VENDOR, ROLES.BRANCH_ADMIN, ROLES.SUPER_ADMIN)];
+const adminAuth = [authJwt, requireRole(ROLES.VENDOR, ROLES.SUPER_ADMIN)];
 
 router.get('/admin/sessions', ...adminAuth, ctrl.listForReview.bind(ctrl));
 router.get('/admin/sessions/:sessionId', ...adminAuth, ctrl.getDetail.bind(ctrl));

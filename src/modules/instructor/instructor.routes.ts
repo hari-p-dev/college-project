@@ -20,16 +20,20 @@ router.post('/login', ctrl.login);
 router.use(authJwt);
 router.use(requireActiveSubscription);
 router.use(requireActiveBranch);
-router.use(requireRole(ROLES.INSTRUCTOR, ROLES.VENDOR, ROLES.SUPER_ADMIN, ROLES.BRANCH_ADMIN));
 
-router.get('/stats', ctrl.getDashboardStats);
-router.get('/rosters', ctrl.getMyRosters);
-router.get('/my-students', ctrl.getMyStudents);
-router.get('/department/staff', ctrl.getDepartmentStaff);
-router.get('/branch-staff', ctrl.getBranchStaff);
-router.post('/create', ctrl.createInstructor);
-router.post('/switch-branch', ctrl.switchBranch);
-router.put('/:id', ctrl.updateInstructor);
-router.post('/:id/reset-password', ctrl.resetPassword);
+// Instructor-only routes (their own dashboard/profile)
+router.get('/profile', requireRole(ROLES.INSTRUCTOR), ctrl.getProfile);
+router.patch('/profile', requireRole(ROLES.INSTRUCTOR), ctrl.updateProfile);
+router.get('/stats', requireRole(ROLES.INSTRUCTOR), ctrl.getDashboardStats);
+router.get('/rosters', requireRole(ROLES.INSTRUCTOR), ctrl.getMyRosters);
+router.get('/my-students', requireRole(ROLES.INSTRUCTOR), ctrl.getMyStudents);
+router.get('/department/staff', requireRole(ROLES.INSTRUCTOR), ctrl.getDepartmentStaff);
+router.get('/branch-staff', requireRole(ROLES.INSTRUCTOR), ctrl.getBranchStaff);
+router.post('/switch-branch', requireRole(ROLES.INSTRUCTOR), ctrl.switchBranch);
+
+// Management routes (vendor manages instructors)
+router.post('/create', requireRole(ROLES.VENDOR), ctrl.createInstructor);
+router.put('/:id', requireRole(ROLES.VENDOR), ctrl.updateInstructor);
+router.post('/:id/reset-password', requireRole(ROLES.VENDOR), ctrl.resetPassword);
 
 export default router;
