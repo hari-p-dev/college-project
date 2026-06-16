@@ -6,7 +6,7 @@ const password = ValidateSchema.string().min(8).regex(/[A-Z]/).regex(/[a-z]/).re
 export const studentRegisterSchema = ValidateSchema.object({
   name: ValidateSchema.string().min(2).trim(),
   email,
-  phone: ValidateSchema.string().min(7),
+  phone: ValidateSchema.string().min(7).max(10),
   password,
   vendorId: ValidateSchema.string().uuid().optional().nullable().or(ValidateSchema.literal('')),
   courseId: ValidateSchema.string().uuid().optional().nullable().or(ValidateSchema.literal('')),
@@ -55,7 +55,7 @@ export const studentUpdateProfileSchema = ValidateSchema.object({
   firstName: ValidateSchema.string().min(1, 'First name is required'),
   middleName: ValidateSchema.string().optional().or(ValidateSchema.literal('')),
   lastName: ValidateSchema.string().min(1, 'Last name is required'),
-  phone: ValidateSchema.string().min(7, 'Phone number is required'),
+  phone: ValidateSchema.string().min(7, 'Phone number is required').max(10),
   studentProfile: ValidateSchema.object({
     dateOfBirth: ValidateSchema.string()
       .min(1, 'Date of birth is required')
@@ -71,7 +71,7 @@ export const studentUpdateProfileSchema = ValidateSchema.object({
     state: ValidateSchema.string().min(1, 'State is required'),
     zipCode: ValidateSchema.string().min(1, 'ZIP code is required'),
     gender: ValidateSchema.string().min(1, 'Gender is required'),
-    emergencyPhone: ValidateSchema.string().min(1, 'Emergency phone is required'),
+    emergencyPhone: ValidateSchema.string().min(1, 'Emergency phone is required').max(10),
     medicalConditions: ValidateSchema.string().optional().or(ValidateSchema.literal('')),
     howHeardAboutUs: ValidateSchema.string().optional().or(ValidateSchema.literal('')),
     studentNotes: ValidateSchema.string().optional().or(ValidateSchema.literal('')),

@@ -22,5 +22,5 @@ export const updateVendorStatusSchema = ValidateSchema.object({
 export const superAdminUpdateProfileSchema = ValidateSchema.object({
   firstName: ValidateSchema.string().optional().nullable(),
   lastName: ValidateSchema.string().optional().nullable(),
-  phone: ValidateSchema.string().optional().nullable(),
+  phone: ValidateSchema.string().max(10).optional().nullable(),
 });

@@ -32,7 +32,7 @@ export const vendorRegisterSchema = ValidateSchema.object({
 export const vendorUpdateProfileSchema = ValidateSchema.object({
   firstName: ValidateSchema.string().min(1).optional().nullable(),
   lastName: ValidateSchema.string().optional().nullable(),
-  phone: ValidateSchema.string().optional().nullable(),
+  phone: ValidateSchema.string().max(10).optional().nullable(),
   tenant: ValidateSchema.object({
     name: ValidateSchema.string().min(3).optional().nullable(),
     street: ValidateSchema.string().optional().nullable(),
