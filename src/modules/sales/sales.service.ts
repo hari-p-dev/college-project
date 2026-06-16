@@ -68,7 +68,10 @@ export class SalesService {
                 };
             });
 
-        return salesData;
+        // Compute total revenue from displayed sales entries
+        const totalRevenue = salesData.reduce((sum: number, s: any) => sum + (s.amountPaid || 0), 0);
+
+        return { salesData, totalRevenue };
     }
 
     async sendPaymentReminder(enrollmentId: string, tenantId: string) {

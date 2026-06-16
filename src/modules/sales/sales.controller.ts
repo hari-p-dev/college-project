@@ -9,8 +9,8 @@ export class SalesController {
             const user = (req as any).user;
             const tenantId = user.tenantId;
             const branchId = user.role === 'BRANCH_ADMIN' ? user.branchId : undefined;
-            const data = await service.getSalesData(tenantId, branchId);
-            res.json({ success: true, data });
+            const result = await service.getSalesData(tenantId, branchId);
+            res.json({ success: true, data: result.salesData, totalRevenue: result.totalRevenue });
         } catch (err: any) {
             res.status(err.status || 500).json({ success: false, error: err.message });
         }

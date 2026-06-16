@@ -62,16 +62,13 @@ export class VendorRepository {
       prisma.course.count({ where: { ...filter, isActive: true, status: 'APPROVED' } }),
       prisma.course.count({ where: { ...filter, status: 'PENDING' } }),
       prisma.branch.count({ where: { tenantId, status: 'ACTIVE' } }),
-      prisma.payment.aggregate({
-        where: { 
-          student: { 
-            tenantId,
-            ...(branchId ? { branchId } : {})
-          },
-          status: 'COMPLETED'
-        },
-        _sum: { amount: true }
-      })
+      (async () => {
+        // Use Sales service to get consistent revenue figure
+        const { SalesService } = await import('../sales/sales.service');
+        const salesService = new SalesService();
+        const { totalRevenue } = await salesService.getSalesData(tenantId, branchId);
+        return totalRevenue;
+      })()
     ]);
 
     const recentRosters = await prisma.roster.findMany({
@@ -90,7 +87,7 @@ export class VendorRepository {
         activeCourses,
         pendingApprovals,
         totalBranches,
-        totalRevenue: totalRevenue._sum.amount || 0
+        totalRevenue: totalRevenue
       },
       recentRosters
     };
