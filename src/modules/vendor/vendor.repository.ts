@@ -53,14 +53,25 @@ export class VendorRepository {
     });
   }
 
-  async getDashboardData(tenantId: string, branchId?: string) {
+  async getDashboardData(tenantId: string, branchId?: string, createdBy?: string) {
     const filter: Prisma.StudentWhereInput & Prisma.CourseWhereInput & Prisma.RosterWhereInput = { tenantId };
     if (branchId) filter.branchId = branchId;
 
     const [studentsCount, activeCourses, pendingApprovals, totalBranches, totalRevenue] = await Promise.all([
       prisma.student.count({ where: filter }),
-      prisma.course.count({ where: { ...filter, isActive: true, status: 'APPROVED' } }),
-      prisma.course.count({ where: { ...filter, status: 'PENDING' } }),
+      // Use createdBy for branch admin (matches Courses page which filters by creator)
+      prisma.course.count({ where: {
+        tenantId,
+        isActive: true,
+        status: 'APPROVED',
+        ...(createdBy ? { createdBy } : branchId ? { branchId } : {})
+      } }),
+      prisma.course.count({ where: {
+        tenantId,
+        isActive: true,
+        status: 'PENDING',
+        ...(createdBy ? { createdBy } : branchId ? { branchId } : {})
+      } }),
       prisma.branch.count({ where: { tenantId, status: 'ACTIVE' } }),
       (async () => {
         // Use Sales service to get consistent revenue figure

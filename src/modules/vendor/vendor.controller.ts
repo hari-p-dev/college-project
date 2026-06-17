@@ -26,13 +26,16 @@ export class VendorController {
   });
 
   getDashboard = asyncHandler(async (req: Request, res: Response) => {
-    const { tenantId, branchId, role } = req.user!;
+    const { tenantId, branchId, role, userId } = req.user!;
     if (!tenantId) throw Object.assign(new Error('Tenant access required'), { status: 403 });
     
     // If Branch Admin, force their own branchId. If Vendor, use query branchId or null for global.
     const effectiveBranchId = role === 'BRANCH_ADMIN' ? branchId : (req.query.branchId as string);
+    const createdBy = role === 'BRANCH_ADMIN' ? userId : undefined;
     
-    const data = await service.getDashboard(tenantId, effectiveBranchId);
+    console.log('[Dashboard]', { role, userId, tenantId, branchId, effectiveBranchId, createdBy });
+    
+    const data = await service.getDashboard(tenantId, effectiveBranchId, createdBy);
     res.json(success(data));
   });
 

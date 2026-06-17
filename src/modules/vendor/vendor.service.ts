@@ -175,8 +175,8 @@ export class VendorService {
     return user;
   }
 
-  async getDashboard(tenantId: string, branchId?: string) {
-    return repo.getDashboardData(tenantId, branchId);
+  async getDashboard(tenantId: string, branchId?: string, createdBy?: string) {
+    return repo.getDashboardData(tenantId, branchId, createdBy);
   }
 
   async getInstructors(tenantId: string, branchId?: string) {
