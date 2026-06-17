@@ -389,41 +389,59 @@ export class StudentService {
       throw Object.assign(new Error("You are not actively enrolled in this course"), { status: 403 });
     }
 
-    // ── Retest lock: block re-submission without admin authorization ──────────
+    // ── Retest lock: block re-submission without admin authorization (only for final proctored MCQ exam) ──────────
+    const isFinalMcq = mcq.lesson.isProctoredExam;
+
     const existingSubmission = await prisma.mcqSubmission.findFirst({
       where: { studentId, lessonId },
       orderBy: { createdAt: 'desc' },
     });
 
-    if (existingSubmission) {
-      // Student has already attempted this lesson — require an authorization to retry
-      const authorization = await prisma.retestAuthorization.findUnique({
-        where: { studentId_lessonId: { studentId, lessonId } },
+    if (isFinalMcq && existingSubmission) {
+      // Check if student has already passed this MCQ previously
+      const hasPassedBefore = await prisma.mcqSubmission.findFirst({
+        where: { studentId, lessonId, passed: true },
       });
 
-      if (!authorization || !authorization.authorized) {
-        const verb = existingSubmission.passed ? 'passed' : 'attempted';
-        throw Object.assign(
-          new Error(`You have already ${verb} this assessment. Contact your branch admin to request a retake.`),
-          { status: 403, code: 'RETEST_LOCKED', passed: existingSubmission.passed }
-        );
+      if (!hasPassedBefore) {
+        // Student has already attempted this lesson — require an authorization to retry
+        const authorization = await prisma.retestAuthorization.findUnique({
+          where: { studentId_lessonId: { studentId, lessonId } },
+        });
+
+        if (!authorization || !authorization.authorized) {
+          const verb = existingSubmission.passed ? 'passed' : 'attempted';
+          throw Object.assign(
+            new Error(`You have already ${verb} this assessment. Contact your branch admin to request a retake.`),
+            { status: 403, code: 'RETEST_LOCKED', passed: existingSubmission.passed }
+          );
+        }
+
+        // Consume the authorization (one-time use)
+        await prisma.retestAuthorization.update({
+          where: { studentId_lessonId: { studentId, lessonId } },
+          data: { authorized: false },
+        });
       }
-
-      // Consume the authorization (one-time use)
-      await prisma.retestAuthorization.update({
-        where: { studentId_lessonId: { studentId, lessonId } },
-        data: { authorized: false },
-      });
     }
     // ─────────────────────────────────────────────────────────────────────────
 
     let score = 0;
     const total = mcq.questions.length;
-    const answers = data.answers as Record<string, number>;
+    const answers = data.answers as Record<string, string | number>;
     mcq.questions.forEach((q) => {
       const studentAnswer = answers[q.id];
-      if (studentAnswer !== undefined && studentAnswer === q.correctAnswer) {
-        score++;
+      if (studentAnswer !== undefined) {
+        const correctOptionText = Array.isArray(q.options) ? q.options[q.correctAnswer] : undefined;
+        if (typeof studentAnswer === 'string') {
+          if (studentAnswer === correctOptionText) {
+            score++;
+          }
+        } else if (typeof studentAnswer === 'number') {
+          if (studentAnswer === q.correctAnswer) {
+            score++;
+          }
+        }
       }
     });
 
@@ -438,7 +456,12 @@ export class StudentService {
       completedLesson = true;
     }
 
-    return { score, total, passed, completedLesson };
+    const correctAnswers: Record<string, string> = {};
+    mcq.questions.forEach((q) => {
+      correctAnswers[q.id] = Array.isArray(q.options) ? q.options[q.correctAnswer] : '';
+    });
+
+    return { score, total, passed, completedLesson, correctAnswers };
   }
 
   async checkEmailAvailability(email: string) {

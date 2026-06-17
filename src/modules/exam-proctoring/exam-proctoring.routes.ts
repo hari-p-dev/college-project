@@ -26,6 +26,7 @@ router.post('/submit/:sessionId', ...studentAuth, validate(submitExamSchema), ct
 router.get('/session/:sessionId', ...studentAuth, ctrl.getStatus.bind(ctrl));
 router.get('/attempts/:lessonId', ...studentAuth, ctrl.getAttempts.bind(ctrl));
 router.get('/mcq-status/:lessonId', ...studentAuth, ctrl.getMcqStatus.bind(ctrl));
+router.post('/mcq-request-retake/:lessonId', ...studentAuth, ctrl.requestRetake.bind(ctrl));
 
 // ── Admin routes (vendor + branch admin + super admin) ────────────────────────
 const adminAuth = [authJwt, requireRole(ROLES.VENDOR, ROLES.SUPER_ADMIN)];

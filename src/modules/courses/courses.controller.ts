@@ -176,7 +176,7 @@ export class CoursesController {
         // Security: Strip sensitive MCQ data for students/guests
         const user = req.user;
         const isStudent = user && (user.role === 'STUDENT' || user.role === 'GUEST_STUDENT' || user.role === 'PARENT');
-        const isPrivileged = user && (user.role === 'VENDOR' || user.role === 'SUPER_ADMIN');
+        const isPrivileged = user && (user.role === 'VENDOR' || user.role === 'SUPER_ADMIN' || user.role === 'BRANCH_ADMIN' || user.role === 'INSTRUCTOR');
 
         if (!isPrivileged) {
             // Remove correctAnswer from all MCQs in the response
