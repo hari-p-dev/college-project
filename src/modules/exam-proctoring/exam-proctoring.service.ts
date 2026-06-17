@@ -471,7 +471,14 @@ export class ExamProctoringService {
     const attempts = await repo.countAttempts(student.id, lessonId);
 
     if (!submission) {
-      return { locked: false, attempted: false, passed: null, retestAuthorized: false, retestRequested: false, attempts };
+      return {
+        locked: false,
+        attempted: false,
+        passed: null,
+        retestAuthorized: authorization?.authorized ?? false,
+        retestRequested: authorization?.requested ?? false,
+        attempts,
+      };
     }
 
     return {
@@ -511,11 +518,14 @@ export class ExamProctoringService {
   async getRetestAuthorizations(tenantId: string) {
     const authorizations = await prisma.retestAuthorization.findMany({
       where: {
-        student: { tenantId },
+        OR: [
+          { student: { tenantId } },
+          { lesson: { chapter: { course: { tenantId } } } }
+        ]
       },
       include: {
         student: { include: { user: { select: { firstName: true, lastName: true, email: true } } } },
-        lesson: { select: { title: true, chapter: { select: { course: { select: { name: true } } } } } },
+        lesson: { select: { title: true, chapter: { select: { course: { select: { id: true, name: true } } } } } },
       },
       orderBy: { updatedAt: 'desc' },
     });
@@ -529,6 +539,7 @@ export class ExamProctoringService {
       studentName: `${a.student.user.firstName} ${a.student.user.lastName}`,
       studentEmail: a.student.user.email,
       lessonTitle: a.lesson.title,
+      courseId: a.lesson.chapter?.course?.id ?? null,
       courseName: a.lesson.chapter?.course?.name ?? 'Unknown',
       grantedBy: a.grantedBy,
       updatedAt: a.updatedAt,

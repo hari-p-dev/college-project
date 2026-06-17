@@ -485,6 +485,7 @@ export class StudentService {
     const studentName = `${user.firstName} ${user.lastName}`;
 
     // Find all active/completed enrollments for this student
+    // We fetch ALL lessons (with completions) and MCQ submissions in one query
     const enrollments = await prisma.enrollment.findMany({
       where: {
         studentId,
@@ -497,8 +498,9 @@ export class StudentService {
             chapters: {
               include: {
                 lessons: {
-                  where: { type: 'MCQ' },
-                  include: { mcqSubmissions: { where: { studentId } } },
+                  include: {
+                    mcqSubmissions: { where: { studentId } },
+                  },
                   orderBy: { order: 'asc' },
                 },
               },
@@ -509,41 +511,66 @@ export class StudentService {
       },
     });
 
+    // Fetch lesson completions separately to avoid Prisma include type conflicts
+    const completedLessonIds = new Set(
+      (await prisma.lessonCompletion.findMany({
+        where: { studentId },
+        select: { lessonId: true },
+      })).map((c) => c.lessonId)
+    );
+
     const certificates = [];
 
     for (const enrollment of enrollments) {
-      const course = enrollment.course as any;
+      const course = (enrollment as any).course;
 
-      // Collect all MCQ lessons across all chapters (in order)
-      const allMcqLessons = course.chapters
-        .flatMap((ch: any) => ch.lessons)
-        .filter((l: any) => l.type === 'MCQ');
+      // Collect all lessons across all chapters (in order)
+      const allLessons: any[] = course.chapters.flatMap((ch: any) => ch.lessons);
 
-      if (allMcqLessons.length === 0) continue; // No MCQ in this course
+      // Separate MCQ lessons from the rest
+      const allMcqLessons = allLessons.filter((l: any) => l.type === 'MCQ');
 
-      // The final MCQ is the last MCQ lesson
-      const finalMcqLesson = allMcqLessons[allMcqLessons.length - 1];
+      let issueDate: Date;
+      let score: number | null = null;
+      let total: number | null = null;
 
-      // Check if the student passed this final MCQ
-      const passedSubmission = finalMcqLesson.mcqSubmissions.find(
-        (s: any) => s.passed === true
-      );
+      if (allMcqLessons.length > 0) {
+        // ── Path A: course HAS a final MCQ ───────────────────────────────────
+        // The final MCQ is the last MCQ lesson; the student must have passed it.
+        const finalMcqLesson = allMcqLessons[allMcqLessons.length - 1];
+        const passedSubmission = (finalMcqLesson.mcqSubmissions as any[]).find(
+          (s: any) => s.passed === true
+        );
+        if (!passedSubmission) continue; // Not yet passed the final exam
 
-      if (!passedSubmission) continue; // Not yet passed the final exam
+        issueDate = passedSubmission.createdAt;
+        score = passedSubmission.score;
+        total = passedSubmission.total;
+      } else {
+        // ── Path B: course has NO MCQ ─────────────────────────────────────────
+        // Issue a certificate when all lessons are marked complete.
+        if (allLessons.length === 0) continue; // Empty course — skip
+
+        const allComplete = allLessons.every((l: any) => completedLessonIds.has(l.id));
+        if (!allComplete) continue; // Not finished yet
+
+        // Use enrollment completedAt if available, else now
+        issueDate = enrollment.completedAt ?? new Date();
+      }
 
       // Generate a deterministic certificate number
       const hash = Buffer.from(`${studentId}-${course.id}`).toString('base64').replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(0, 8);
-      const year = passedSubmission.createdAt.getFullYear();
+      const year = new Date(issueDate).getFullYear();
       const certNumber = `L2D-${year}-${hash}`;
 
       certificates.push({
         id: `${studentId}-${course.id}`,
         courseName: course.name,
-        issueDate: passedSubmission.createdAt.toISOString(),
+        issueDate: new Date(issueDate).toISOString(),
         certificateNumber: certNumber,
         studentName,
-        score: passedSubmission.score,
-        total: passedSubmission.total,
+        score,
+        total,
         // Tenant branding
         companyName: course.tenant.name,
         logoUrl: course.tenant.logoUrl || null,
