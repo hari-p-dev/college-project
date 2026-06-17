@@ -38,6 +38,21 @@ router.post('/children/confirm/:id', requireRole(ROLES.STUDENT, ROLES.GUEST_STUD
 
 router.use(requireRole(ROLES.PARENT));
 
+// Verify student email - returns basic details for parent to confirm
+router.post('/children/verify', asyncHandler(async (req, res) => {
+  const { email } = req.body;
+  if (!email) throw Object.assign(new Error('Student email is required'), { status: 400 });
+  const user = await prisma.user.findFirst({
+    where: { email: { equals: email.toLowerCase().trim(), mode: 'insensitive' }, role: { in: ['STUDENT', 'GUEST_STUDENT'] } },
+    select: { firstName: true, lastName: true, studentProfile: { select: { dateOfBirth: true } } }
+  });
+  if (!user) throw Object.assign(new Error('No student found with this email'), { status: 404 });
+  res.json(success({
+    name: `${user.firstName} ${user.lastName}`,
+    dateOfBirth: user.studentProfile?.dateOfBirth || null
+  }, 'Student found'));
+}));
+
 // Link a child by student email
 router.post('/children/link', asyncHandler(async (req, res) => {
   const { userId } = req.user!;
