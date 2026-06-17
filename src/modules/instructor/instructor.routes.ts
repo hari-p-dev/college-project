@@ -1,12 +1,14 @@
 import { Router } from 'express';
 import { InstructorController } from './instructor.controller';
 import { InstructorApplicationService } from './instructor-application.service';
+import { RosterController } from '../roster/roster.controller';
 import { authJwt, requireRole, requireActiveSubscription, requireActiveBranch } from '../../shared/middleware/authJwt';
 import { ROLES } from '../../shared/constants';
 import { asyncHandler, success } from '../../shared/utils/response';
 
 const router = Router();
 const ctrl = new InstructorController();
+const rosterCtrl = new RosterController();
 const appService = new InstructorApplicationService();
 
 // Public route — no auth
@@ -26,6 +28,7 @@ router.get('/profile', requireRole(ROLES.INSTRUCTOR), ctrl.getProfile);
 router.patch('/profile', requireRole(ROLES.INSTRUCTOR), ctrl.updateProfile);
 router.get('/stats', requireRole(ROLES.INSTRUCTOR), ctrl.getDashboardStats);
 router.get('/rosters', requireRole(ROLES.INSTRUCTOR), ctrl.getMyRosters);
+router.get('/roster/schedule', requireRole(ROLES.INSTRUCTOR), rosterCtrl.getTodaySchedule);
 router.get('/my-students', requireRole(ROLES.INSTRUCTOR), ctrl.getMyStudents);
 router.get('/department/staff', requireRole(ROLES.INSTRUCTOR), ctrl.getDepartmentStaff);
 router.get('/branch-staff', requireRole(ROLES.INSTRUCTOR), ctrl.getBranchStaff);
