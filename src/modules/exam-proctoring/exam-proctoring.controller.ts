@@ -168,4 +168,16 @@ export class ExamProctoringController {
       res.status(err.status || 500).json({ success: false, error: err.message });
     }
   }
+
+  // POST /api/exam/mcq-request-retake/:lessonId (student: request a retake)
+  async requestRetake(req: Request, res: Response) {
+    try {
+      const user = (req as any).user;
+      const lessonId = req.params.lessonId as string;
+      const result = await service.requestRetake(user.userId, lessonId);
+      res.json({ success: true, data: result, message: 'Retake requested successfully' });
+    } catch (err: any) {
+      res.status(err.status || 500).json({ success: false, error: err.message });
+    }
+  }
 }

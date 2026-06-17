@@ -32,16 +32,21 @@ export class ExamProctoringService {
       throw Object.assign(new Error('No MCQ questions found for this lesson'), { status: 400 });
     }
 
-    // Enforce attempt limit
+    // Enforce attempt limit unless they have an active retest authorization
     const attemptCount = await repo.countAttempts(student.id, lessonId);
-    if (attemptCount >= lesson.examMaxAttempts) {
+    const authorization = await prisma.retestAuthorization.findUnique({
+      where: { studentId_lessonId: { studentId: student.id, lessonId } },
+    });
+
+    const hasActiveAuthorization = authorization && authorization.authorized;
+
+    if (attemptCount >= lesson.examMaxAttempts && !hasActiveAuthorization) {
       throw Object.assign(
-        new Error(`Maximum ${lesson.examMaxAttempts} attempt(s) reached for this exam`),
-        { status: 403 }
+        new Error(`Maximum ${lesson.examMaxAttempts} attempt(s) reached for this exam. Please request a retake.`),
+        { status: 403, code: 'ATTEMPTS_EXHAUSTED' }
       );
     }
 
-    // ── Retest lock: if there is any prior completed/failed attempt, require authorization ──
     if (attemptCount > 0) {
       const priorSubmission = await prisma.mcqSubmission.findFirst({
         where: { studentId: student.id, lessonId },
@@ -49,23 +54,26 @@ export class ExamProctoringService {
       });
 
       if (priorSubmission) {
-        const authorization = await prisma.retestAuthorization.findUnique({
-          where: { studentId_lessonId: { studentId: student.id, lessonId } },
+        // Check if student has already passed this MCQ previously
+        const hasPassedBefore = await prisma.mcqSubmission.findFirst({
+          where: { studentId: student.id, lessonId, passed: true },
         });
 
-        if (!authorization || !authorization.authorized) {
-          const verb = priorSubmission.passed ? 'passed' : 'attempted';
-          throw Object.assign(
-            new Error(`You have already ${verb} this exam. Contact your branch admin to request a retake.`),
-            { status: 403, code: 'RETEST_LOCKED', passed: priorSubmission.passed }
-          );
+        if (!hasPassedBefore) {
+          if (!hasActiveAuthorization) {
+            const verb = priorSubmission.passed ? 'passed' : 'attempted';
+            throw Object.assign(
+              new Error(`You have already ${verb} this exam. Please request a retake.`),
+              { status: 403, code: 'RETEST_LOCKED', passed: priorSubmission.passed }
+            );
+          }
+
+          // Consume the authorization (one-time use)
+          await prisma.retestAuthorization.update({
+            where: { studentId_lessonId: { studentId: student.id, lessonId } },
+            data: { authorized: false },
+          });
         }
-
-        // Consume the authorization (one-time use)
-        await prisma.retestAuthorization.update({
-          where: { studentId_lessonId: { studentId: student.id, lessonId } },
-          data: { authorized: false },
-        });
       }
     }
     // ──────────────────────────────────────────────────────────────────
@@ -154,7 +162,7 @@ export class ExamProctoringService {
   async submitExam(
     sessionId: string,
     userId: string,
-    answers: Record<string, number>,
+    answers: Record<string, string | number>,
     timeElapsedSecs?: number
   ) {
     const session = await this.getAndAuthorize(sessionId, userId, true);
@@ -172,7 +180,15 @@ export class ExamProctoringService {
     let correct = 0;
     for (const q of questions) {
       const key = q.id || questions.indexOf(q).toString();
-      if (answers[key] !== undefined && answers[key] === q.correctAnswer) correct++;
+      const studentAnswer = answers[key];
+      if (studentAnswer !== undefined) {
+        const correctOptionText = Array.isArray(q.options) ? q.options[q.correctAnswer] : undefined;
+        if (typeof studentAnswer === 'string') {
+          if (studentAnswer === correctOptionText) correct++;
+        } else if (typeof studentAnswer === 'number') {
+          if (studentAnswer === q.correctAnswer) correct++;
+        }
+      }
     }
 
     const passScore = lesson.examPassScore ?? 70;
@@ -260,6 +276,11 @@ export class ExamProctoringService {
       });
     }
 
+    const correctAnswers: Record<string, string> = {};
+    for (const q of questions) {
+      correctAnswers[q.id] = Array.isArray(q.options) ? q.options[q.correctAnswer] : '';
+    }
+
     return {
       score: correct,
       totalQuestions: questions.length,
@@ -268,6 +289,7 @@ export class ExamProctoringService {
       integrityScore,
       status: finalStatus,
       flagged: shouldFlag,
+      correctAnswers,
     };
   }
 
@@ -442,13 +464,15 @@ export class ExamProctoringService {
       orderBy: { createdAt: 'desc' },
     });
 
-    if (!submission) {
-      return { locked: false, attempted: false, passed: null, retestAuthorized: false };
-    }
-
     const authorization = await prisma.retestAuthorization.findUnique({
       where: { studentId_lessonId: { studentId: student.id, lessonId } },
     });
+
+    const attempts = await repo.countAttempts(student.id, lessonId);
+
+    if (!submission) {
+      return { locked: false, attempted: false, passed: null, retestAuthorized: false, retestRequested: false, attempts };
+    }
 
     return {
       locked: true,
@@ -457,7 +481,9 @@ export class ExamProctoringService {
       score: submission.score,
       total: submission.total,
       retestAuthorized: authorization?.authorized ?? false,
+      retestRequested: authorization?.requested ?? false,
       submittedAt: submission.createdAt,
+      attempts,
     };
   }
 
@@ -471,11 +497,11 @@ export class ExamProctoringService {
     const lesson = await prisma.lesson.findUnique({ where: { id: lessonId }, select: { id: true, title: true } });
     if (!lesson) throw Object.assign(new Error('Lesson not found'), { status: 404 });
 
-    // Upsert: if one exists set authorized=true, otherwise create
+    // Upsert: set authorized=true, requested=false
     const auth = await prisma.retestAuthorization.upsert({
       where: { studentId_lessonId: { studentId, lessonId } },
-      create: { studentId, lessonId, authorized: true, grantedBy: grantedByUserId },
-      update: { authorized: true, grantedBy: grantedByUserId, updatedAt: new Date() },
+      create: { studentId, lessonId, authorized: true, requested: false, grantedBy: grantedByUserId },
+      update: { authorized: true, requested: false, grantedBy: grantedByUserId, updatedAt: new Date() },
     });
 
     return { authorized: auth.authorized, studentId, lessonId, lessonTitle: lesson.title };
@@ -499,6 +525,7 @@ export class ExamProctoringService {
       studentId: a.studentId,
       lessonId: a.lessonId,
       authorized: a.authorized,
+      requested: (a as any).requested ?? false,
       studentName: `${a.student.user.firstName} ${a.student.user.lastName}`,
       studentEmail: a.student.user.email,
       lessonTitle: a.lesson.title,
@@ -506,6 +533,20 @@ export class ExamProctoringService {
       grantedBy: a.grantedBy,
       updatedAt: a.updatedAt,
     }));
+  }
+
+  // ── 14. Student: request a retest authorization ───────────────────────────
+  async requestRetake(userId: string, lessonId: string) {
+    const student = await prisma.student.findUnique({ where: { userId } });
+    if (!student) throw Object.assign(new Error('Student profile not found'), { status: 404 });
+
+    const auth = await prisma.retestAuthorization.upsert({
+      where: { studentId_lessonId: { studentId: student.id, lessonId } },
+      create: { studentId: student.id, lessonId, authorized: false, requested: true },
+      update: { authorized: false, requested: true, updatedAt: new Date() },
+    });
+
+    return { success: true, requested: auth.requested, authorized: auth.authorized };
   }
 
   // ── Internal: get session and verify student ownership ───────────────────

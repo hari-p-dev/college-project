@@ -307,6 +307,7 @@ model RetestAuthorization {
   studentId   String
   lessonId    String
   authorized  Boolean  @default(true)
+  requested   Boolean  @default(false)
   grantedBy   String?  // userId of admin/vendor who granted the retest
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
