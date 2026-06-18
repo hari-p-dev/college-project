@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { InstructorController } from './instructor.controller';
 import { InstructorApplicationService } from './instructor-application.service';
 import { RosterController } from '../roster/roster.controller';
+import { DepartmentsController } from '../departments/departments.controller';
 import { authJwt, requireRole, requireActiveSubscription, requireActiveBranch } from '../../shared/middleware/authJwt';
 import { ROLES } from '../../shared/constants';
 import { asyncHandler, success } from '../../shared/utils/response';
@@ -9,6 +10,7 @@ import { asyncHandler, success } from '../../shared/utils/response';
 const router = Router();
 const ctrl = new InstructorController();
 const rosterCtrl = new RosterController();
+const deptCtrl = new DepartmentsController();
 const appService = new InstructorApplicationService();
 
 // Public route — no auth
@@ -24,6 +26,7 @@ router.use(requireActiveSubscription);
 router.use(requireActiveBranch);
 
 // Instructor-only routes (their own dashboard/profile)
+router.get('/departments', requireRole(ROLES.INSTRUCTOR), deptCtrl.getAll);
 router.get('/profile', requireRole(ROLES.INSTRUCTOR), ctrl.getProfile);
 router.patch('/profile', requireRole(ROLES.INSTRUCTOR), ctrl.updateProfile);
 router.get('/stats', requireRole(ROLES.INSTRUCTOR), ctrl.getDashboardStats);
