@@ -315,6 +315,7 @@ export class CoursesRepository {
             const course = await prisma.course.findUnique({
                 where: { id },
                 include: {
+                    creator: { select: { id: true, firstName: true, lastName: true } },
                     chapters: {
                         orderBy: { order: 'asc' },
                         include: {
