@@ -34,9 +34,9 @@ export class DepartmentsService {
     return repo.findAll(where);
   }
 
-  async getById(id: string, tenantId: string) {
+  async getById(id: string, tenantId: string, branchId?: string) {
     const dept = await repo.findById(id);
-    if (!dept || dept.tenantId !== tenantId) {
+    if (!dept || dept.tenantId !== tenantId || (branchId && dept.branchId !== branchId)) {
       throw Object.assign(new Error('Department not found'), { status: 404 });
     }
     return dept;

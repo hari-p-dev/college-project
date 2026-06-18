@@ -18,16 +18,19 @@ export class DepartmentsController {
   getAll = asyncHandler(async (req: Request, res: Response) => {
     const { tenantId, branchId, role } = req.user!;
     
-    // If Branch Admin, force their own branchId
-    const effectiveBranchId = role === 'BRANCH_ADMIN' ? branchId : (req.query.branchId as string || branchId);
+    // Branch-scoped users should only read departments from their own branch.
+    const effectiveBranchId = role === 'BRANCH_ADMIN' || role === 'INSTRUCTOR'
+      ? branchId
+      : (req.query.branchId as string || branchId);
     
     const depts = await service.getAll(tenantId!, effectiveBranchId as string);
     return res.json(success(depts, 'Departments retrieved successfully'));
   });
 
   getById = asyncHandler(async (req: Request, res: Response) => {
-    const { tenantId } = req.user!;
-    const dept = await service.getById(req.params.id as string, tenantId as string);
+    const { tenantId, branchId, role } = req.user!;
+    const effectiveBranchId = role === 'BRANCH_ADMIN' || role === 'INSTRUCTOR' ? branchId : undefined;
+    const dept = await service.getById(req.params.id as string, tenantId as string, effectiveBranchId);
     return res.json(success(dept, 'Department retrieved successfully'));
   });
 
