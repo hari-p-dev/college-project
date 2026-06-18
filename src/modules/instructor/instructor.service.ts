@@ -346,7 +346,7 @@ export class InstructorService {
       userId: user.id,
       email: user.email,
       role: user.role,
-      tenantId: user.tenantId,
+      tenantId,
       branchId: selectedBranch?.branchId || user.branchId,
       departmentId: selectedBranch?.departmentId || user.departmentId
     });
@@ -358,7 +358,7 @@ export class InstructorService {
         name: `${user.firstName} ${user.lastName}`,
         email: user.email,
         role: user.role,
-        tenantId: user.tenantId,
+        tenantId,
         branchId: selectedBranch?.branchId || user.branchId,
         departmentId: selectedBranch?.departmentId || user.departmentId,
         requiresPasswordReset: user.requiresPasswordReset
@@ -505,18 +505,20 @@ export class InstructorService {
     // Verify the instructor is assigned to this branch
     const assignment = await prisma.instructorBranch.findUnique({
       where: { userId_branchId: { userId, branchId } },
-      include: { branch: { select: { id: true, branchName: true } } }
+      include: { branch: { select: { id: true, branchName: true, tenantId: true } } }
     });
     if (!assignment) throw Object.assign(new Error('You are not assigned to this branch'), { status: 403 });
 
     const user = await prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw Object.assign(new Error('User not found'), { status: 404 });
 
+    const tenantId = user.tenantId || assignment.branch.tenantId;
+
     const token = signToken({
       userId: user.id,
       email: user.email,
       role: user.role,
-      tenantId: user.tenantId,
+      tenantId,
       branchId: assignment.branchId,
       departmentId: assignment.departmentId
     });

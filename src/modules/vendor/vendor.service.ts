@@ -125,11 +125,13 @@ export class VendorService {
       } catch (err: any) { logger.error(`[Login Sync] Failed for tenant ${user.tenantId}: ${err.message}`); }
     }
 
+    const resolvedTenantId = user.tenantId || user.branch?.tenantId || undefined;
+
     const token = signToken({ 
       userId: user.id, 
       email: user.email, 
       role: user.role, 
-      tenantId: user.tenantId || undefined,
+      tenantId: resolvedTenantId,
       branchId: user.branchId || undefined
     });
  
@@ -140,7 +142,7 @@ export class VendorService {
         name: user.lastName && user.lastName !== user.firstName ? `${user.firstName} ${user.lastName}` : user.firstName, 
         email: user.email, 
         role: user.role, 
-        tenantId: user.tenantId,
+        tenantId: resolvedTenantId,
         branchId: user.branchId,
         branchName: user.branch?.branchName || undefined,
         requiresPasswordReset: user.requiresPasswordReset
