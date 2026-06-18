@@ -15,8 +15,8 @@ router.use(requireActiveBranch);
 
 
 router.post('/', requireRole(ROLES.VENDOR), validate(createDepartmentSchema), ctrl.create);
-router.get('/', requireRole(ROLES.VENDOR), ctrl.getAll);
-router.get('/:id', requireRole(ROLES.VENDOR), ctrl.getById);
+router.get('/', requireRole(ROLES.VENDOR, ROLES.INSTRUCTOR), ctrl.getAll);
+router.get('/:id', requireRole(ROLES.VENDOR, ROLES.INSTRUCTOR), ctrl.getById);
 router.patch('/:id', requireRole(ROLES.VENDOR), validate(updateDepartmentSchema), ctrl.update);
 router.delete('/:id', requireRole(ROLES.VENDOR), ctrl.delete);
 
