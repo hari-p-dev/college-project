@@ -35,7 +35,7 @@ export const saveSnapshotSchema = z.object({
 });
 
 export const submitExamSchema = z.object({
-  answers: z.record(z.string(), z.number()),
+  answers: z.record(z.string(), z.union([z.string(), z.number()])),
   timeElapsedSecs: z.number().int().min(0).optional(),
 });
 
