@@ -107,11 +107,21 @@ export class ParentService {
     const childStudent = await prisma.student.findUnique({ where: { userId: studentUserId } });
     if (!childStudent) throw Object.assign(new Error('Child student profile not found'), { status: 404 });
 
-    // Check not already enrolled
+    // Check not already enrolled (including completed)
     const existing = await prisma.enrollment.findFirst({
-      where: { studentId: childStudent.id, courseId: enrollment.courseId, status: { in: ['ACTIVE', 'PENDING'] } }
+      where: { studentId: childStudent.id, courseId: enrollment.courseId, status: { in: ['ACTIVE', 'PENDING', 'COMPLETED'] } }
     });
     if (existing) throw Object.assign(new Error('Child is already enrolled in this course'), { status: 409 });
+
+    // Check if course was already assigned to any other child
+    const allChildLinks = await prisma.parentStudent.findMany({ where: { parentUserId, verified: true } });
+    const childUserIds = allChildLinks.map(l => l.studentUserId);
+    const otherChildProfiles = await prisma.student.findMany({ where: { userId: { in: childUserIds } } });
+    const otherChildIds = otherChildProfiles.map(p => p.id);
+    const assignedElsewhere = await prisma.enrollment.findFirst({
+      where: { studentId: { in: otherChildIds }, courseId: enrollment.courseId, status: { in: ['ACTIVE', 'PENDING', 'COMPLETED'] } }
+    });
+    if (assignedElsewhere) throw Object.assign(new Error('This course has already been assigned to a child'), { status: 409 });
 
     // Create enrollment for child
     return prisma.enrollment.create({
@@ -136,11 +146,21 @@ export class ParentService {
     const student = await prisma.student.findUnique({ where: { userId: studentUserId } });
     if (!student) throw Object.assign(new Error('Student profile not found'), { status: 404 });
 
-    // Check not already enrolled
+    // Check not already enrolled (including completed)
     const existing = await prisma.enrollment.findFirst({
-      where: { studentId: student.id, courseId, status: { in: ['ACTIVE', 'PENDING'] } }
+      where: { studentId: student.id, courseId, status: { in: ['ACTIVE', 'PENDING', 'COMPLETED'] } }
     });
     if (existing) throw Object.assign(new Error('Child is already enrolled in this course'), { status: 409 });
+
+    // Check if course was already assigned to any other child
+    const allLinks = await prisma.parentStudent.findMany({ where: { parentUserId, verified: true } });
+    const childUserIds = allLinks.map(l => l.studentUserId);
+    const childProfiles = await prisma.student.findMany({ where: { userId: { in: childUserIds } } });
+    const childIds = childProfiles.map(p => p.id);
+    const assignedElsewhere = await prisma.enrollment.findFirst({
+      where: { studentId: { in: childIds }, courseId, status: { in: ['ACTIVE', 'PENDING', 'COMPLETED'] } }
+    });
+    if (assignedElsewhere) throw Object.assign(new Error('This course has already been assigned to a child'), { status: 409 });
 
     // Get course for fee and duration
     const course = await prisma.course.findUnique({ where: { id: courseId } });

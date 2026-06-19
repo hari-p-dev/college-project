@@ -254,9 +254,29 @@ export class StudentService {
       let assignedToChild = false;
       if (childStudentIds.length > 0) {
         const childEnrollment = await prisma.enrollment.findFirst({
-          where: { studentId: { in: childStudentIds }, courseId: course.id, status: { in: ['ACTIVE', 'PENDING'] as any } }
+          where: { studentId: { in: childStudentIds }, courseId: course.id, status: { in: ['ACTIVE', 'PENDING', 'COMPLETED'] as any } }
         });
         assignedToChild = !!childEnrollment;
+      }
+
+      // Check if this course was assigned BY a parent to this student
+      const parentAssignedPayment = await prisma.payment.findFirst({
+        where: { studentId: studentData.id, courseId: course.id, paymentMethod: 'PARENT_ASSIGNED' }
+      });
+      let parentAssigned = !!parentAssignedPayment;
+      if (!parentAssigned) {
+        // Also check if a parent linked to this student has the same course enrolled
+        const parentLinks = await prisma.parentStudent.findMany({ where: { studentUserId: userId, verified: true } });
+        if (parentLinks.length > 0) {
+          const parentUserIds = parentLinks.map(l => l.parentUserId);
+          const parentProfiles = await prisma.student.findMany({ where: { userId: { in: parentUserIds } }, select: { id: true } });
+          if (parentProfiles.length > 0) {
+            const parentEnrollment = await prisma.enrollment.findFirst({
+              where: { studentId: { in: parentProfiles.map(p => p.id) }, courseId: course.id }
+            });
+            parentAssigned = !!parentEnrollment;
+          }
+        }
       }
 
       return {
@@ -274,6 +294,7 @@ export class StudentService {
         role: payment?.status === 'COMPLETED' ? ROLES.STUDENT : ROLES.GUEST_STUDENT,
         expirationDate: enrollment.expirationDate.toISOString(),
         assignedToChild,
+        parentAssigned,
       };
     }));
 
