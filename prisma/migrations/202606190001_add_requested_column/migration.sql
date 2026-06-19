@@ -1,0 +1,2 @@
+ALTER TABLE "retest_authorizations"
+ADD COLUMN IF NOT EXISTS "requested" BOOLEAN NOT NULL DEFAULT FALSE;
