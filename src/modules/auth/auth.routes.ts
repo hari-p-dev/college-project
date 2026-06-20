@@ -19,7 +19,7 @@ router.get('/schools', asyncHandler(async (_req, res) => {
 }));
 
 // 5 attempts per 15 minutes for OTP/password endpoints
-const otpLimiter = rateLimit(5, 15 * 60 * 1000);
+const otpLimiter = rateLimit(10, 15 * 60 * 1000);
 
 router.post('/forgot-password', otpLimiter, ctrl.forgotPassword);
 router.post('/verify-forgot-password', otpLimiter, ctrl.verifyForgotPasswordCode);

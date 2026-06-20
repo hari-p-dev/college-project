@@ -11,23 +11,26 @@ export class AuthService {
     async forgotPassword(email: string, requiredRole?: string) {
         const normalizedEmail = email.toLowerCase().trim();
         const user = await repo.findUserByEmail(normalizedEmail);
+
+        const roleLabels: Record<string, string> = {
+            STUDENT: 'Student',
+            PARENT: 'Parent',
+            INSTRUCTOR: 'Instructor',
+            VENDOR: 'Vendor',
+            BRANCH_ADMIN: 'Branch Admin',
+            SUPER_ADMIN: 'Super Admin',
+        };
+
         if (!user) {
-            if (requiredRole === 'INSTRUCTOR') {
-                throw Object.assign(new Error('It is not a registered Instructor email'), { status: 404 });
-            }
-            if (requiredRole === 'VENDOR') {
-                throw Object.assign(new Error('It is not a registered Vendor email'), { status: 404 });
+            if (requiredRole && roleLabels[requiredRole]) {
+                throw Object.assign(new Error(`It is not a registered ${roleLabels[requiredRole]} email address`), { status: 404 });
             }
             return { message: 'If an account exists with this email, you will receive an OTP shortly.' };
         }
 
         // Role check for portal-specific forgot password
-        if (requiredRole === 'INSTRUCTOR' && user.role !== 'INSTRUCTOR') {
-            throw Object.assign(new Error('It is not a registered Instructor email'), { status: 404 });
-        }
-
-        if (requiredRole === 'VENDOR' && user.role !== 'VENDOR') {
-            throw Object.assign(new Error('It is not a registered Vendor email'), { status: 404 });
+        if (requiredRole && roleLabels[requiredRole] && user.role !== requiredRole) {
+            throw Object.assign(new Error(`It is not a registered ${roleLabels[requiredRole]} email address`), { status: 404 });
         }
 
         // Branch Admin check
