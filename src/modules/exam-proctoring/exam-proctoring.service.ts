@@ -48,32 +48,32 @@ export class ExamProctoringService {
     }
 
     if (attemptCount > 0) {
-      const priorSubmission = await prisma.mcqSubmission.findFirst({
-        where: { studentId: student.id, lessonId },
+      // Check for any prior completed/failed exam session — mcqSubmission records only
+      // exist for passed exams, so we must check examSession directly to catch failures too.
+      const priorSession = await prisma.examSession.findFirst({
+        where: {
+          studentId: student.id,
+          lessonId,
+          status: { in: ['COMPLETED', 'FLAGGED', 'AUTO_FAILED', 'REVIEWED'] },
+        },
         orderBy: { createdAt: 'desc' },
       });
 
-      if (priorSubmission) {
-        // Check if student has already passed this MCQ previously
-        const hasPassedBefore = await prisma.mcqSubmission.findFirst({
-          where: { studentId: student.id, lessonId, passed: true },
-        });
-
-        if (!hasPassedBefore) {
-          if (!hasActiveAuthorization) {
-            const verb = priorSubmission.passed ? 'passed' : 'attempted';
-            throw Object.assign(
-              new Error(`You have already ${verb} this exam. Please request a retake.`),
-              { status: 403, code: 'RETEST_LOCKED', passed: priorSubmission.passed }
-            );
-          }
-
-          // Consume the authorization (one-time use)
-          await prisma.retestAuthorization.update({
-            where: { studentId_lessonId: { studentId: student.id, lessonId } },
-            data: { authorized: false },
-          });
+      if (priorSession) {
+        if (!hasActiveAuthorization) {
+          const passed = priorSession.passed ?? false;
+          const verb = passed ? 'passed' : 'attempted';
+          throw Object.assign(
+            new Error(`You have already ${verb} this exam. Please request a retake.`),
+            { status: 403, code: 'RETEST_LOCKED', passed }
+          );
         }
+
+        // Consume the authorization (one-time use)
+        await prisma.retestAuthorization.update({
+          where: { studentId_lessonId: { studentId: student.id, lessonId } },
+          data: { authorized: false },
+        });
       }
     }
     // ──────────────────────────────────────────────────────────────────
@@ -109,7 +109,7 @@ export class ExamProctoringService {
 
   // ── 3. Log violation ──────────────────────────────────────────────────────
   async logViolation(sessionId: string, userId: string, type: string, details?: string) {
-    const session = await this.getAndAuthorize(sessionId, userId);
+    const session = await this.getAndAuthorize(sessionId, userId, true);
     if (session.status !== 'IN_PROGRESS') {
       throw Object.assign(new Error('No active exam session'), { status: 400 });
     }
@@ -122,19 +122,23 @@ export class ExamProctoringService {
 
     // Check if auto-fail threshold is reached
     const newCount = (session.violationCount ?? 0) + 1;
-    if (newCount >= AUTO_FAIL_THRESHOLD) {
+    const lesson = session.lesson as any;
+    const maxViolations = lesson?.examMaxViolations ?? AUTO_FAIL_THRESHOLD;
+    if (newCount >= maxViolations) {
+      const totalQuestions = lesson?.mcq?.questions?.length ?? 0;
       await repo.updateSession(sessionId, {
         status: 'AUTO_FAILED',
         autoFailed: true,
         passed: false,
         score: 0,
+        totalQuestions,
         submittedAt: new Date(),
         completedAt: new Date(),
       });
       return { autoFailed: true, violations: newCount };
     }
 
-    return { autoFailed: false, violations: newCount, remaining: AUTO_FAIL_THRESHOLD - newCount };
+    return { autoFailed: false, violations: newCount, remaining: maxViolations - newCount };
   }
 
   // ── 4. Save webcam snapshot ───────────────────────────────────────────────
@@ -210,6 +214,7 @@ export class ExamProctoringService {
       passed,
       integrityScore,
       timeElapsedSecs,
+      answers,
       submittedAt: new Date(),
       completedAt: new Date(),
     });
@@ -337,7 +342,7 @@ export class ExamProctoringService {
       courseId: s.lesson.chapter?.course?.id ?? null,
       status: s.status,
       score: s.score,
-      totalQuestions: s.totalQuestions,
+      totalQuestions: s.totalQuestions ?? s.lesson?.mcq?.questions?.length ?? null,
       passed: s.passed,
       integrityScore: s.integrityScore,
       violationCount: s.violationCount,
@@ -356,6 +361,10 @@ export class ExamProctoringService {
     if (!session) throw Object.assign(new Error('Session not found'), { status: 404 });
     if ((session as any).tenantId !== tenantId) {
       throw Object.assign(new Error('Forbidden'), { status: 403 });
+    }
+    if (session.totalQuestions == null) {
+      const questionsCount = (session as any).lesson?.mcq?.questions?.length;
+      session.totalQuestions = questionsCount ?? null;
     }
     return session;
   }
@@ -459,8 +468,18 @@ export class ExamProctoringService {
     const student = await prisma.student.findUnique({ where: { userId } });
     if (!student) throw Object.assign(new Error('Student profile not found'), { status: 404 });
 
+    // mcqSubmission is only created on pass — check examSession for failures too
     const submission = await prisma.mcqSubmission.findFirst({
       where: { studentId: student.id, lessonId },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const lastSession = await prisma.examSession.findFirst({
+      where: {
+        studentId: student.id,
+        lessonId,
+        status: { in: ['COMPLETED', 'FLAGGED', 'AUTO_FAILED', 'REVIEWED'] },
+      },
       orderBy: { createdAt: 'desc' },
     });
 
@@ -469,27 +488,22 @@ export class ExamProctoringService {
     });
 
     const attempts = await repo.countAttempts(student.id, lessonId);
+    const hasAttempted = attempts > 0 || !!submission;
+    const isLocked = hasAttempted && !(authorization?.authorized ?? false);
 
-    if (!submission) {
-      return {
-        locked: false,
-        attempted: false,
-        passed: null,
-        retestAuthorized: authorization?.authorized ?? false,
-        retestRequested: authorization?.requested ?? false,
-        attempts,
-      };
-    }
+    // Prefer mcqSubmission for pass/score data; fall back to session for failures
+    const passed = submission?.passed ?? lastSession?.passed ?? null;
+    const score = submission?.score ?? lastSession?.score ?? null;
 
     return {
-      locked: true,
-      attempted: true,
-      passed: submission.passed,
-      score: submission.score,
-      total: submission.total,
+      locked: isLocked,
+      attempted: hasAttempted,
+      passed,
+      score,
+      total: submission?.total ?? null,
       retestAuthorized: authorization?.authorized ?? false,
       retestRequested: authorization?.requested ?? false,
-      submittedAt: submission.createdAt,
+      submittedAt: submission?.createdAt ?? lastSession?.submittedAt ?? null,
       attempts,
     };
   }
@@ -558,6 +572,124 @@ export class ExamProctoringService {
     });
 
     return { success: true, requested: auth.requested, authorized: auth.authorized };
+  }
+
+  // ── 15. Admin: get course-based report ─────────────────────────────────────
+  async getCourseReportData(courseId: string, tenantId: string, role: string, userBranchId?: string | null) {
+    const course = await prisma.course.findUnique({
+      where: { id: courseId },
+      select: {
+        id: true,
+        tenantId: true,
+        branchId: true,
+        name: true,
+      },
+    });
+
+    if (!course) {
+      throw Object.assign(new Error('Course not found'), { status: 404 });
+    }
+
+    if (role !== 'SUPER_ADMIN' && course.tenantId !== tenantId) {
+      throw Object.assign(new Error('Forbidden: Not authorized for this course'), { status: 403 });
+    }
+
+    if (role === 'BRANCH_ADMIN' && userBranchId && course.branchId !== userBranchId) {
+      throw Object.assign(new Error('Forbidden: Not authorized for this branch course'), { status: 403 });
+    }
+
+    const lessons = await prisma.lesson.findMany({
+      where: {
+        type: 'MCQ',
+        isProctoredExam: true,
+        chapter: {
+          courseId: courseId,
+        },
+      },
+      select: {
+        id: true,
+        title: true,
+        mcq: {
+          select: {
+            questions: true,
+          },
+        },
+      },
+    });
+
+    const lessonIds = lessons.map(l => l.id);
+
+    const sessions = await prisma.examSession.findMany({
+      where: {
+        lessonId: { in: lessonIds },
+        status: { in: ['COMPLETED', 'FLAGGED', 'AUTO_FAILED', 'REVIEWED'] },
+      },
+      include: {
+        student: {
+          include: {
+            user: {
+              select: {
+                firstName: true,
+                lastName: true,
+                email: true,
+                phone: true,
+              },
+            },
+          },
+        },
+        lesson: {
+          select: {
+            id: true,
+            title: true,
+          },
+        },
+      },
+      orderBy: { submittedAt: 'desc' },
+    });
+
+    return sessions.map((session: any) => {
+      const matchLesson = lessons.find(l => l.id === session.lessonId);
+      const questions: any[] = matchLesson?.mcq?.questions ?? [];
+      const userAnswers: any = session.answers ?? {};
+      
+      const questionScoring = questions.map((q: any, qIdx: number) => {
+        const key = q.id || qIdx.toString();
+        const studentAns = userAnswers[key];
+
+        let correct = false;
+        if (studentAns !== undefined) {
+          const correctOptionText = Array.isArray(q.options) ? q.options[q.correctAnswer] : undefined;
+          if (typeof studentAns === 'string') {
+            correct = studentAns === correctOptionText;
+          } else if (typeof studentAns === 'number') {
+            correct = studentAns === q.correctAnswer;
+          }
+        }
+
+        return {
+          questionId: q.id || key,
+          questionText: q.question,
+          studentAnswer: studentAns ?? null,
+          correctAnswerText: Array.isArray(q.options) ? q.options[q.correctAnswer] : null,
+          isCorrect: correct,
+          score: correct ? 1 : 0,
+        };
+      });
+
+      return {
+        id: session.id,
+        studentName: `${session.student.user.firstName} ${session.student.user.lastName}`,
+        studentPhone: session.student.user.phone || session.student.emergencyPhone || '—',
+        studentEmail: session.student.user.email,
+        lessonTitle: session.lesson.title,
+        status: session.status,
+        score: session.score,
+        totalQuestions: session.totalQuestions ?? questions.length,
+        submittedAt: session.submittedAt,
+        attempt: session.attempt,
+        questionsScoring: session.answers ? questionScoring : null,
+      };
+    });
   }
 
   // ── Internal: get session and verify student ownership ───────────────────

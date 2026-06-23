@@ -245,6 +245,7 @@ model Lesson {
   examTimeLimit     Int?
   examMaxAttempts   Int                @default(1)
   examPassScore     Int                @default(70)
+  examMaxViolations Int                @default(3)
   completions       LessonCompletion[]
   chapter           Chapter            @relation(fields: [chapterId], references: [id], onDelete: Cascade)
   mcqSubmissions    McqSubmission[]
@@ -596,6 +597,7 @@ model ExamSession {
   totalQuestions   Int?
   passed           Boolean?
   integrityScore   Float?             // 0–100 trust score computed on submit
+  answers          Json?              // student's submitted answers
   // Violation tracking
   violationCount   Int                @default(0)
   violations       Json               @default("[]") // ExamViolationEntry[]

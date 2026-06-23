@@ -169,6 +169,23 @@ export class ExamProctoringController {
     }
   }
 
+  // GET /api/exam/admin/reports/course/:courseId
+  async getCourseReport(req: Request, res: Response) {
+    try {
+      const user = (req as any).user;
+      const courseId = req.params.courseId as string;
+      const report = await service.getCourseReportData(
+        courseId,
+        user.tenantId,
+        user.role,
+        user.branchId
+      );
+      res.json({ success: true, data: report });
+    } catch (err: any) {
+      res.status(err.status || 500).json({ success: false, error: err.message });
+    }
+  }
+
   // POST /api/exam/mcq-request-retake/:lessonId (student: request a retake)
   async requestRetake(req: Request, res: Response) {
     try {

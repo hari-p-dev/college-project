@@ -36,6 +36,8 @@ export interface CreateCourseData {
             isProctoredExam?: boolean;
             examPassScore?: number;
             examMaxAttempts?: number;
+            examTimeLimit?: number;
+            examMaxViolations?: number;
             mcq?: {
                 title: string;
                 questions: {
@@ -87,6 +89,8 @@ export class CoursesRepository {
                                     isProctoredExam: lesson.isProctoredExam ?? false,
                                     examPassScore: lesson.examPassScore,
                                     examMaxAttempts: lesson.examMaxAttempts,
+                                    examTimeLimit: lesson.examTimeLimit,
+                                    examMaxViolations: lesson.examMaxViolations,
                                     mcq: lesson.mcq ? {
                                         create: {
                                             title: lesson.mcq.title,
@@ -251,6 +255,8 @@ export class CoursesRepository {
                             isProctoredExam: lesson.isProctoredExam ?? false,
                             examPassScore: lesson.examPassScore,
                             examMaxAttempts: lesson.examMaxAttempts,
+                            examTimeLimit: lesson.examTimeLimit,
+                            examMaxViolations: lesson.examMaxViolations,
                         };
 
                         let lessonId: string;
