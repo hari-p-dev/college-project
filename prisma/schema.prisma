@@ -8,19 +8,18 @@ datasource db {
 }
 
 model Tenant {
-  id                       String       @id @default(uuid())
+  id                       String                  @id @default(uuid())
   name                     String
-  email                    String       @unique
+  email                    String                  @unique
   phone                    String
-  employees                String
   state                    String
   street                   String
   city                     String
   zip                      String
-  status                   TenantStatus @default(PENDING)
+  status                   TenantStatus            @default(PENDING)
   subscriptionFee          Float?
   rejectionRemarks         String?
-  registeredAt             DateTime     @default(now())
+  registeredAt             DateTime                @default(now())
   approvedAt               DateTime?
   description              String?
   facebookUrl              String?
@@ -31,9 +30,10 @@ model Tenant {
   stripeCustomerId         String?
   stripeSubscriptionId     String?
   subscriptionStatus       String?
-  subscriptionPlan         SubscriptionPlan?
+  employees                String
   logoUrl                  String?
   certificateSignatureName String?
+  subscriptionPlan         SubscriptionPlan?
   branches                 Branch[]
   courses                  Course[]
   departments              Department[]
@@ -119,6 +119,8 @@ model User {
   createdBy             String?
   createdCourses        Course[]           @relation("CourseCreator")
   instructorBranches    InstructorBranch[]
+  parentRelations       ParentStudent[]    @relation("ParentRelation")
+  childRelations        ParentStudent[]    @relation("ChildRelation")
   rosterSections        RosterSection[]
   createdRosters        Roster[]           @relation("RosterCreator")
   sessions              Session[]
@@ -126,8 +128,6 @@ model User {
   branch                Branch?            @relation(fields: [branchId], references: [id])
   department            Department?        @relation(fields: [departmentId], references: [id])
   tenant                Tenant?            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  parentRelations       ParentStudent[]    @relation("ParentRelation")
-  childRelations        ParentStudent[]    @relation("ChildRelation")
 
   @@index([email])
   @@index([tenantId, role])
@@ -137,33 +137,33 @@ model User {
 }
 
 model Student {
-  id                String             @id @default(uuid())
-  userId            String             @unique
-  tenantId          String?
-  middleName        String?
-  dateOfBirth       DateTime
-  gender            String
-  address           String
-  city              String
-  state             String
-  zipCode           String
-  emergencyPhone    String
-  medicalConditions String?
-  howHeardAboutUs   String
-  studentNotes      String?
-  createdAt         DateTime           @default(now())
-  updatedAt         DateTime           @updatedAt
-  branchId          String?
-  enrollments       Enrollment[]
-  lessonCompletions LessonCompletion[]
-  mcqSubmissions    McqSubmission[]
-  notes             Note[]
-  payments          Payment[]
-  examSessions      ExamSession[]
-  branch            Branch?            @relation(fields: [branchId], references: [id])
-  tenant            Tenant?            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id                   String                @id @default(uuid())
+  userId               String                @unique
+  tenantId             String?
+  middleName           String?
+  dateOfBirth          DateTime
+  gender               String
+  address              String
+  city                 String
+  state                String
+  zipCode              String
+  emergencyPhone       String
+  medicalConditions    String?
+  howHeardAboutUs      String
+  studentNotes         String?
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  branchId             String?
+  enrollments          Enrollment[]
+  examSessions         ExamSession[]
+  lessonCompletions    LessonCompletion[]
+  mcqSubmissions       McqSubmission[]
+  notes                Note[]
+  payments             Payment[]
   retestAuthorizations RetestAuthorization[]
+  branch               Branch?               @relation(fields: [branchId], references: [id])
+  tenant               Tenant?               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user                 User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([tenantId])
   @@index([userId])
@@ -201,9 +201,9 @@ model Course {
   deactivatedBySuperAdmin Boolean      @default(false)
   deactivationRemarks     String?
   chapters                Chapter[]
-  branch                  Branch?      @relation(fields: [branchId], references: [id], onDelete: SetNull)
+  branch                  Branch?      @relation(fields: [branchId], references: [id])
   creator                 User?        @relation("CourseCreator", fields: [createdBy], references: [id])
-  department              Department?  @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  department              Department?  @relation(fields: [departmentId], references: [id])
   tenant                  Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   enrollments             Enrollment[]
   payments                Payment[]
@@ -232,26 +232,26 @@ model Chapter {
 }
 
 model Lesson {
-  id                String             @id @default(uuid())
-  chapterId         String
-  title             String
-  content           String?
-  type              LessonType
-  contentUrl        String?
-  order             Int
-  createdAt         DateTime           @default(now())
-  updatedAt         DateTime           @updatedAt
-  isProctoredExam   Boolean            @default(false)
-  examTimeLimit     Int?
-  examMaxAttempts   Int                @default(1)
-  examPassScore     Int                @default(70)
-  examMaxViolations Int                @default(3)
-  completions       LessonCompletion[]
-  chapter           Chapter            @relation(fields: [chapterId], references: [id], onDelete: Cascade)
-  mcqSubmissions    McqSubmission[]
-  mcq               Mcq?
-  notes             Note[]
-  examSessions      ExamSession[]
+  id                   String                @id @default(uuid())
+  chapterId            String
+  title                String
+  content              String?
+  type                 LessonType
+  contentUrl           String?
+  order                Int
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  examMaxAttempts      Int                   @default(1)
+  examPassScore        Int                   @default(70)
+  isProctoredExam      Boolean               @default(false)
+  examTimeLimit        Int?
+  examMaxViolations    Int                   @default(3)
+  examSessions         ExamSession[]
+  completions          LessonCompletion[]
+  chapter              Chapter               @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  mcqSubmissions       McqSubmission[]
+  mcq                  Mcq?
+  notes                Note[]
   retestAuthorizations RetestAuthorization[]
 
   @@index([chapterId])
@@ -300,20 +300,17 @@ model McqSubmission {
   @@map("mcq_submissions")
 }
 
-// ─── Retest Authorization ─────────────────────────────────────────────────────
-// Grants a student one additional attempt on a specific MCQ/exam lesson.
-// The `authorized` flag is set to false once the attempt is consumed.
 model RetestAuthorization {
-  id          String   @id @default(uuid())
-  studentId   String
-  lessonId    String
-  authorized  Boolean  @default(true)
-  requested   Boolean  @default(false)
-  grantedBy   String?  // userId of admin/vendor who granted the retest
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  student     Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  lesson      Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  id         String   @id @default(uuid())
+  studentId  String
+  lessonId   String
+  authorized Boolean  @default(true)
+  grantedBy  String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  requested  Boolean  @default(false)
+  lesson     Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  student    Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   @@unique([studentId, lessonId])
   @@index([studentId])
@@ -478,6 +475,88 @@ model InstructorBranch {
   @@map("instructor_branches")
 }
 
+model ExamSession {
+  id                String            @id @default(uuid())
+  studentId         String
+  lessonId          String
+  tenantId          String
+  status            ExamSessionStatus @default(REGISTERED)
+  score             Int?
+  totalQuestions    Int?
+  passed            Boolean?
+  integrityScore    Float?
+  violationCount    Int               @default(0)
+  violations        Json              @default("[]")
+  autoFailed        Boolean           @default(false)
+  webcamSnapshots   Json              @default("[]")
+  browserInfo       String?
+  ipAddress         String?
+  timeElapsedSecs   Int?
+  reviewedBy        String?
+  reviewNotes       String?
+  reviewedAt        DateTime?
+  startedAt         DateTime?
+  submittedAt       DateTime?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  attempt           Int               @default(1)
+  completedAt       DateTime?
+  registrationPhoto String?
+  answers           Json?
+  lesson            Lesson            @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  student           Student           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId])
+  @@index([lessonId])
+  @@index([tenantId])
+  @@index([status])
+  @@map("exam_sessions")
+}
+
+model InstructorApplication {
+  id                String            @id @default(uuid())
+  tenantId          String
+  email             String
+  firstName         String
+  lastName          String
+  phone             String?
+  linkedinUrl       String?
+  experience        String
+  certifications    String?
+  resumeUrl         String?
+  courseTitle       String
+  courseDescription String
+  courseCategory    String
+  courseDuration    String
+  courseFee         Float
+  status            ApplicationStatus @default(PENDING)
+  rejectionRemarks  String?
+  createdAt         DateTime          @default(now())
+  reviewedAt        DateTime?
+  address           String?
+  tenant            Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, status])
+  @@index([email])
+  @@map("instructor_applications")
+}
+
+model ParentStudent {
+  id            String   @id @default(uuid())
+  parentUserId  String
+  studentUserId String
+  relationship  String   @default("PARENT")
+  verified      Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  parentUser    User     @relation("ParentRelation", fields: [parentUserId], references: [id], onDelete: Cascade)
+  studentUser   User     @relation("ChildRelation", fields: [studentUserId], references: [id], onDelete: Cascade)
+
+  @@unique([parentUserId, studentUserId])
+  @@index([parentUserId])
+  @@index([studentUserId])
+  @@map("parent_students")
+}
+
 enum UserStatus {
   PENDING
   ACTIVE
@@ -562,15 +641,13 @@ enum PaymentStatus {
   REFUNDED
 }
 
-// ─── Proctored Exam ───────────────────────────────────────────────────────────
-
 enum ExamSessionStatus {
-  REGISTERED   // session created, not started
-  IN_PROGRESS  // exam active
-  COMPLETED    // submitted and graded
-  AUTO_FAILED  // auto-failed due to violations
-  FLAGGED      // completed but flagged for admin review
-  REVIEWED     // admin has reviewed and made a decision
+  REGISTERED
+  IN_PROGRESS
+  COMPLETED
+  AUTO_FAILED
+  FLAGGED
+  REVIEWED
 }
 
 enum ExamViolationType {
@@ -586,51 +663,6 @@ enum ExamViolationType {
   GAZE_AWAY
 }
 
-model ExamSession {
-  id               String             @id @default(uuid())
-  studentId        String
-  lessonId         String
-  tenantId         String
-  status           ExamSessionStatus  @default(REGISTERED)
-  // Grading
-  score            Int?               // number of correct answers
-  totalQuestions   Int?
-  passed           Boolean?
-  integrityScore   Float?             // 0–100 trust score computed on submit
-  answers          Json?              // student's submitted answers
-  // Violation tracking
-  violationCount   Int                @default(0)
-  violations       Json               @default("[]") // ExamViolationEntry[]
-  autoFailed       Boolean            @default(false)
-  // Webcam proctoring (base64, capped at 20 snapshots)
-  registrationPhoto String?           // base64 selfie captured at registration
-  webcamSnapshots  Json               @default("[]") // ExamSnapshot[]
-  // Session metadata
-  browserInfo      String?
-  ipAddress        String?
-  timeElapsedSecs  Int?
-  // Admin review
-  reviewedBy       String?            // userId of reviewer
-  reviewNotes      String?
-  reviewedAt       DateTime?
-  attempt          Int                @default(1)
-  completedAt      DateTime?
-  // Timestamps
-  startedAt        DateTime?
-  submittedAt      DateTime?
-  createdAt        DateTime           @default(now())
-  updatedAt        DateTime           @updatedAt
-  // Relations
-  student          Student            @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  lesson           Lesson             @relation(fields: [lessonId], references: [id], onDelete: Cascade)
-
-  @@index([studentId])
-  @@index([lessonId])
-  @@index([tenantId])
-  @@index([status])
-  @@map("exam_sessions")
-}
-
 enum SubscriptionPlan {
   STARTER
   PROFESSIONAL
@@ -641,49 +673,4 @@ enum ApplicationStatus {
   PENDING
   APPROVED
   REJECTED
-}
-
-model InstructorApplication {
-  id                String            @id @default(uuid())
-  tenantId          String
-  email             String
-  firstName         String
-  lastName          String
-  phone             String?
-  address           String?
-  linkedinUrl       String?
-  experience        String
-  certifications    String?
-  resumeUrl         String?
-  courseTitle        String
-  courseDescription  String
-  courseCategory     String
-  courseDuration    String
-  courseFee         Float
-  status            ApplicationStatus @default(PENDING)
-  rejectionRemarks  String?
-  createdAt         DateTime          @default(now())
-  reviewedAt        DateTime?
-  tenant            Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-
-  @@index([tenantId, status])
-  @@index([email])
-  @@map("instructor_applications")
-}
-
-model ParentStudent {
-  id            String   @id @default(uuid())
-  parentUserId  String
-  studentUserId String
-  relationship  String   @default("PARENT")
-  verified      Boolean  @default(false)
-  createdAt     DateTime @default(now())
-
-  parentUser    User     @relation("ParentRelation", fields: [parentUserId], references: [id], onDelete: Cascade)
-  studentUser   User     @relation("ChildRelation", fields: [studentUserId], references: [id], onDelete: Cascade)
-
-  @@unique([parentUserId, studentUserId])
-  @@index([parentUserId])
-  @@index([studentUserId])
-  @@map("parent_students")
 }
