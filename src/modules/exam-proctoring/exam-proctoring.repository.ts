@@ -41,6 +41,7 @@ export class ExamProctoringRepository {
             examMaxAttempts: true,
             examPassScore: true,
             isProctoredExam: true,
+            examMaxViolations: true,
             mcq: { select: { questions: true } },
             chapter: {
               select: {
@@ -85,6 +86,7 @@ export class ExamProctoringRepository {
     browserInfo: string;
     ipAddress: string;
     timeElapsedSecs: number;
+    answers: any;
     reviewedBy: string;
     reviewNotes: string;
     reviewedAt: Date;
@@ -161,6 +163,7 @@ export class ExamProctoringRepository {
           select: {
             id: true,
             title: true,
+            mcq: { select: { questions: true } },
             chapter: {
               select: {
                 course: { select: { id: true, name: true } },

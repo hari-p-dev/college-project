@@ -103,6 +103,7 @@ router.get('/exam/sessions/:sessionId', examCtrl.getDetail.bind(examCtrl));
 router.patch('/exam/sessions/:sessionId/review', validate(reviewSessionSchema), examCtrl.review.bind(examCtrl));
 router.post('/exam/retest-grant', examCtrl.grantRetest.bind(examCtrl));
 router.get('/exam/retest-grants', examCtrl.listRetestGrants.bind(examCtrl));
+router.get('/exam/reports/course/:courseId', examCtrl.getCourseReport.bind(examCtrl));
 
 // Branches (read only for branch admin)
 router.get('/branches', asyncHandler(async (req, res) => {
