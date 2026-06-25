@@ -200,6 +200,7 @@ model Course {
   trainingMode            TrainingMode @default(ONLINE)
   deactivatedBySuperAdmin Boolean      @default(false)
   deactivationRemarks     String?
+  combos                  Json?
   chapters                Chapter[]
   branch                  Branch?      @relation(fields: [branchId], references: [id])
   creator                 User?        @relation("CourseCreator", fields: [createdBy], references: [id])

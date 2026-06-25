@@ -21,7 +21,7 @@ export class CoursesController {
         const { 
             name, content, fee, duration, category, subcategory, schedule, materials, 
             mcqs, thumbnailUrl, chapters: chaptersFromBody, eligibility,
-            durationDays, minAge, maxStudents, trainingMode, departmentId, assignedTo
+            durationDays, minAge, maxStudents, trainingMode, departmentId, assignedTo, combos
         } = req.body;
 
         // Branch Admin can assign course to an instructor or themselves
@@ -83,6 +83,7 @@ export class CoursesController {
             minAge: minAge ? parseInt(minAge) : null,
             maxStudents: maxStudents ? parseInt(maxStudents) : null,
             trainingMode: trainingMode || 'ONLINE',
+            combos: combos || null,
             createdBy: effectiveCreatedBy,
             status: (role === 'INSTRUCTOR' || role === 'BRANCH_ADMIN') ? 'PENDING' : 'APPROVED'
         };
@@ -289,7 +290,7 @@ export class CoursesController {
         const { 
             name, content, fee, duration, category, subcategory, schedule, 
             materials, mcqs, thumbnailUrl, chapters: chaptersFromBody, eligibility,
-            durationDays, minAge, maxStudents, trainingMode, departmentId
+            durationDays, minAge, maxStudents, trainingMode, departmentId, combos
         } = req.body;
 
         const updateData: any = {};
@@ -303,6 +304,7 @@ export class CoursesController {
         if (maxStudents !== undefined) updateData.maxStudents = maxStudents ? parseInt(maxStudents) : null;
         if (trainingMode) updateData.trainingMode = trainingMode;
         if (departmentId) updateData.departmentId = departmentId;
+        if (combos !== undefined) updateData.combos = combos || null;
         if (category) {
             updateData.category = category;
             const { group, label } = CoursesService.getCategoryMetadata(category);
