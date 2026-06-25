@@ -61,22 +61,46 @@ export class ParentService {
       select: { id: true, firstName: true, lastName: true, email: true }
     });
 
-    // Get enrollment counts per student
-    const enrollments = await prisma.enrollment.groupBy({
-      by: ['studentId'],
-      where: { student: { userId: { in: studentIds } }, status: 'ACTIVE' },
-      _count: true
-    });
-
     const studentProfiles = await prisma.student.findMany({
       where: { userId: { in: studentIds } },
       select: { id: true, userId: true }
     });
 
+    // Get parent-assigned courseIds (via PARENT_ASSIGNED payments)
+    const profileIds = studentProfiles.map(p => p.id);
+    const parentPayments = await prisma.payment.findMany({
+      where: { studentId: { in: profileIds }, paymentMethod: 'PARENT_ASSIGNED' },
+      select: { studentId: true, courseId: true }
+    });
+
+    // Get courseIds from parent's own enrollments (assignFromEnrollment)
+    const parentStudent = await prisma.student.findUnique({ where: { userId: parentUserId } });
+    let parentEnrollmentCourseIds: string[] = [];
+    if (parentStudent) {
+      const parentEnrollments = await prisma.enrollment.findMany({
+        where: { studentId: parentStudent.id },
+        select: { courseId: true }
+      });
+      parentEnrollmentCourseIds = parentEnrollments.map(e => e.courseId);
+    }
+
+    // Count only parent-assigned enrollments per child
+    const countsMap: Record<string, number> = {};
+    for (const profile of studentProfiles) {
+      const paymentCourseIds = parentPayments
+        .filter(p => p.studentId === profile.id && p.courseId)
+        .map(p => p.courseId as string);
+      const assignedCourseIds = [...new Set([...paymentCourseIds, ...parentEnrollmentCourseIds])];
+      if (assignedCourseIds.length === 0) { countsMap[profile.userId] = 0; continue; }
+      const count = await prisma.enrollment.count({
+        where: { studentId: profile.id, courseId: { in: assignedCourseIds } }
+      });
+      countsMap[profile.userId] = count;
+    }
+
     return students.map(s => {
       const profile = studentProfiles.find(p => p.userId === s.id);
-      const enrollCount = enrollments.find(e => e.studentId === profile?.id)?._count || 0;
-      return { ...s, studentProfileId: profile?.id, enrolledCourses: enrollCount };
+      return { ...s, studentProfileId: profile?.id, enrolledCourses: countsMap[s.id] || 0 };
     });
   }
 
@@ -204,8 +228,29 @@ export class ParentService {
     const student = await prisma.student.findUnique({ where: { userId: studentUserId } });
     if (!student) return [];
 
+    // Get courseIds assigned by this parent (via PARENT_ASSIGNED payment)
+    const parentPayments = await prisma.payment.findMany({
+      where: { studentId: student.id, paymentMethod: 'PARENT_ASSIGNED' },
+      select: { courseId: true }
+    });
+    const paymentCourseIds = parentPayments.map(p => p.courseId).filter(Boolean) as string[];
+
+    // Get courseIds assigned via parent's own enrollment (assignFromEnrollment)
+    const parentStudent = await prisma.student.findUnique({ where: { userId: parentUserId } });
+    let parentEnrollmentCourseIds: string[] = [];
+    if (parentStudent) {
+      const parentEnrollments = await prisma.enrollment.findMany({
+        where: { studentId: parentStudent.id },
+        select: { courseId: true }
+      });
+      parentEnrollmentCourseIds = parentEnrollments.map(e => e.courseId);
+    }
+
+    const parentAssignedCourseIds = [...new Set([...paymentCourseIds, ...parentEnrollmentCourseIds])];
+    if (parentAssignedCourseIds.length === 0) return [];
+
     const enrollments = await prisma.enrollment.findMany({
-      where: { studentId: student.id },
+      where: { studentId: student.id, courseId: { in: parentAssignedCourseIds } },
       include: {
         course: { select: { id: true, name: true, category: true, thumbnail: true } },
       },
