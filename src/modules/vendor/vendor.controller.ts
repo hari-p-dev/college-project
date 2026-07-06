@@ -6,6 +6,15 @@ import { verifyCaptcha } from '../../shared/utils/captcha';
 const service = new VendorService();
 
 export class VendorController {
+  checkEmail = asyncHandler(async (req: Request, res: Response) => {
+    const { email } = req.query;
+    if (!email || typeof email !== 'string') {
+      throw Object.assign(new Error('Email query parameter is required'), { status: 400 });
+    }
+    const result = await service.checkEmailExists(email);
+    res.json(success(result));
+  });
+
   register = asyncHandler(async (req: Request, res: Response) => {
     const result = await service.register(req.body);
     res.status(201).json(success(result, 'Vendor registered. Awaiting super admin approval.'));
