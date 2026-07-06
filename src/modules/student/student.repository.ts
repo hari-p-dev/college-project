@@ -64,7 +64,7 @@ export class StudentRepository {
       }
 
       return { user, student };
-    });
+    }, { timeout: 15000 });
   }
 
   async getStudentDashboardData(userId: string) {
