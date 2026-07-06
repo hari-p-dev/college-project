@@ -39,13 +39,17 @@ export class BranchesService {
                 }
             });
 
+            const managerFullName = branchData.managerName || branchData.branchName;
+            const [adminFirstName, ...adminRestName] = managerFullName.trim().split(' ');
+            const adminLastName = adminRestName.length > 0 ? adminRestName.join(' ') : '';
+
             await tx.user.create({
                 data: {
                     email: adminEmail,
                     password: hashedPassword,
                     role: ROLES.BRANCH_ADMIN,
-                    firstName: branchData.managerName || branchData.branchName,
-                    lastName: 'Admin',
+                    firstName: adminFirstName,
+                    lastName: adminLastName,
                     tenant: { connect: { id: tenantId } },
                     branch: { connect: { id: branch.id } },
                     status: UserStatus.PENDING,

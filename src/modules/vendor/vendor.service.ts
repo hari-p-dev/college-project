@@ -148,7 +148,11 @@ export class VendorService {
       token,
       user: { 
         id: user.id, 
-        name: user.lastName && user.lastName !== user.firstName ? `${user.firstName} ${user.lastName}` : user.firstName, 
+        name: (() => {
+          // For branch admins with legacy 'Admin' lastName, show only firstName
+          if (user.role === UserRole.BRANCH_ADMIN && user.lastName === 'Admin') return user.firstName;
+          return user.lastName && user.lastName !== user.firstName ? `${user.firstName} ${user.lastName}` : user.firstName;
+        })(),
         email: user.email, 
         role: user.role, 
         tenantId: resolvedTenantId,
