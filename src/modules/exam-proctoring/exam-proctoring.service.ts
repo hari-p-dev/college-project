@@ -32,6 +32,18 @@ export class ExamProctoringService {
       throw Object.assign(new Error('No MCQ questions found for this lesson'), { status: 400 });
     }
 
+    // Reuse existing REGISTERED session if one already exists
+    const existingSession = await prisma.examSession.findFirst({
+      where: {
+        studentId: student.id,
+        lessonId,
+        status: 'REGISTERED',
+      },
+    });
+    if (existingSession) {
+      return existingSession;
+    }
+
     // Enforce attempt limit unless they have an active retest authorization
     const attemptCount = await repo.countAttempts(student.id, lessonId);
     const authorization = await prisma.retestAuthorization.findUnique({
@@ -483,13 +495,22 @@ export class ExamProctoringService {
       orderBy: { createdAt: 'desc' },
     });
 
+    // An active session in REGISTERED or IN_PROGRESS state means the student is currently authorized to attempt/resume
+    const activeSession = await prisma.examSession.findFirst({
+      where: {
+        studentId: student.id,
+        lessonId,
+        status: { in: ['REGISTERED', 'IN_PROGRESS'] },
+      },
+    });
+
     const authorization = await prisma.retestAuthorization.findUnique({
       where: { studentId_lessonId: { studentId: student.id, lessonId } },
     });
 
     const attempts = await repo.countAttempts(student.id, lessonId);
     const hasAttempted = attempts > 0 || !!submission;
-    const isLocked = hasAttempted && !(authorization?.authorized ?? false);
+    const isLocked = activeSession ? false : (hasAttempted && !(authorization?.authorized ?? false));
 
     // Prefer mcqSubmission for pass/score data; fall back to session for failures
     const passed = submission?.passed ?? lastSession?.passed ?? null;
