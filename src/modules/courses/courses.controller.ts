@@ -21,7 +21,9 @@ export class CoursesController {
         const { 
             name, content, fee, duration, category, subcategory, schedule, materials, 
             mcqs, thumbnailUrl, chapters: chaptersFromBody, eligibility,
-            durationDays, minAge, maxStudents, trainingMode, departmentId, assignedTo, combos
+            durationDays, minAge, maxStudents, trainingMode, departmentId, assignedTo, combos,
+            // Offline mode location fields
+            spotName, spotDescription, locationAddress, locationCity, locationState, locationZipCode, trainingLocationId
         } = req.body;
 
         // Branch Admin can assign course to an instructor or themselves
@@ -84,6 +86,16 @@ export class CoursesController {
             maxStudents: maxStudents ? parseInt(maxStudents) : null,
             trainingMode: trainingMode || 'ONLINE',
             combos: combos || null,
+            // Offline mode location fields (only saved when trainingMode is OFFLINE)
+            ...(trainingMode === 'OFFLINE' ? {
+                spotName: spotName || null,
+                spotDescription: spotDescription || null,
+                locationAddress: locationAddress || null,
+                locationCity: locationCity || null,
+                locationState: locationState || null,
+                locationZipCode: locationZipCode || null,
+                trainingLocationId: trainingLocationId || null,
+            } : {}),
             createdBy: effectiveCreatedBy,
             status: (role === 'INSTRUCTOR' || role === 'BRANCH_ADMIN') ? 'PENDING' : 'APPROVED'
         };
@@ -290,7 +302,9 @@ export class CoursesController {
         const { 
             name, content, fee, duration, category, subcategory, schedule, 
             materials, mcqs, thumbnailUrl, chapters: chaptersFromBody, eligibility,
-            durationDays, minAge, maxStudents, trainingMode, departmentId, combos
+            durationDays, minAge, maxStudents, trainingMode, departmentId, combos,
+            // Offline mode location fields
+            spotName, spotDescription, locationAddress, locationCity, locationState, locationZipCode, trainingLocationId
         } = req.body;
 
         const updateData: any = {};
@@ -314,6 +328,27 @@ export class CoursesController {
         if (subcategory) updateData.subcategory = subcategory;
         if (schedule !== undefined) updateData.schedule = schedule;
         if (thumbnailUrl) updateData.thumbnail = thumbnailUrl;
+
+        // Offline mode location fields (only when trainingMode is OFFLINE)
+        const effectiveMode = trainingMode || updateData.trainingMode;
+        if (effectiveMode === 'OFFLINE') {
+            if (spotName !== undefined) updateData.spotName = spotName || null;
+            if (spotDescription !== undefined) updateData.spotDescription = spotDescription || null;
+            if (locationAddress !== undefined) updateData.locationAddress = locationAddress || null;
+            if (locationCity !== undefined) updateData.locationCity = locationCity || null;
+            if (locationState !== undefined) updateData.locationState = locationState || null;
+            if (locationZipCode !== undefined) updateData.locationZipCode = locationZipCode || null;
+            if (trainingLocationId !== undefined) updateData.trainingLocationId = trainingLocationId || null;
+        } else if (trainingMode && trainingMode !== 'OFFLINE') {
+            // Clear location fields if switching away from OFFLINE
+            updateData.spotName = null;
+            updateData.spotDescription = null;
+            updateData.locationAddress = null;
+            updateData.locationCity = null;
+            updateData.locationState = null;
+            updateData.locationZipCode = null;
+            updateData.trainingLocationId = null;
+        }
 
         // Use pre-built chapters from the frontend if provided, otherwise build from materials/mcqs
         if (chaptersFromBody) {

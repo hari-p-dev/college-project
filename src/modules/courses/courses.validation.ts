@@ -18,6 +18,14 @@ export const createCourseSchema = z.object({
   minAge: z.union([z.number(), z.string()]).optional().nullable(),
   maxStudents: z.union([z.number(), z.string()]).optional().nullable(),
   trainingMode: z.string().optional(),
+  // Offline mode location fields
+  spotName: z.string().optional(),
+  spotDescription: z.string().optional(),
+  locationAddress: z.string().optional(),
+  locationCity: z.string().optional(),
+  locationState: z.string().optional(),
+  locationZipCode: z.string().optional(),
+  trainingLocationId: z.string().optional(),
 });
 
 export const updateCourseSchema = createCourseSchema.partial();

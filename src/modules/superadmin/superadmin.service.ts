@@ -210,6 +210,17 @@ export class SuperAdminService {
       throw Object.assign(new Error('Invalid vendor status'), { status: 400 });
     }
 
+    // For reactivation of a declined vendor, reset subscriptionStatus so they see the billing page again
+    if (status === VENDOR_STATUS.ACTIVE) {
+      const tenant = await prisma.tenant.findUnique({ where: { id }, select: { subscriptionStatus: true } });
+      if (tenant?.subscriptionStatus === 'declined') {
+        await prisma.tenant.update({
+          where: { id },
+          data: { subscriptionStatus: 'pending_payment', rejectionRemarks: null },
+        });
+      }
+    }
+
     const result = await repo.updateVendor(id, { status: status as TenantStatus });
 
     // Cascade: deactivate branches and courses when vendor is deactivated

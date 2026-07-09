@@ -17,11 +17,14 @@ export class EnrollmentsRepository {
     }
 
     async findByStudentAndCourse(studentId: string, courseId: string) {
+        // Prioritize ACTIVE/PENDING enrollments over COMPLETED
+        const active = await prisma.enrollment.findFirst({
+            where: { studentId, courseId, status: { in: ['ACTIVE', 'PENDING'] } }
+        });
+        if (active) return active;
         return prisma.enrollment.findFirst({
-            where: {
-                studentId,
-                courseId,
-            }
+            where: { studentId, courseId },
+            orderBy: { enrolledAt: 'desc' }
         });
     }
 

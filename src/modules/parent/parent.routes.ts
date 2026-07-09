@@ -87,6 +87,15 @@ router.post('/assign-course', asyncHandler(async (req, res) => {
   res.status(201).json(success(enrollment, 'Course assigned successfully'));
 }));
 
+// Start course for self-learning
+router.post('/start-course', asyncHandler(async (req, res) => {
+  const { userId } = req.user!;
+  const { enrollmentId } = req.body;
+  if (!enrollmentId) throw Object.assign(new Error('enrollmentId is required'), { status: 400 });
+  const result = await service.startCourse(userId, enrollmentId);
+  res.json(success(result, 'Course started for self-learning'));
+}));
+
 // Get child progress
 router.get('/children/:studentUserId/progress', asyncHandler(async (req, res) => {
   const { userId } = req.user!;

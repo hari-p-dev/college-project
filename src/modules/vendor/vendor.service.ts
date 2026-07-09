@@ -70,6 +70,15 @@ export class VendorService {
     return result;
   }
 
+  async checkEmailExists(email: string): Promise<{ exists: boolean }> {
+    const normalizedEmail = email.toLowerCase().trim();
+    const tenantExists = await repo.findVendorByEmail(normalizedEmail);
+    if (tenantExists) return { exists: true };
+    const userExists = await repo.findUserByEmail(normalizedEmail);
+    if (userExists) return { exists: true };
+    return { exists: false };
+  }
+
   async login(email: string, password: string) {
     const normalizedEmail = email.toLowerCase().trim();
     const user = await repo.findUserByEmail(normalizedEmail);
@@ -139,7 +148,11 @@ export class VendorService {
       token,
       user: { 
         id: user.id, 
-        name: user.lastName && user.lastName !== user.firstName ? `${user.firstName} ${user.lastName}` : user.firstName, 
+        name: (() => {
+          // For branch admins with legacy 'Admin' lastName, show only firstName
+          if (user.role === UserRole.BRANCH_ADMIN && user.lastName === 'Admin') return user.firstName;
+          return user.lastName && user.lastName !== user.firstName ? `${user.firstName} ${user.lastName}` : user.firstName;
+        })(),
         email: user.email, 
         role: user.role, 
         tenantId: resolvedTenantId,

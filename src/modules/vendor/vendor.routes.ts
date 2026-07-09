@@ -13,6 +13,7 @@ const appService = new InstructorApplicationService();
 // Public routes — no subscription check
 router.post('/register', validate(vendorRegisterSchema), ctrl.register);
 router.post('/login', validate(vendorLoginSchema), ctrl.login);
+router.get('/check-email', ctrl.checkEmail);
 
 // Billing routes — auth + role required but NO subscription gate (vendors need this even when blocked)
 router.get('/billing/portal', authJwt, requireRole('VENDOR'), ctrl.getBillingPortal);

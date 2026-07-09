@@ -59,9 +59,9 @@ export class EnrollmentsService {
             throw Object.assign(new Error('Invalid course fee. Please contact support.'), { status: 400 });
         }
 
-        // 3. Check for existing enrollment
+        // 3. Check for existing enrollment (only block if ACTIVE or PENDING)
         const existing = await repo.findByStudentAndCourse(student.id, courseId);
-        if (existing) {
+        if (existing && existing.status !== 'COMPLETED') {
             // Find existing payment status
             const payment = await prisma.payment.findFirst({
                 where: { studentId: student.id, tenantId: course.tenantId, amount: course.fee },
