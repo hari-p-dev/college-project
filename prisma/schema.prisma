@@ -371,7 +371,7 @@ model Enrollment {
   expirationDate  DateTime
   enrolledAt      DateTime         @default(now())
   completedAt     DateTime?
-  usageType       String?          // 'SELF' | 'ASSIGNED' | null (null = not yet decided)
+  usageType       UsageType?       // null = not yet decided
   course          Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
   student         Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
   tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -644,6 +644,11 @@ enum EnrollmentStatus {
   CANCELLED
   PENDING
   WAITLISTED
+}
+
+enum UsageType {
+  SELF
+  ASSIGNED
 }
 
 enum TrainingMode {

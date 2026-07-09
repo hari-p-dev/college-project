@@ -215,15 +215,15 @@ export class StudentService {
       throw Object.assign(new Error(ERROR_MESSAGES.STUDENT_PROFILE_NOT_FOUND), { status: 404 });
     }
 
-    // Fetch usageType for all enrollments via raw query (workaround for stale Prisma client)
-    const enrollmentIds = studentData.enrollments.map((e: any) => e.id);
+    // Fetch usageType for all enrollments via raw query (workaround until prisma generate succeeds)
+    const enrollmentIds = studentData.enrollments.map((e: { id: string }) => e.id);
     let usageTypeMap: Map<string, string | null> = new Map();
     if (enrollmentIds.length > 0) {
-      const usageRows: any[] = await prisma.$queryRawUnsafe(
+      const usageRows: { id: string; usageType: string | null }[] = await prisma.$queryRawUnsafe(
         `SELECT id, "usageType" FROM enrollments WHERE id = ANY($1)`,
         enrollmentIds
       );
-      usageTypeMap = new Map(usageRows.map((r: any) => [r.id, r.usageType]));
+      usageTypeMap = new Map(usageRows.map((r) => [r.id, r.usageType]));
     }
 
     const initials = `${studentData.user.firstName[0]}${studentData.user.lastName[0]}`.toUpperCase();

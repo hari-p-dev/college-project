@@ -122,7 +122,7 @@ export class ParentService {
     if (!enrollment) throw Object.assign(new Error('Enrollment not found'), { status: 404 });
 
     // Block if parent already started this course for self-learning
-    if ((enrollment as any).usageType === 'SELF') {
+    if (enrollment.usageType === 'SELF') {
       throw Object.assign(new Error('This course has been started for self-learning. Cannot assign to child.'), { status: 400 });
     }
 
@@ -164,10 +164,10 @@ export class ParentService {
     });
 
     // Mark parent's enrollment as ASSIGNED
-    await prisma.$executeRawUnsafe(
-      `UPDATE enrollments SET "usageType" = 'ASSIGNED' WHERE id = $1`,
-      enrollmentId
-    );
+    await prisma.enrollment.update({
+      where: { id: enrollmentId },
+      data: { usageType: 'ASSIGNED' },
+    });
 
     return childEnrollment;
   }
@@ -293,15 +293,15 @@ export class ParentService {
     if (!enrollment) throw Object.assign(new Error('Enrollment not found'), { status: 404 });
 
     // Check if already assigned to child
-    if ((enrollment as any).usageType === 'ASSIGNED') {
+    if (enrollment.usageType === 'ASSIGNED') {
       throw Object.assign(new Error('This course has already been assigned to a child. Cannot start for self.'), { status: 400 });
     }
 
     // Set usageType to SELF
-    await prisma.$executeRawUnsafe(
-      `UPDATE enrollments SET "usageType" = 'SELF' WHERE id = $1`,
-      enrollmentId
-    );
+    await prisma.enrollment.update({
+      where: { id: enrollmentId },
+      data: { usageType: 'SELF' },
+    });
 
     return { success: true, enrollmentId, usageType: 'SELF' };
   }
