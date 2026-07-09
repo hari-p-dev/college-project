@@ -121,6 +121,11 @@ export class ParentService {
     });
     if (!enrollment) throw Object.assign(new Error('Enrollment not found'), { status: 404 });
 
+    // Block if parent already started this course for self-learning
+    if ((enrollment as any).usageType === 'SELF') {
+      throw Object.assign(new Error('This course has been started for self-learning. Cannot assign to child.'), { status: 400 });
+    }
+
     // Verify link
     const link = await prisma.parentStudent.findUnique({
       where: { parentUserId_studentUserId: { parentUserId, studentUserId } }
@@ -148,7 +153,7 @@ export class ParentService {
     if (assignedElsewhere) throw Object.assign(new Error('This course has already been assigned to a child'), { status: 409 });
 
     // Create enrollment for child
-    return prisma.enrollment.create({
+    const childEnrollment = await prisma.enrollment.create({
       data: {
         tenantId: enrollment.tenantId,
         studentId: childStudent.id,
@@ -157,6 +162,14 @@ export class ParentService {
         expirationDate: enrollment.expirationDate,
       }
     });
+
+    // Mark parent's enrollment as ASSIGNED
+    await prisma.$executeRawUnsafe(
+      `UPDATE enrollments SET "usageType" = 'ASSIGNED' WHERE id = $1`,
+      enrollmentId
+    );
+
+    return childEnrollment;
   }
 
   async assignCourse(parentUserId: string, studentUserId: string, courseId: string, _tenantId: string) {
@@ -266,5 +279,30 @@ export class ParentService {
       completedAt: e.completedAt,
       expirationDate: e.expirationDate,
     }));
+  }
+
+  async startCourse(parentUserId: string, enrollmentId: string) {
+    // Get parent's student profile
+    const parentStudent = await prisma.student.findUnique({ where: { userId: parentUserId } });
+    if (!parentStudent) throw Object.assign(new Error('Parent student profile not found'), { status: 404 });
+
+    // Verify enrollment belongs to parent
+    const enrollment = await prisma.enrollment.findFirst({
+      where: { id: enrollmentId, studentId: parentStudent.id }
+    });
+    if (!enrollment) throw Object.assign(new Error('Enrollment not found'), { status: 404 });
+
+    // Check if already assigned to child
+    if ((enrollment as any).usageType === 'ASSIGNED') {
+      throw Object.assign(new Error('This course has already been assigned to a child. Cannot start for self.'), { status: 400 });
+    }
+
+    // Set usageType to SELF
+    await prisma.$executeRawUnsafe(
+      `UPDATE enrollments SET "usageType" = 'SELF' WHERE id = $1`,
+      enrollmentId
+    );
+
+    return { success: true, enrollmentId, usageType: 'SELF' };
   }
 }

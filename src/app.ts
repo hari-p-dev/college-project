@@ -23,6 +23,8 @@ import branchAdminRoutes from './modules/branch-admin/branch-admin.routes';
 import examProctoringRoutes from './modules/exam-proctoring/exam-proctoring.routes';
 import captchaRoutes from './modules/captcha/captcha.routes';
 import parentRoutes from './modules/parent/parent.routes';
+import locationsRoutes from './modules/locations/locations.routes';
+import attendanceRoutes from './modules/attendance/attendance.routes';
 import { errorHandler } from './shared/middleware/errorHandler';
 import path from 'path';
 
@@ -101,6 +103,8 @@ app.use('/api/branch', branchAdminRoutes);
 app.use('/api/exam', examProctoringRoutes);
 app.use('/api/captcha', captchaRoutes);
 app.use('/api/parent', parentRoutes);
+app.use('/api/locations', locationsRoutes);
+app.use('/api/attendance', attendanceRoutes);
 
 // Global error handler
 app.use(errorHandler);

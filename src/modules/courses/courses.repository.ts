@@ -24,6 +24,14 @@ export interface CreateCourseData {
     minAge?: number;
     maxStudents?: number;
     trainingMode?: import('@prisma/client').TrainingMode;
+    // Offline mode location fields
+    spotName?: string | null;
+    spotDescription?: string | null;
+    locationAddress?: string | null;
+    locationCity?: string | null;
+    locationState?: string | null;
+    locationZipCode?: string | null;
+    trainingLocationId?: string | null;
     chapters: {
         title: string;
         order: number;
@@ -75,6 +83,14 @@ export class CoursesRepository {
                     maxStudents: data.maxStudents,
                     trainingMode: data.trainingMode,
                     createdBy: data.createdBy,
+                    // Offline mode location fields
+                    spotName: data.spotName,
+                    spotDescription: data.spotDescription,
+                    locationAddress: data.locationAddress,
+                    locationCity: data.locationCity,
+                    locationState: data.locationState,
+                    locationZipCode: data.locationZipCode,
+                    trainingLocationId: data.trainingLocationId,
                     chapters: {
                         create: data.chapters.map((chapter) => ({
                             title: chapter.title,
@@ -124,6 +140,22 @@ export class CoursesRepository {
                     }
                 }
             });
+
+            // Update location fields using raw query (workaround for stale Prisma client)
+            if (data.trainingMode === 'OFFLINE' && (data.spotName || data.locationAddress)) {
+                await tx.$executeRawUnsafe(
+                    `UPDATE courses SET "spotName" = $1, "spotDescription" = $2, "locationAddress" = $3, "locationCity" = $4, "locationState" = $5, "locationZipCode" = $6, "trainingLocationId" = $7 WHERE id = $8`,
+                    data.spotName || null,
+                    data.spotDescription || null,
+                    data.locationAddress || null,
+                    data.locationCity || null,
+                    data.locationState || null,
+                    data.locationZipCode || null,
+                    data.trainingLocationId || null,
+                    course.id
+                );
+            }
+
             return course;
         }, { timeout: 30000 });
     }
@@ -195,6 +227,20 @@ export class CoursesRepository {
             page && limit ? prisma.course.count({ where: fullWhere }) : Promise.resolve(0),
         ]);
 
+        // Fetch location fields for OFFLINE courses via raw query (workaround for stale Prisma client)
+        const offlineCourseIds = courses.filter((c: any) => c.trainingMode === 'OFFLINE').map((c: any) => c.id);
+        if (offlineCourseIds.length > 0) {
+            const locationRows: any[] = await prisma.$queryRawUnsafe(
+                `SELECT id, "spotName", "spotDescription", "locationAddress", "locationCity", "locationState", "locationZipCode", "trainingLocationId" FROM courses WHERE id = ANY($1)`,
+                offlineCourseIds
+            );
+            const locationMap = new Map(locationRows.map((r: any) => [r.id, r]));
+            courses.forEach((course: any) => {
+                const locData = locationMap.get(course.id);
+                if (locData) Object.assign(course, locData);
+            });
+        }
+
         return { courses, total };
     }
 
@@ -204,6 +250,21 @@ export class CoursesRepository {
 
             // 1. Update course fields
             await tx.course.update({ where: { id }, data: rest });
+
+            // 1b. Update location fields via raw query (workaround for stale Prisma client)
+            if (rest.spotName !== undefined || rest.locationAddress !== undefined || rest.locationCity !== undefined || rest.trainingLocationId !== undefined) {
+                await tx.$executeRawUnsafe(
+                    `UPDATE courses SET "spotName" = COALESCE($1, "spotName"), "spotDescription" = COALESCE($2, "spotDescription"), "locationAddress" = COALESCE($3, "locationAddress"), "locationCity" = COALESCE($4, "locationCity"), "locationState" = COALESCE($5, "locationState"), "locationZipCode" = COALESCE($6, "locationZipCode"), "trainingLocationId" = $7 WHERE id = $8`,
+                    rest.spotName ?? null,
+                    rest.spotDescription ?? null,
+                    rest.locationAddress ?? null,
+                    rest.locationCity ?? null,
+                    rest.locationState ?? null,
+                    rest.locationZipCode ?? null,
+                    rest.trainingLocationId ?? null,
+                    id
+                );
+            }
 
             // 2. Upsert chapters and lessons (preserving IDs for student progress)
             if (chapters) {
@@ -338,6 +399,16 @@ export class CoursesRepository {
             if (!course) {
                 throw Object.assign(new Error('Course not found'), { status: 404 });
             }
+
+            // Fetch location fields via raw query (workaround for stale Prisma client)
+            const locationData: any[] = await prisma.$queryRawUnsafe(
+                `SELECT "spotName", "spotDescription", "locationAddress", "locationCity", "locationState", "locationZipCode", "trainingLocationId" FROM courses WHERE id = $1`,
+                id
+            );
+            if (locationData.length > 0) {
+                Object.assign(course, locationData[0]);
+            }
+
             return course;
         } catch (error: any) {
             if (error.status) throw error;

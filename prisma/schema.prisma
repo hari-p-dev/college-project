@@ -42,6 +42,7 @@ model Tenant {
   payments                 Payment[]
   rosters                  Roster[]
   students                 Student[]
+  trainingLocations        TrainingLocation[]
   users                    User[]
 
   @@index([status])
@@ -67,6 +68,7 @@ model Branch {
   instructorAssignments InstructorBranch[]
   rosters               Roster[]
   students              Student[]
+  trainingLocations     TrainingLocation[]
   users                 User[]
 
   @@index([tenantId])
@@ -119,6 +121,7 @@ model User {
   createdBy             String?
   createdCourses        Course[]           @relation("CourseCreator")
   instructorBranches    InstructorBranch[]
+  markedAttendance      Attendance[]       @relation("AttendanceMarker")
   parentRelations       ParentStudent[]    @relation("ParentRelation")
   childRelations        ParentStudent[]    @relation("ChildRelation")
   rosterSections        RosterSection[]
@@ -154,6 +157,7 @@ model Student {
   createdAt            DateTime              @default(now())
   updatedAt            DateTime              @updatedAt
   branchId             String?
+  attendance           Attendance[]
   enrollments          Enrollment[]
   examSessions         ExamSession[]
   lessonCompletions    LessonCompletion[]
@@ -201,11 +205,21 @@ model Course {
   deactivatedBySuperAdmin Boolean      @default(false)
   deactivationRemarks     String?
   combos                  Json?
+  // Offline mode location fields
+  spotName                String?
+  spotDescription         String?
+  locationAddress         String?
+  locationCity            String?
+  locationState           String?
+  locationZipCode         String?
+  trainingLocationId      String?
   chapters                Chapter[]
   branch                  Branch?      @relation(fields: [branchId], references: [id])
   creator                 User?        @relation("CourseCreator", fields: [createdBy], references: [id])
   department              Department?  @relation(fields: [departmentId], references: [id])
   tenant                  Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  trainingLocation        TrainingLocation? @relation(fields: [trainingLocationId], references: [id])
+  attendance              Attendance[]
   enrollments             Enrollment[]
   payments                Payment[]
   rosters                 Roster[]
@@ -215,6 +229,7 @@ model Course {
   @@index([branchId])
   @@index([departmentId])
   @@index([status])
+  @@index([trainingLocationId])
   @@map("courses")
 }
 
@@ -356,6 +371,7 @@ model Enrollment {
   expirationDate  DateTime
   enrolledAt      DateTime         @default(now())
   completedAt     DateTime?
+  usageType       String?          // 'SELF' | 'ASSIGNED' | null (null = not yet decided)
   course          Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
   student         Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
   tenant          Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
@@ -416,6 +432,7 @@ model Roster {
   branchId  String?
   createdBy String?
   type      RosterType       @default(WEEKLY)
+  attendance Attendance[]
   schedules RosterSchedule[]
   sections  RosterSection[]
   branch    Branch?          @relation(fields: [branchId], references: [id])
@@ -674,4 +691,57 @@ enum ApplicationStatus {
   PENDING
   APPROVED
   REJECTED
+}
+
+model TrainingLocation {
+  id          String   @id @default(uuid())
+  tenantId    String
+  branchId    String?
+  name        String
+  address     String
+  city        String
+  state       String
+  zipCode     String
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch      Branch?  @relation(fields: [branchId], references: [id])
+  courses     Course[]
+
+  @@index([tenantId])
+  @@index([branchId])
+  @@map("training_locations")
+}
+
+model Attendance {
+  id              String           @id @default(uuid())
+  courseId         String
+  rosterId        String?
+  studentId       String
+  date            DateTime
+  status          AttendanceStatus @default(PRESENT)
+  instructorNotes String?
+  studentNotes    String?
+  markedBy        String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  course          Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  roster          Roster?          @relation(fields: [rosterId], references: [id])
+  student         Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  markedByUser    User?            @relation("AttendanceMarker", fields: [markedBy], references: [id])
+
+  @@unique([courseId, studentId, date])
+  @@index([courseId])
+  @@index([studentId])
+  @@index([date])
+  @@map("attendance")
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
 }

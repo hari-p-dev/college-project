@@ -215,6 +215,17 @@ export class StudentService {
       throw Object.assign(new Error(ERROR_MESSAGES.STUDENT_PROFILE_NOT_FOUND), { status: 404 });
     }
 
+    // Fetch usageType for all enrollments via raw query (workaround for stale Prisma client)
+    const enrollmentIds = studentData.enrollments.map((e: any) => e.id);
+    let usageTypeMap: Map<string, string | null> = new Map();
+    if (enrollmentIds.length > 0) {
+      const usageRows: any[] = await prisma.$queryRawUnsafe(
+        `SELECT id, "usageType" FROM enrollments WHERE id = ANY($1)`,
+        enrollmentIds
+      );
+      usageTypeMap = new Map(usageRows.map((r: any) => [r.id, r.usageType]));
+    }
+
     const initials = `${studentData.user.firstName[0]}${studentData.user.lastName[0]}`.toUpperCase();
 
     // Check if user is a parent and has linked children
@@ -279,8 +290,18 @@ export class StudentService {
         }
       }
 
+      // Check if parent previously completed this course (for re-enrollment logic)
+      let previouslyCompleted = false;
+      if (enrollment.status !== 'COMPLETED') {
+        const completedEnrollment = await prisma.enrollment.findFirst({
+          where: { studentId: studentData.id, courseId: course.id, status: 'COMPLETED' as any }
+        });
+        previouslyCompleted = !!completedEnrollment;
+      }
+
       return {
         id: course.id,
+        enrollmentId: enrollment.id,
         name: course.name,
         thumbnail: course.thumbnail || `https://ui-avatars.com/api/?name=${encodeURIComponent(course.name)}&background=random`,
         progress: realProgress,
@@ -295,6 +316,8 @@ export class StudentService {
         expirationDate: enrollment.expirationDate.toISOString(),
         assignedToChild,
         parentAssigned,
+        previouslyCompleted,
+        usageType: usageTypeMap.get(enrollment.id) || null,
       };
     }));
 
